@@ -1,0 +1,10 @@
+/bin/
+/.cines/
+/config.json
+/alertas*.json
+letterboxd-*.zip
+watchlist.csv
+!ejemplos/watchlist.csv
+.env
+.env.*
+.DS_Store
