@@ -107,8 +107,13 @@ def _address(postcode: str, address: str) -> str:
 def enriquecer(row: dict) -> dict:
     """Añade únicamente un enlace de cartelera si se conserva la identidad de la sede."""
     result = row.copy()
+    venue = row.get("recinto_id")
+    if not isinstance(venue, str) or not venue.startswith("cc-"):
+        return result
+    # Una fila reutilizada puede conservar el enlace de una sede anterior.
+    result.pop("url_cartelera", None)
     cid = row.get("id")
-    if type(cid) is not int or row.get("recinto_id") != f"cc-{cid}" or row.get("url_cartelera"):
+    if type(cid) is not int or venue != f"cc-{cid}":
         return result
     site = _SITES.get(cid)
     if not site or not all(
