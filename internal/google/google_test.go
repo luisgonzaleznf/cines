@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 type roundtrip func(*http.Request) (*http.Response, error)

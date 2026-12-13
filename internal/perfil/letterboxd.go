@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 const maxCSV = 12 << 20
@@ -156,9 +156,6 @@ func parseCSV(input io.Reader, aliases map[string]string) ([]planes.Film, error)
 		if title == "" {
 			continue
 		}
-		if alt := aliases[planes.Key(title)]; alt != "" {
-			title = alt
-		}
 		y := 0
 		if raw := strings.TrimSpace(record[year]); raw != "" {
 			y, err = strconv.Atoi(raw)
@@ -167,6 +164,9 @@ func parseCSV(input io.Reader, aliases map[string]string) ([]planes.Film, error)
 			}
 		}
 		result = append(result, planes.Film{Name: title, Year: y})
+	}
+	if err := applyAliases(result, aliases); err != nil {
+		return nil, err
 	}
 	return result, nil
 }

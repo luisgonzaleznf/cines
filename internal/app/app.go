@@ -9,15 +9,16 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"cines.local/cines/internal/cartelera"
-	"cines.local/cines/internal/google"
-	"cines.local/cines/internal/perfil"
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/cartelera"
+	"github.com/mugar123/cines/internal/google"
+	"github.com/mugar123/cines/internal/perfil"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 type App struct {
-	Store perfil.Store
-	Demo  bool
+	Store  perfil.Store
+	Demo   bool
+	notify func([]planes.Session) error
 }
 
 func (a App) place(p *planes.Place, cfg perfil.Config) error {
@@ -89,9 +90,6 @@ func (a App) search(ctx context.Context, q planes.Query, alert bool) (planes.Res
 			return zero, err
 		}
 	}
-	if !a.Demo && q.Calendar && os.Getenv("CINES_GOOGLE_TOKEN") == "" {
-		return zero, fmt.Errorf("falta CINES_GOOGLE_TOKEN para FreeBusy. Puedes indicar --ocupado")
-	}
 	if !a.Demo && q.Mode != "" && os.Getenv("CINES_MAPS_KEY") == "" {
 		return zero, fmt.Errorf("falta CINES_MAPS_KEY para Google Routes. Puedes indicar --ida y --vuelta")
 	}
@@ -105,7 +103,7 @@ func (a App) search(ctx context.Context, q planes.Query, alert bool) (planes.Res
 	planner.All = alert
 	result, err := planner.Search(ctx, q, list)
 	if err == nil && alert {
-		err = a.Store.Alerts(q.Place, &result, a.Demo, q.Limit)
+		err = a.Store.Deliver(q.Place, &result, a.Demo, q.Limit, a.notify)
 	}
 	return result, err
 }

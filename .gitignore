@@ -8,3 +8,9 @@ watchlist.csv
 .env
 .env.*
 .DS_Store
+client_secret*.json
+credentials*.json
+token*.json
+*.pem
+*.key
+/dist/

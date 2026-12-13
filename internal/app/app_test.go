@@ -10,8 +10,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"cines.local/cines/internal/perfil"
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/perfil"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 func TestCLIAndMCP(t *testing.T) {

@@ -1,14 +1,14 @@
 # CINES
 
-**0.1.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
+**0.2.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
 
 Busca por película, zona, horario y formato. Calcula si puedes llegar, ver la película y volver antes de tu siguiente compromiso. La CLI y el agente utilizan el mismo planificador.
 
-[Plan de desarrollo y límites de la primera versión](PLAN.md)
+[Plan](PLAN.md) · [Cobertura](docs/cobertura.md) · [Calendario](docs/calendario.md) · [Pendientes](docs/pendientes.md) · [Avisos](docs/avisos.md) · [Compilación](docs/compilacion.md)
 
 ## Probarlo en el Mac
 
-Desde la carpeta del proyecto, ejecuta el binario incluido para macOS con Apple Silicon. No necesitas instalar Go para usarlo.
+Si ya tienes el ejecutable en `bin/cines`, puedes probarlo sin instalar Go. El repositorio de GitHub contiene el código fuente. Para compilarlo desde una copia nueva con Go 1.26 o posterior, ejecuta `go build -trimpath -o bin/cines ./cmd/cines`. En macOS necesitas las herramientas de Xcode y CGO para el llavero.
 
 ```sh
 ./bin/cines cartelera --demo --vose --ocupado 17:00-19:00 \
@@ -33,6 +33,8 @@ Para consultar datos reales hace falta conexión a Internet. El proveedor es [Ca
 ./bin/cines cartelera --coords 40.4168,-3.7038 --radio 3 --limite 5
 ./bin/cines buscar --help
 ```
+
+Al buscar por nombre utiliza el título completo en castellano o en el idioma original. CINES rechaza resultados aproximados que no puede confirmar.
 
 Es posible guardar la referencia y el radio localmente. Una ubicación explícita en la búsqueda tiene prioridad. Las coordenadas y la ciudad son alternativas. La distancia a una referencia geográfica no mide el recorrido por la calle.
 
@@ -61,14 +63,24 @@ mkdir -p "$HOME/Documents/Cines-Letterboxd"
 
 La lista se cruza localmente con la cartelera de los municipios. CINES solo lee el contenido de `watchlist.csv` dentro del ZIP, sin descomprimir las reseñas ni enviar la lista al proveedor. La salida del agente incluye las coincidencias que selecciones. El fichero de pendientes se limita a 12 MiB.
 
-Los títulos se comparan ignorando tildes y puntuación, con coincidencia de año si ambos lo indican. A veces la cartelera solo publica el título español o informa del año del estreno local. Puedes resolver traducciones con una equivalencia.
+La coincidencia automática exige título y año inequívocos. Para traducciones o estrenos en años diferentes, registra una equivalencia. En caso de homónimos puedes confirmar un identificador de cartelera. Consulta los [ejemplos de equivalencias](docs/pendientes.md).
 
 ```sh
 ./bin/cines letterboxd alias "The Odyssey" "La odisea"
 ./bin/cines letterboxd desvincular
 ```
 
-Desvincular borra la ruta y las equivalencias de la configuración. Los originales y el historial de avisos se conservan. `alertas` registra una huella por película y zona para no repetirla. En la primera ejecución muestra las coincidencias actuales. En las siguientes devuelve únicamente las nuevas para el día solicitado. Sin `--estrenos` detecta también reposiciones. Los avisos funcionan **al ejecutar el comando**, sin procesos programados.
+Desvincular borra la ruta y las equivalencias de la configuración. Los originales y el historial de avisos se conservan. `alertas` registra una huella por película y zona para no repetirla. En la primera ejecución muestra las coincidencias actuales. En las siguientes devuelve únicamente las nuevas para el día solicitado. Sin `--estrenos` detecta también reposiciones.
+
+### Avisos diarios de macOS
+
+La programación viene desactivada. Con la ubicación guardada y una lista vinculada, puedes elegir una hora y un intervalo de silencio. Consulta la [guía de avisos](docs/avisos.md) antes de activarlos.
+
+```sh
+./bin/cines avisos activar --hora 10:00 --silencio 22:00-08:00 --estrenos
+./bin/cines avisos estado
+./bin/cines avisos pausar
+```
 
 ### Probar pendientes antes de exportar
 
@@ -133,11 +145,17 @@ El servidor no permite al agente elegir rutas de archivos, modificar la vinculac
 
 ### Conectores opcionales de Google
 
-Los adaptadores se han probado con respuestas simuladas. El acceso a cuentas reales requiere credenciales propias. No pegues claves en el chat ni en los argumentos de la terminal.
+En macOS, CINES puede obtener y renovar el acceso de solo disponibilidad en el llavero. Sigue la [guía de conexión](docs/calendario.md) para crear el cliente OAuth de escritorio. Los adaptadores se han probado con respuestas simuladas. No pegues claves en el chat ni en los argumentos de la terminal.
+
+```sh
+./bin/cines calendario conectar /ruta/privada/cliente.json
+./bin/cines calendario estado
+./bin/cines cartelera --ciudad Madrid --fecha mañana --agenda --ida 20 --vuelta 20
+```
 
 | Opción | Variable en el entorno del proceso | Alcance |
 |---|---|---|
-| `--agenda` | `CINES_GOOGLE_TOKEN` | Token de usuario vigente con acceso a [FreeBusy](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query), por ejemplo con el permiso `calendar.freebusy`. Solo usa el calendario principal. No renueva tokens. |
+| `--agenda` | `CINES_GOOGLE_TOKEN` | Alternativa al llavero. Token de usuario vigente con acceso a [FreeBusy](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query), por ejemplo con el permiso `calendar.freebusy`. Solo usa el calendario principal. Los tokens de la variable se renuevan externamente. |
 | `--modo pie`, `coche` o `transporte` | `CINES_MAPS_KEY` | Clave con [Google Routes](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes) habilitado. Requiere coordenadas. Envía el origen y el destino a Google y puede generar costes. |
 
 La búsqueda con rutas consulta hasta cinco sesiones, con una petición de ida y otra de vuelta por sesión. El transporte público utiliza horas de llegada y salida. La conducción excluye el tráfico en tiempo real y el aparcamiento. Las rutas peatonales están en beta y pueden omitir aceras o caminos. Puedes evitar ambas integraciones utilizando únicamente intervalos y minutos.
@@ -153,6 +171,7 @@ La búsqueda con rutas consulta hasta cinco sesiones, con una petición de ida y
 Se necesita Go 1.26 o posterior para compilar. El proyecto emplea el [SDK oficial de MCP para Go](https://github.com/modelcontextprotocol/go-sdk). La primera compilación descarga las dependencias de `go.mod`.
 
 ```sh
+go mod download
 go mod verify
 go test ./...
 go test -race ./...

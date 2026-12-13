@@ -14,7 +14,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-const Version = "0.1.0"
+const Version = "0.2.0"
 const SourceName = "CarteleraCines.es"
 
 type Place struct {
@@ -37,7 +37,7 @@ type Query struct {
 	Back     int      `json:"vuelta,omitempty" jsonschema:"Minutos de regreso previstos por el usuario."`
 	Extra    *int     `json:"margen,omitempty" jsonschema:"Minutos de publicidad y tráileres. Por defecto 15."`
 	Mode     string   `json:"modo,omitempty" jsonschema:"Opcional. pie, coche o transporte. Consulta Google Routes con coste potencial, solo si se ha solicitado y hay coordenadas."`
-	Calendar bool     `json:"agenda,omitempty" jsonschema:"Consultar Google FreeBusy si el usuario lo pide y se configuró el token."`
+	Calendar bool     `json:"agenda,omitempty" jsonschema:"Consultar la disponibilidad en Google Calendar si el usuario lo pide y autorizó el acceso."`
 	Releases bool     `json:"estrenos,omitempty" jsonschema:"Limitar a estrenos de la cartelera local."`
 	Watch    bool     `json:"pendientes,omitempty" jsonschema:"Cruzar localmente con la última exportación de Letterboxd vinculada."`
 	Limit    int      `json:"limite,omitempty" jsonschema:"Resultados a devolver, de 1 a 100. Por defecto 10."`
@@ -65,6 +65,12 @@ type Source interface {
 type Film struct {
 	Name string
 	Year int
+
+	// A local translation preserves the title and year from the CSV.
+	ExportName string
+	ExportYear int
+	// A manually confirmed CarteleraCines ID supersedes title matching.
+	CarteleraID int
 }
 
 type Watchlist struct {
@@ -211,27 +217,4 @@ func hasTags(version string, tags []string) bool {
 		return false
 	}
 	return true
-}
-
-func (w Watchlist) Matcher() func(Listing) bool {
-	names := map[string]map[int]bool{}
-	for _, film := range w.Films {
-		n := Key(film.Name)
-		if n == "" {
-			continue
-		}
-		if names[n] == nil {
-			names[n] = map[int]bool{}
-		}
-		names[n][film.Year] = true
-	}
-	return func(l Listing) bool {
-		for _, title := range []string{l.Title, l.Original} {
-			years := names[Key(title)]
-			if len(years) > 0 && (l.Year == 0 || years[0] || years[l.Year]) {
-				return true
-			}
-		}
-		return false
-	}
 }

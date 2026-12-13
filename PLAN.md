@@ -6,31 +6,22 @@
 
 La respuesta útil incluye la película, el cine, la distancia aproximada, la versión, la hora a la que hay que salir, el inicio, el final previsto, la hora de vuelta y el enlace de entradas cuando exista.
 
-## Orden de entrega
+## Estado de la versión 0.2.0 · 13 de diciembre de 2026
 
-Las estimaciones son jornadas de desarrollo de una persona a partir de la primera versión local. Excluyen los plazos de terceros. Cada fase termina con una prueba de aceptación.
-
-| Fase | Entrega y dependencias | Criterio de aceptación | Esfuerzo |
-|---|---|---|---|
-| 0 · Primera versión local | Go, terminal y MCP por entrada y salida estándar. CarteleraCines.es, filtros, intervalos ocupados, importación local y detección de novedades. Conectores opcionales de Google. | Consultar la misma película desde la terminal y un cliente MCP. Ejecutar una demostración reproducible sin credenciales. | Incluida |
-| 1 · Fiabilidad de la cartelera | Medir cobertura y frescura en Madrid, Barcelona, una ciudad mediana, un municipio pequeño y Canarias. Revisar condiciones, cuotas y redistribución con el proveedor. Evaluar una segunda fuente solo si hay huecos. | Contrastar manualmente 50 sesiones con sus taquillas. Registrar diferencias de hora, enlace y versión por cadena. Verificar cambios de día y resultados parciales. | 2–3 días |
-| 2 · Agenda y trayectos | Completar el acceso de usuario a Google Calendar por OAuth de escritorio con permisos de disponibilidad, renovación y desconexión. Validar Google Routes con credenciales, cuotas y presupuesto. | Probar con cuenta de prueba un evento antes, otro durante la vuelta, una sesión a medianoche y el último metro. Comparar a pie, en coche y en transporte. Un error de agenda nunca equivale a estar libre. | 3–5 días |
-| 3 · Pendientes | Ampliar el emparejamiento local de títulos originales y traducciones con identificadores de película cuando se disponga de ellos. Revisar remakes y años distintos de estreno. | Probar una lista de al menos 30 títulos con traducciones, homónimos y cambios de año. Las coincidencias dudosas requieren confirmación antes de generar alertas. | 2–3 días |
-| 4 · Avisos | Añadir programación voluntaria, notificación local y horario de silencio. Depende de las fases 1 y 3. Separar estreno nacional de primera sesión en la zona. | Una película nueva genera un solo aviso por zona. Ningún duplicado al repetir la consulta, cambiar de sesión o reiniciar. El usuario puede pausar y borrar el historial. | 1–2 días |
-| 5 · Distribución | Empaquetar para macOS y Linux, CI, firma cuando proceda, licencia elegida por el autor, fórmula de Homebrew y guía de conexión de agentes. | Instalar en una máquina limpia, consultar una película, conectar MCP y desinstalar. Revisar permisos y excluir datos de usuario. | 2–3 días |
-
-**Horizonte para una beta distribuible** · 10–16 jornadas adicionales. Las fases 2 y 3 pueden avanzar por separado. La conexión directa a Letterboxd queda fuera de esta estimación.
-
-## Qué resuelve cada función
-
-| Función | Primera versión | Límite actual |
+| Fase | Entregado y comprobado | Siguiente prueba para la beta |
 |---|---|---|
-| Agenda | Recibe intervalos desde el agente o la CLI. Consulta opcional a FreeBusy del calendario principal con un token aportado por el usuario. | Falta inicio de sesión propio y verificación con una cuenta real. |
-| Desplazamiento | Minutos de ida y vuelta manuales. Conector opcional de Google Routes para pie, coche y transporte. | Falta verificar las rutas en vivo. El destino de regreso es el origen. El coche se calcula sin tráfico en tiempo real. |
-| Fin estimado | Inicio + duración + margen configurable de 15 minutos. Suma el regreso antes de comprobar disponibilidad. | La publicidad real varía. Una duración desconocida impide confirmar que se llega a tiempo. |
-| Filtros | Cruza VOSE, IMAX, 4DX, Dolby, doblada y 3D con las etiquetas publicadas. | Las cadenas pueden omitir metadatos. Dolby no distingue Atmos de Cinema. |
-| Letterboxd | Vincula un ZIP, CSV o carpeta. Al consultar relee la última exportación válida por nombre y fecha del archivo. Permite equivalencias de títulos en español. | Volver a exportar sigue siendo necesario. Un fichero nuevo dañado muestra un error. |
-| Alertas | El comando de alertas detecta la primera aparición de cada película pendiente en la zona al ejecutarlo. | No hay un proceso en segundo plano ni envíos a terceros. |
+| 0 · Terminal y agentes | CLI, servidor MCP local y demostración reproducible. | Repetir la instalación en otro Mac. |
+| 1 · Fiabilidad | [796 sesiones en cinco localidades](docs/cobertura.md). Coinciden los 55 horarios cotejados con las carteleras oficiales de dos cines Renoir. | Contrastar otra cadena, confirmar el destino de las entradas y medir cambios de última hora. |
+| 2 · Agenda y trayectos | [OAuth de escritorio en macOS](docs/calendario.md), disponibilidad, renovación y desconexión. Rutas de ida y vuelta por tres modos. Pruebas simuladas. | Verificar con una cuenta de ensayo, llavero, permisos de Google Routes y límite de gasto acordado. Comprobar un último metro y un regreso tras medianoche. |
+| 3 · Pendientes | [Cruce local por título, año o ID](docs/pendientes.md). Prueba de 35 filas y 42 consultas. | Validar con una exportación real y medir los casos que requieren equivalencia. |
+| 4 · Avisos | [Programación voluntaria para Mac](docs/avisos.md), horario de silencio, pausa y deduplicación entre procesos. Configuración validada sin instalar servicios. | Probar en una cuenta de ensayo la entrega tras reposo y las restricciones del Centro de Notificaciones. |
+| 5 · Distribución | [Compilación y paquetes](docs/compilacion.md) para macOS arm64 y Linux amd64. CI en Ubuntu. | Validar en máquinas limpias, elegir licencia antes de publicar y evaluar firma, notarización y Homebrew. |
+
+## Próxima iteración
+
+1. **Primero, comprobar las integraciones reales.** Una sesión que coincida con un evento durante el regreso debe descartarse. Los errores de permisos deben aparecer como tales. Verificar los horarios de transporte y comprobar que el aviso llega una sola vez. La cuenta y la facturación de Google requieren configuración explícita.
+2. **Después, ampliar la muestra de salas.** Repetir el contraste en dos cadenas diferentes, incluyendo una de Canarias. Registrar discrepancias sin conservar historiales de ubicación ni datos del calendario.
+3. **Antes de distribuir**, comprobar instalación y desinstalación sin preferencias previas y acordar las condiciones de uso del proveedor. El acceso a la API de Letterboxd depende de su política y queda fuera de las fechas de entrega.
 
 ## Decisión sobre Letterboxd
 

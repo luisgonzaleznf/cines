@@ -90,7 +90,7 @@ func (p Planner) Search(ctx context.Context, q Query, watch Watchlist) (Result, 
 	res.Extra = rules.extra
 	if q.Watch {
 		res.WatchDate = stamp(watch.Updated)
-		res.Notices = append(res.Notices, "Coincidencias por título y año disponible. Para traducciones usa letterboxd alias.")
+		res.Notices = append(res.Notices, "Solo coincidencias inequívocas por título y año o ID confirmado. Para traducciones usa letterboxd alias.")
 	}
 	if q.Mode == "" && q.Out == 0 && q.Back == 0 {
 		res.Notices = append(res.Notices, "Sin desplazamiento. Indica ida y vuelta para incluirlos.")
@@ -125,7 +125,7 @@ func (p Planner) Search(ctx context.Context, q Query, watch Watchlist) (Result, 
 	if len(cities) == 0 {
 		return res, nil
 	}
-	match := watch.Matcher()
+	var allListings []Listing
 	var options []candidate
 	var firstErr error
 	failed, invalid, unknown := 0, 0, 0
@@ -143,39 +143,46 @@ func (p Planner) Search(ctx context.Context, q Query, watch Watchlist) (Result, 
 			res.Notices = append(res.Notices, "Cobertura parcial. No se pudo consultar "+city+".")
 			continue
 		}
-		for _, show := range shows {
-			cinema, ok := cinemas[show.CinemaID]
-			if !ok || show.Date != rules.day || !hasTags(show.Version, rules.tags) || (q.Watch && !match(show)) {
-				continue
-			}
-			t, err := parseLocal(show.Date, show.Hour, zone)
-			if err != nil || show.Title == "" {
-				invalid++
-				continue
-			}
-			if t.Before(now) || t.Before(rules.from) || (!rules.to.IsZero() && t.After(rules.to)) {
-				continue
-			}
-			key := fmt.Sprintf("%d|%s|%s|%s", show.CinemaID, show.Title, t, show.Version)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			var end time.Time
-			if show.Minutes > 0 {
-				end = shift(t, show.Minutes+rules.extra)
-				if !rules.fits(now, t, end) {
-					continue
-				}
-			} else if len(rules.busy) > 0 || q.Calendar || q.Deadline != "" || q.Mode != "" {
-				unknown++
-				continue
-			}
-			options = append(options, candidate{show, cinema, t, end})
-		}
+		allListings = append(allListings, shows...)
 	}
 	if failed == len(cities) {
 		return res, firstErr
+	}
+	// Identify ambiguous titles across all municipalities before filtering
+	// on time, language or cinema. A filter must not resolve a homonym.
+	var match func(Listing) bool
+	if q.Watch {
+		match = watch.MatchListings(allListings)
+	}
+	for _, show := range allListings {
+		cinema, ok := cinemas[show.CinemaID]
+		if !ok || show.Date != rules.day || !hasTags(show.Version, rules.tags) || (q.Watch && !match(show)) {
+			continue
+		}
+		t, err := parseLocal(show.Date, show.Hour, zone)
+		if err != nil || show.Title == "" {
+			invalid++
+			continue
+		}
+		if t.Before(now) || t.Before(rules.from) || (!rules.to.IsZero() && t.After(rules.to)) {
+			continue
+		}
+		key := fmt.Sprintf("%d|%d|%s|%s|%s", show.CinemaID, show.FilmID, show.Title, t, show.Version)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		var end time.Time
+		if show.Minutes > 0 {
+			end = shift(t, show.Minutes+rules.extra)
+			if !rules.fits(now, t, end) {
+				continue
+			}
+		} else if len(rules.busy) > 0 || q.Calendar || q.Deadline != "" || q.Mode != "" {
+			unknown++
+			continue
+		}
+		options = append(options, candidate{show, cinema, t, end})
 	}
 	if invalid > 0 {
 		res.Notices = append(res.Notices, fmt.Sprintf("%d sesiones omitidas por datos incompletos u hora ambigua.", invalid))

@@ -14,12 +14,17 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 const endpoint = "https://www.carteleracines.es/mcp_server.php"
 
-type Client struct{ session *mcp.ClientSession }
+type session interface {
+	CallTool(context.Context, *mcp.CallToolParams) (*mcp.CallToolResult, error)
+	Close() error
+}
+
+type Client struct{ session session }
 
 func Connect(ctx context.Context) (*Client, error) {
 	client := mcp.NewClient(&mcp.Implementation{Name: "cines-cli", Version: planes.Version}, &mcp.ClientOptions{Capabilities: &mcp.ClientCapabilities{}})
@@ -96,6 +101,7 @@ func (c *Client) Nearby(ctx context.Context, p planes.Place) ([]planes.Cinema, e
 	}
 	list := []planes.Cinema{}
 	for _, v := range raw {
+		v.Name, v.City = clean(v.Name), clean(v.City)
 		if v.KM == nil || *v.KM > p.Radius || *v.KM < 0 || v.ID <= 0 || v.Name == "" || v.City == "" {
 			continue
 		}
@@ -103,7 +109,7 @@ func (c *Client) Nearby(ctx context.Context, p planes.Place) ([]planes.Cinema, e
 		if v.Postcode != nil {
 			code = clean(fmt.Sprint(v.Postcode))
 		}
-		list = append(list, planes.Cinema{ID: v.ID, Name: clean(v.Name), City: clean(v.City), Address: clean(v.Address), Postcode: code, KM: *v.KM})
+		list = append(list, planes.Cinema{ID: v.ID, Name: v.Name, City: v.City, Address: clean(v.Address), Postcode: code, KM: *v.KM})
 	}
 	return list, nil
 }
@@ -156,7 +162,19 @@ func (c *Client) Listings(ctx context.Context, city, day, film string, releases 
 		if err := c.call(ctx, "find_movie_showtimes", args, &payload); err != nil {
 			return nil, err
 		}
+		if payload.Slots == nil {
+			return nil, fmt.Errorf("respuesta sin lista de sesiones para el título")
+		}
+		if len(payload.Slots) > 0 {
+			key := planes.Key(film)
+			if key == "" || (key != planes.Key(payload.Film.Title) && key != planes.Key(payload.Film.Original)) {
+				return nil, fmt.Errorf("el título devuelto no coincide con la búsqueda. Prueba con el título completo o consulta la cartelera")
+			}
+		}
 		for _, s := range payload.Slots {
+			if s.CinemaID <= 0 {
+				return nil, fmt.Errorf("sesión sin identificador de cine válido")
+			}
 			out = append(out, payload.Film.session(s))
 		}
 		return out, nil
@@ -170,8 +188,18 @@ func (c *Client) Listings(ctx context.Context, city, day, film string, releases 
 	if err := c.call(ctx, "get_cartelera_localidad", args, &payload); err != nil {
 		return nil, err
 	}
+	if payload.Films == nil {
+		return nil, fmt.Errorf("respuesta sin lista de películas para la localidad")
+	}
 	for _, f := range payload.Films {
-		if len(f.Cinemas) == 0 || string(f.Cinemas) == "[]" {
+		if len(f.Cinemas) == 0 || string(f.Cinemas) == "null" {
+			return nil, fmt.Errorf("película sin lista de cines")
+		}
+		if f.Cinemas[0] == '[' {
+			var empty []json.RawMessage
+			if err := json.Unmarshal(f.Cinemas, &empty); err != nil || len(empty) != 0 {
+				return nil, fmt.Errorf("lista de cines inesperada")
+			}
 			continue
 		}
 		var cinemas map[string]struct {
@@ -183,6 +211,9 @@ func (c *Client) Listings(ctx context.Context, city, day, film string, releases 
 		}
 		for _, cinema := range cinemas {
 			for _, s := range cinema.Slots {
+				if cinema.ID <= 0 || (s.CinemaID != 0 && s.CinemaID != cinema.ID) {
+					return nil, fmt.Errorf("identificadores de cine incoherentes en la cartelera")
+				}
 				s.CinemaID = cinema.ID
 				out = append(out, f.session(s))
 			}

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 func export(t *testing.T, dir, name, title string) string {

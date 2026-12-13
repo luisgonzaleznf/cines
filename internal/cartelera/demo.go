@@ -3,7 +3,7 @@ package cartelera
 import (
 	"context"
 
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 // Demo never reads a remote service. All titles and cinemas are fictitious.

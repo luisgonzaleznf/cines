@@ -14,8 +14,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"cines.local/cines/internal/perfil"
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/perfil"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 const help = `CINES · horarios de cine en España
@@ -30,6 +30,9 @@ const help = `CINES · horarios de cine en España
   cines letterboxd vincular RUTA
   cines letterboxd estado | desvincular
   cines letterboxd alias "The Odyssey" "La odisea"
+  cines calendario conectar RUTA_JSON | estado | desconectar
+  cines avisos activar --hora 10:00 [--estrenos]
+  cines avisos estado | pausar | borrar-historial
   cines mcp [--demo]
 
 También puedes usar hoy como alias de cartelera para hoy.
@@ -57,6 +60,10 @@ func Run(ctx context.Context, args []string, w io.Writer) error {
 	}
 	a := App{Store: store}
 	switch cmd {
+	case "calendario":
+		return calendar(ctx, w, args)
+	case "avisos":
+		return a.alertCommand(ctx, w, args)
 	case "letterboxd", "config":
 		return settings(w, store, cmd, args)
 	case "mcp":
@@ -318,7 +325,10 @@ func settings(w io.Writer, s perfil.Store, cmd string, args []string) error {
 		if cfg.Aliases == nil {
 			cfg.Aliases = map[string]string{}
 		}
-		cfg.Aliases[planes.Key(args[1])] = args[2]
+		if err := perfil.ValidateAlias(args[2]); err != nil {
+			return err
+		}
+		cfg.Aliases[perfil.AliasKey(args[1])] = args[2]
 		if err = save(); err != nil {
 			return err
 		}

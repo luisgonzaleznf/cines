@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"time"
 
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 const calendarURL = "https://www.googleapis.com/calendar/v3/freeBusy"
@@ -20,6 +20,10 @@ const routesURL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 type Client struct {
 	Token, MapsKey string
 	Transport      http.RoundTripper
+}
+
+func httpClient(tr http.RoundTripper) *http.Client {
+	return &http.Client{Transport: tr, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
 func (c Client) post(ctx context.Context, endpoint string, headers map[string]string, body, target any) error {
@@ -35,7 +39,7 @@ func (c Client) post(ctx context.Context, endpoint string, headers map[string]st
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	client := http.Client{Transport: c.Transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := httpClient(c.Transport)
 	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("no se pudo acceder a %s", req.URL.Host)
@@ -52,7 +56,11 @@ func (c Client) post(ctx context.Context, endpoint string, headers map[string]st
 
 func (c Client) FreeBusy(ctx context.Context, from, to time.Time) ([]planes.Interval, error) {
 	if c.Token == "" {
-		return nil, fmt.Errorf("falta CINES_GOOGLE_TOKEN para FreeBusy. También puedes usar --ocupado")
+		token, err := accessToken(ctx, systemStore(), c.Transport)
+		if err != nil {
+			return nil, err
+		}
+		c.Token = token
 	}
 	body := map[string]any{"timeMin": from.UTC(), "timeMax": to.UTC(), "items": []map[string]string{{"id": "primary"}}}
 	var result struct {

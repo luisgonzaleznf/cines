@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/signal"
 
-	"cines.local/cines/internal/app"
+	"github.com/mugar123/cines/internal/app"
 )
 
 func main() {

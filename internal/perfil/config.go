@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"cines.local/cines/internal/planes"
+	"github.com/mugar123/cines/internal/planes"
 )
 
 type Config struct {
