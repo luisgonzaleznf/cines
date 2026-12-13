@@ -1,4 +1,4 @@
-# CINES MCP · 0.4.0
+# CINES MCP · 0.5.0
 
 El programa `cines mcp` habla MCP por entrada y salida estándar. El cliente lo inicia al necesitarlo. Funciona con el mismo perfil que la CLI. No hace falta abrir un puerto ni dejar una terminal abierta.
 
@@ -21,6 +21,8 @@ claude mcp get cines
 ```
 
 Para desvincularlo, usa `codex mcp remove cines` o `claude mcp remove cines --scope user`. Si habías programado una alerta, esta es independiente. Puedes pausarla con `cines avisos pausar`.
+
+En Windows usa [las órdenes de PowerShell](windows.md) para pasar a cada cliente la ruta absoluta de `cines.exe`.
 
 ### Prueba sin servicios externos
 
@@ -50,7 +52,7 @@ Con los datos ficticios solo encaja el pase de Salas Mirador de las **20:30**. S
 
 ## Las 11 herramientas
 
-Las entradas y las respuestas están en español. Las diez primeras herramientas son de lectura. Solo `create_alert` puede cambiar el perfil operativo del Mac.
+Las entradas y las respuestas están en español. Las diez primeras herramientas son de lectura. Solo `create_alert` puede cambiar la programación de avisos del equipo.
 
 | Herramienta | Cuándo usarla | Argumentos de ejemplo |
 |---|---|---|
@@ -64,7 +66,7 @@ Las entradas y las respuestas están en español. Las diez primeras herramientas
 | `compare_sessions` | Comparar opciones de una fecha con la primera de la clasificación. Devuelve diez por defecto. | `{"ciudad":"Madrid","fecha":"mañana","vuelta":20,"criterio":"regreso","limite":4}` |
 | `get_prices` | Comparar tarifas orientativas de adulto no socio publicadas por las salas. | `{"ciudad":"Madrid","fecha":"mañana","radio":5}` |
 | `get_ticket_link` | Localizar el enlace de una sesión inequívoca. Nunca abre el navegador ni compra entradas. | `{"ciudad":"Madrid","pelicula":"La odisea","cine":"Yelmo Ideal","fecha":"mañana","hora":"20:10"}` |
-| `create_alert` | Previsualizar o instalar el aviso diario de novedades de la lista en macOS. | `{"hora":"10:00","silencio":"22:00-08:00","estrenos":true}` |
+| `create_alert` | Previsualizar o instalar el aviso diario de novedades de la lista en macOS o Windows. | `{"hora":"10:00","silencio":"22:00-08:00","estrenos":true}` |
 
 ### Cómo comparar sin perder información
 
@@ -74,16 +76,22 @@ Las entradas y las respuestas están en español. Las diez primeras herramientas
 - Para un fin de semana llama una vez por fecha y compara los resultados. Los horarios pertenecen a la zona del cine. Para exigir una vuelta pasada la medianoche utiliza una fecha y hora locales completas.
 - Pasa la disponibilidad como intervalos en `ocupado` sin títulos ni asistentes. Usa `agenda` solo con autorización y Google Calendar configurado. `modo` requiere coordenadas y Google Routes, puede generar costes y tiene un máximo de cinco sesiones con ruta por búsqueda.
 
+### Fichas y tarifas locales
+
+Para Béjar, empieza por `cines_cerca` con `{"ciudad":"Béjar","radio":10}`. Usa el identificador de la respuesta en `get_cinema`, `get_prices` o `buscar_sesiones` con `{"ciudad":"Béjar","recinto_id":"es-bejar-multicines","fecha":"mañana"}`. Las herramientas de planificación, comparación y enlaces también admiten `recinto_id`.
+
+La [cartelera de Béjar](https://www.multicinesbejar.com/) y [Broadway](https://cbroadway.net/broadway.html) aportan horarios y tarifas. Cuando están disponibles, `fuente_sesion` y `comprobado_en` identifican la verificación. Si no hay `entrada` puedes compartir `url_cartelera` como referencia. Las instalaciones generales de Béjar describen el edificio. Las gafas 3D se desglosan aparte de la tarifa. Consulta [las condiciones](https://www.multicinesbejar.com/precios) de los martes y festivos.
+
 ### Fuentes y límites
 
 - [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) aporta la cartelera. `get_releases` solo puede descubrir estrenos etiquetados con pases anunciados dentro del radio y las fechas. `solo_proximos` requiere una fecha de estreno posterior al día local de la consulta. Una preventa puede figurar antes del estreno.
 - `get_cinema` consulta aforo, sonido e información de movilidad reducida por sala en [Princesa](https://www.cinesrenoir.com/cine/cines-princesa/salas/), [Renoir Retiro](https://www.cinesrenoir.com/cine/renoir-retiro/salas/), [Renoir Plaza de España](https://www.cinesrenoir.com/cine/renoir-plaza-de-espana/salas/) y [Renoir Floridablanca](https://www.cinesrenoir.com/cine/renoir-floridablanca/salas/). Es necesario confirmar qué sala corresponde a cada pase.
 - `get_prices` consulta las tarifas de [Renoir Madrid](https://www.cinesrenoir.com/precios/madrid/), [Renoir Barcelona](https://www.cinesrenoir.com/precios/barcelona/) y [Verdi Madrid](https://madrid.cines-verdi.com/precios). Ordena por tarifa no festiva. Muestra también la alternativa para festivos y las condiciones. Si no se conoce el precio o cambia el formato de la web, omite el importe. El precio final lo determina la taquilla.
 - `get_ticket_link` devuelve `disponible`, `varias_sesiones`, `sin_enlace` o `sin_sesiones`. Solo incluye `entrada` en el primer caso. Los enlaces pueden ser de afiliación.
-- El servidor reutiliza la conexión a la cartelera. Conserva en memoria hasta doce respuestas de consultas públicas durante 30 segundos, sin escribirlas en disco. No almacena respuestas de Google ni la lista privada en esa caché. Si la fuente limita las solicitudes, deja pasar un tiempo antes de reintentar.
+- Los conectores de exhibidores comparten con la CLI una caché SQLite con caducidad de 30 minutos para pases, 24 horas para tarifas y 30 días para instalaciones. El cliente de CarteleraCines.es conserva en memoria hasta doce respuestas de consultas públicas durante 30 segundos, sin escribirlas en disco. No almacena respuestas de Google ni la lista privada en esa caché. Si la fuente limita las solicitudes, deja pasar un tiempo antes de reintentar.
 
 ### Pendientes y avisos
 
 Para consultar coincidencias sin transferir toda tu lista al agente, usa `pendientes: true` en la planificación o la búsqueda. `get_watchlist` entrega al agente los títulos y años de la página solicitada. Requiere la [exportación vinculada](pendientes.md), y no inicia sesión en Letterboxd.
 
-`create_alert` usa la ubicación guardada y la exportación actual. Solo tras confirmar el horario con la persona, repite la llamada con los mismos valores y `"confirmar": true`. En macOS instala un único aviso diario. `estrenos: true` restringe los resultados a estrenos de tus pendientes. Si ya hay otro aviso activo lo conserva. Puedes consultar `cines avisos estado` y detenerlo con `cines avisos pausar`. Consulta la [guía de avisos](avisos.md) para conocer el historial y el horario de silencio.
+`create_alert` usa la ubicación guardada y la exportación actual. Solo tras confirmar el horario con la persona, repite la llamada con los mismos valores y `"confirmar": true`. En macOS o Windows instala un único aviso diario. `estrenos: true` restringe los resultados a estrenos de tus pendientes. Si ya hay otro aviso activo lo conserva. Puedes consultar `cines avisos estado` y detenerlo con `cines avisos pausar`. Consulta la [guía de avisos](avisos.md) para conocer el historial y el horario de silencio.

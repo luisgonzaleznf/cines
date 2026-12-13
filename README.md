@@ -1,10 +1,10 @@
 # CINES
 
-**0.4.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
+**0.5.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
 
 Busca por película, zona, horario y formato. Calcula si puedes llegar, ver la película y volver antes de tu siguiente compromiso. La CLI y el agente utilizan el mismo planificador.
 
-[Plan de implementación](PLAN.md) · [Cobertura](docs/cobertura.md) · [Calendario](docs/calendario.md) · [Pendientes](docs/pendientes.md) · [Avisos](docs/avisos.md) · [Compilación](docs/compilacion.md)
+[Plan de implementación](PLAN.md) · [Cobertura](docs/cobertura.md) · [Calendario](docs/calendario.md) · [Pendientes](docs/pendientes.md) · [Avisos](docs/avisos.md) · [Windows](docs/windows.md) · [Desarrollo](docs/compilacion.md)
 
 ## Instalación
 
@@ -12,7 +12,7 @@ Busca por película, zona, horario y formato. Calcula si puedes llegar, ver la p
 uv tool install git+https://github.com/mugar123/cines
 ```
 
-Con [uv](https://docs.astral.sh/uv/concepts/tools/) y Git configurados, esta orden instala `cines` en la carpeta de herramientas de tu usuario. Si el repositorio es privado, Git necesita acceso por HTTPS. La instalación usa Python 3.12 o posterior, que uv puede gestionar. Si falta Go 1.26 o posterior, descarga un compilador temporal de [go.dev](https://go.dev/dl/) y verifica su SHA-256. La primera compilación requiere conexión y espacio temporal. En macOS usa las herramientas de línea de comandos de Xcode para el llavero.
+Con [uv](https://docs.astral.sh/uv/concepts/tools/) y Git configurados, la misma orden instala CINES en macOS, Linux y [Windows](docs/windows.md). Si el repositorio es privado, Git necesita acceso por HTTPS. uv puede gestionar Python 3.12 o posterior y descarga las dependencias de la aplicación. La primera instalación requiere conexión. El programa y las 11 herramientas MCP se ejecutan en Python.
 
 Desde cualquier carpeta puedes ejecutar
 
@@ -52,9 +52,22 @@ El último comando usa datos ficticios de mañana en Madrid y funciona sin red. 
       Salir 20:15 (15 min) · Fin previsto 22:33 · Vuelta 22:53 (20 min)
 ```
 
+## Consultar un cine por localidad
+
+```sh
+cines cinemas "Béjar" --radius 10
+cines search Bejar -d tomorrow --outbound 10 --return 15 --text
+cines prices Béjar -d tomorrow --text
+cines cinema Béjar --cinema Multicines --text
+```
+
+La primera consulta obtiene la cartelera disponible. Terminal y MCP comparten la caché en tu equipo. En [Béjar](https://www.multicinesbejar.com/) y [Broadway Valladolid](https://cbroadway.net/broadway.html) se vuelve a comprobar la programación al consultar después de 30 minutos. Las tarifas se revisan a las 24 horas y las instalaciones a los 30 días. Si el exhibidor aún no publica ese día, prueba otra fecha. La ficha y el enlace oficial siguen disponibles aunque falten horarios o taquilla.
+
+El [índice local de municipios](docs/municipios.md) admite nombres con y sin tilde, variantes cooficiales y provincia tras una coma. Para medir desde un punto concreto usa `--coords`. Usa `--venue` o `--recinto` con el `recinto_id` de `cinemas` para elegir un cine. El [catálogo de altas](docs/altas.md) permite proponer recintos y activar la revisión semanal de cambios en Castilla y León.
+
 ## Comandos en español
 
-Para consultar datos reales hace falta conexión a Internet. El proveedor es [CarteleraCines.es](https://www.carteleracines.es/). La cobertura y los horarios futuros dependen de las salas y del proveedor.
+Para consultar datos reales hace falta conexión a Internet. La fuente general es [CarteleraCines.es](https://www.carteleracines.es/), complementada por las webs de los exhibidores. La cobertura y los horarios futuros dependen de las salas y del proveedor.
 
 ```sh
 cines cerca --ciudad Sevilla --radio 4
@@ -103,7 +116,7 @@ cines letterboxd desvincular
 
 Desvincular borra la ruta y las equivalencias de la configuración. Los originales y el historial de avisos se conservan. `alertas` registra una huella por película y zona para no repetirla. En la primera ejecución muestra las coincidencias actuales. En las siguientes devuelve únicamente las nuevas para el día solicitado. Sin `--estrenos` detecta también reposiciones.
 
-### Avisos diarios de macOS
+### Avisos diarios en macOS y Windows
 
 La programación viene desactivada. Con la ubicación guardada y una lista vinculada, puedes elegir una hora y un intervalo de silencio. Consulta la [guía de avisos](docs/avisos.md) antes de activarlos.
 
@@ -151,7 +164,7 @@ En otros clientes MCP por entrada y salida estándar, usa la ruta de `command -v
 | Consultar fichas, estrenos y pendientes | `get_movie`, `get_cinema`, `get_releases`, `get_watchlist` |
 | Elegir según disponibilidad, formato y trayectos | `plan_movie`, `compare_sessions` |
 | Consultar tarifas orientativas y obtener el enlace de una sesión | `get_prices`, `get_ticket_link` |
-| Previsualizar o instalar el aviso diario en macOS | `create_alert` |
+| Previsualizar o instalar el aviso diario en macOS o Windows | `create_alert` |
 
 Consulta la [guía de herramientas y ejemplos MCP](docs/mcp.md). Diez herramientas son de lectura. Solo `create_alert` instala una tarea cuando se confirma expresamente. Los precios se consultan en las páginas oficiales de las salas compatibles. Nunca se compran entradas desde el agente.
 
@@ -189,7 +202,7 @@ El servidor no permite al agente elegir rutas de archivos, modificar la vinculac
 
 ### Conectores opcionales de Google
 
-En macOS, CINES puede obtener y renovar el acceso de solo disponibilidad en el llavero. Sigue la [guía de conexión](docs/calendario.md) para crear el cliente OAuth de escritorio. Los adaptadores se han probado con respuestas simuladas. No pegues claves en el chat ni en los argumentos de la terminal.
+CINES puede renovar el acceso de solo disponibilidad mediante el llavero de macOS o DPAPI en Windows. Sigue la [guía de conexión](docs/calendario.md) para crear el cliente OAuth de escritorio. Los adaptadores se han probado con respuestas simuladas. No pegues claves en el chat ni en los argumentos de la terminal.
 
 ```sh
 cines calendario conectar /ruta/privada/cliente.json
@@ -206,23 +219,20 @@ La búsqueda con rutas consulta hasta cinco sesiones, con una petición de ida y
 
 ## Privacidad y cobertura
 
-El [plan de implementación](PLAN.md) empieza por migrar de Go a Python. Después aborda la [cobertura de Béjar y otros cines](docs/ampliacion-cobertura.md) en cinco fases. En la versión 0.4.0, si buscas por nombre, comprueba el municipio del cine antes de planificar el viaje. Si el origen se interpreta mal, prueba con `--coords`.
+La [medición de cobertura](docs/altas.md#resultados-de-las-auditorías) documenta 22 de 40 recintos localizados y 279 pases publicados para el 15 de diciembre de 2026. Es una muestra puntual. El [contraste de 14 días](docs/comparacion.md) sigue pendiente. Los [enlaces de 29 sedes](docs/cadenas.md) permiten consultar al exhibidor. Las tarifas numéricas cubren cinco sedes de Renoir y Verdi, más Béjar y Broadway. Los detalles por sala cubren cuatro cines Renoir. Béjar aporta información general del edificio.
 
-- En macOS la configuración se guarda en `~/Library/Application Support/cines`. `CINES_HOME` permite elegir otra carpeta. La configuración puede incluir ubicación, ruta de exportación y equivalencias. El historial de avisos usa huellas locales. Los ficheros se crean con permisos de usuario.
+- En macOS la configuración se guarda en `~/Library/Application Support/cines`, en Linux en `$XDG_CONFIG_HOME/cines` o `~/.config/cines` y en Windows en `%LOCALAPPDATA%\cines`. `CINES_HOME` permite elegir otra carpeta. La configuración puede incluir ubicación, ruta de exportación y equivalencias. El historial de avisos usa huellas locales. Los ficheros se crean con permisos de usuario.
 - La [cartelera](https://www.carteleracines.es/mcp-privacy.html) recibe la ciudad o las coordenadas y el radio para encontrar cines. Después recibe las localidades, la fecha y, cuando se busca por nombre, el título solicitado. Las franjas ocupadas y las listas completas se quedan en el proceso local. Algunos enlaces de entradas pueden ser de afiliación.
-- El máximo es de 50 cines cercanos y seis localidades por búsqueda. Un aviso indica si la cobertura es parcial. Comprueba la hora en la taquilla antes de desplazarte.
+- Las consultas a los exhibidores pueden solicitar la cartelera, fichas públicas y tarifas. La caché SQLite guarda datos públicos. La ubicación personal, las credenciales y los pendientes quedan fuera de esa base.
+- La fuente general limita los resultados a 50 cines cercanos y la consulta de horarios a seis localidades. Un aviso indica si la cobertura es parcial. Comprueba la hora en la taquilla antes de desplazarte.
 
 ## Desarrollo
 
-Se necesita Go 1.26 o posterior para compilar. El proyecto emplea el [SDK oficial de MCP para Go](https://github.com/modelcontextprotocol/go-sdk). La primera compilación descarga las dependencias de `go.mod`.
-
 ```sh
-go mod download
-go mod verify
-go test ./...
-go test -race ./...
-go vet ./...
-go build -trimpath -o bin/cines ./cmd/cines
+uv sync
+uv run cines --help
+uv run python -m unittest discover -s tests
+uv build --wheel
 ```
 
-Las pruebas habituales funcionan con datos de ensayo. La prueba opcional `CINES_LIVE=1 go test -count=1 -v ./internal/cartelera -run TestLive` consulta Madrid y un título público de su cartelera.
+La [guía de desarrollo](docs/compilacion.md) explica la paridad con Go 0.4.0, las pruebas aisladas de instalación, la validación del MCP y la reversión. Para colaborar en la cobertura consulta el [registro de altas](docs/altas.md) y el [plan](PLAN.md).

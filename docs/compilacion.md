@@ -1,46 +1,46 @@
-# Compilar y comprobar CINES
+# Desarrollar y comprobar CINES
 
-Esta guía describe la versión 0.4.0 en Go. La [migración a Python](../PLAN.md#fase-0) está planificada y se mantendrá el comando de instalación con `uv`.
+La aplicación 0.5.0 está en `src/cines/`. Usa Python 3.12 o posterior, `uv_build` y el [SDK oficial MCP de Python](https://github.com/modelcontextprotocol/python-sdk). El punto de entrada es `cines.cli:main`. La instalación usa la misma distribución en los tres sistemas. En macOS uv selecciona PyObjC para el llavero y en Windows se usa DPAPI mediante el sistema operativo.
 
-Ejecuta los comandos desde la raíz de CINES. Necesitas GNU Make y Go (el módulo declara Go 1.26.0 y la CI usa Go 1.27.5). Para empaquetar hace falta Python 3 con su biblioteca estándar. En macOS usa una terminal nativa de Apple Silicon con las herramientas de línea de comandos de Xcode.
+## Entorno de trabajo
 
-## Probar la instalación con uv
-
-```sh
-uv tool install .
-cines --version
-cines search Madrid "La última órbita" -d tomorrow --demo --text
-```
-
-El [instalador PEP 517](../packaging/cines_build.py) compila el ejecutable nativo y lo empaqueta en una rueda de la plataforma. Los archivos de Python intervienen solo en la instalación. Si Go no está disponible o es anterior a 1.26, se usa una copia temporal de Go 1.27.5 para macOS o Linux en arm64 o amd64. Los hashes proceden de [la lista de descargas de Go](https://go.dev/dl/?mode=json). El instalador comprueba el SHA-256 antes de extraer el archivo y respeta las versiones de `go.mod` y `go.sum`. Para trabajar sin instalar globalmente, ejecuta `uv run cines --help` en la raíz.
-
-## Comprobar el proyecto
+Ejecuta desde la raíz del proyecto.
 
 ```sh
-go mod download
-GOTOOLCHAIN=local GOPROXY=off make check
+uv sync
+uv run cines --version
+uv run ruff check src tests scripts
+uv run ruff format --check src tests scripts
+uv run python -m unittest discover -s tests
+uv run python scripts/test_mcp.py
+uv build --wheel
 ```
 
-La primera orden descarga las dependencias. La segunda revisa el formato sin modificar archivos, ejecuta `go vet` y los tests, compila `dist/native/cines`, prueba la consulta de demostración en un perfil temporal vacío y verifica los módulos. La prueba busca «La última órbita» y la vuelta a las 22:53. Las pruebas de OAuth pueden usar la interfaz local de red.
+La rueda universal incluye la definición de las herramientas, los conectores, el catálogo y el índice de municipios. Para probarla, usa `uv tool install` con la ruta al archivo `.whl` en un directorio de herramientas temporal. Las dependencias se resuelven al instalar. No se distribuye un ejecutable autónomo que incluya el intérprete.
 
-En GitHub Actions, los cambios enviados a `main` y las solicitudes de incorporación ejecutan estas comprobaciones en Ubuntu. Tras descargar los módulos, el flujo dirige las solicitudes HTTP y HTTPS externas que respetan el proxy a un puerto local sin servicio. Las pruebas usan datos ficticios y dobles de prueba. El flujo solo requiere lectura del repositorio, sin secretos de Google, publicación de paquetes ni instalación de servicios.
+En macOS o Linux, `make check-python` ejecuta la batería de Python y el cliente de prueba de las 11 herramientas. En Windows, el [ensayo desde PowerShell](../scripts/probar_windows.ps1) instala desde un espejo local del commit de Git en un directorio temporal con espacios, prueba un perfil con tilde, comprueba el intérprete, el MCP, una actualización y la desinstalación. La CI tiene trabajos para Ubuntu, macOS y Windows x64 y ARM64.
 
-## Generar paquetes locales
+Las pruebas usan perfiles y respuestas simulados. Las de retorno OAuth abren un puerto local. La prueba nativa de DPAPI cifra y descifra texto ficticio en memoria. El acceso a Google, las notificaciones reales y el alta de tareas en la cuenta de una persona quedan fuera del ensayo. Los dos casos de cartelera pública se activan por separado con `CINES_LIVE=1` y `CINES_AUDIT=1`. Las [auditorías de cobertura](altas.md) separan los recuentos públicos de los ejemplos sintéticos.
 
-| Destino | Solo binario | Binario y paquete |
-| --- | --- | --- |
-| macOS arm64, desde ese Mac | `make macos` | `make package-macos` |
-| Linux x86-64, desde Linux o macOS | `make linux` | `make package-linux` |
+## Compatibilidad y reversión
 
-El destino de macOS activa CGO. El de Linux usa `CGO_ENABLED=0` y `GOAMD64=v1`. Los ejecutables quedan en `dist/darwin-arm64/cines` y `dist/linux-amd64/cines`. Cada archivo `dist/cines-<sistema>-<arquitectura>.tar.gz` incluye únicamente el ejecutable `cines` con permisos 0755. La compilación cruzada requiere probar el binario en el sistema de destino antes de distribuirlo.
+La referencia de [Go 0.4.0](https://github.com/mugar123/cines/tree/657c80479fdc04a0308bbfdc1eb20f46896c6fb8) sigue disponible para reproducir los ensayos y generar los paquetes históricos. `make reference` extrae esa revisión del historial de Git en `dist/reference-<commit>`. Los archivos Go y el instalador anterior se conservan únicamente en la revisión histórica. Los destinos `make package-macos` y `make package-linux` siguen generando la versión histórica.
 
-Para comparar dos compilaciones desde el mismo código en un Mac, por ejemplo, ejecuta lo siguiente.
+Para ejecutar también las pruebas de referencia en macOS o Linux necesitas GNU Make y Go 1.26 o posterior.
 
 ```sh
-make package-macos DIST=dist/a
-make package-macos DIST=dist/b
-cmp dist/a/cines-darwin-arm64.tar.gz dist/b/cines-darwin-arm64.tar.gz
-tar -tvzf dist/a/cines-darwin-arm64.tar.gz
+make reference
+(cd dist/reference-* && go mod download)
+make check-reference
+make parity
 ```
 
-`cmp` termina con código cero y sin salida si coinciden. El proceso omite las rutas de compilación y los datos de Git y fija los metadatos de tar y gzip. Para repetirlo, conserva las mismas versiones de Go, Python, zlib y, en macOS, el compilador y SDK. La firma de distribución y la notarización quedan fuera de estas órdenes.
+El [comparador](../scripts/parity.py) contrasta 29 casos CLI y 31 llamadas MCP sobre perfiles aislados. Revisa códigos y mensajes, salidas, esquemas, anotaciones y entrega de alertas en ambos sentidos. Los nuevos campos opcionales, las descripciones de herramientas ampliadas y los identificadores de versión pueden cambiar. El ensayo conserva todos los límites y campos obligatorios previos.
+
+Si necesitas volver a la versión anterior en macOS o Linux, pausa la programación de avisos si existe, detén los clientes MCP y conserva una copia privada del perfil. Esta orden instala la referencia fijada, que requiere Go o su descarga durante la compilación.
+
+```sh
+uv tool install --force git+https://github.com/mugar123/cines@657c80479fdc04a0308bbfdc1eb20f46896c6fb8
+```
+
+Para volver al canal actual usa `uv tool install --force git+https://github.com/mugar123/cines`. Comprueba el historial y la configuración antes de reactivar los avisos. La referencia en Go carece de soporte para Windows.

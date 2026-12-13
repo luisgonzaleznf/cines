@@ -1,5 +1,7 @@
 # Ampliar la cobertura de CINES en España
 
+> Estudio previo sobre la versión 0.4.0. Consulta la [medición posterior a la migración](altas.md#resultados-de-las-auditorías) y los [conectores actuales](../src/cines/exhibidores/).
+
 **Estudio de cobertura · 13 de diciembre de 2026 · Base analizada 0.4.0**
 
 **Primer objetivo de cobertura tras migrar a Python** · Que `cines cinemas "Béjar" --radius 10` y `cines_cerca` identifiquen Multicines Béjar aunque el proveedor principal no devuelva resultados. Después, incorporar su cartelera, sus tarifas y los datos de sus salas. Cada dato debe poder verificarse por separado.
@@ -21,7 +23,7 @@ La [cartelera oficial de Multicines Béjar](https://www.multicinesbejar.com/) mo
 | Prueba directa del proveedor por nombre de cine, «Multicines Béjar» | 57 pases de Multicines 8, identificador 681, en Bilbao. La búsqueda normal de CINES no presentó esos pases. |
 | Prueba directa del proveedor por título y localidad, «El mal padre» y «Béjar» | 245 pases en 38 localidades, ninguno de Béjar. |
 
-En [el cliente actual](../internal/cartelera/client.go), `Nearby` consulta una única fuente. [El planificador](../internal/planes/search.go) toma de ahí los municipios y los identificadores de cine. Si no encuentra ninguno, termina antes de pedir la cartelera. **Ampliar el radio o buscar solo por título no resuelve este caso.** No se ha determinado por qué falta el cine en la fuente.
+En [el cliente actual](https://github.com/mugar123/cines/blob/657c80479fdc04a0308bbfdc1eb20f46896c6fb8/internal/cartelera/client.go), `Nearby` consulta una única fuente. [El planificador](https://github.com/mugar123/cines/blob/657c80479fdc04a0308bbfdc1eb20f46896c6fb8/internal/planes/search.go) toma de ahí los municipios y los identificadores de cine. Si no encuentra ninguno, termina antes de pedir la cartelera. **Ampliar el radio o buscar solo por título no resuelve este caso.** No se ha determinado por qué falta el cine en la fuente.
 
 ## Qué ocurre en otros municipios
 
@@ -65,7 +67,7 @@ El [plan de implementación](../PLAN.md) reúne las dependencias, estimaciones, 
 - Crear un índice local de nombres, variantes y coordenadas a partir del [nomenclátor del IGN](https://www.ign.es/web/rcc-nomenclator-nacional) y los [códigos municipales del INE](https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177031&idp=1254734710990). Revisar atribución, tamaño y actualización antes de empaquetarlo. Aceptar formas sin tilde y nombres cooficiales. Si hay dos municipios plausibles, devolver opciones con provincia. Respetar coordenadas explícitas.
 - Resolver el origen una vez y consultar por coordenadas. Recalcular distancias cuando haya un punto de destino fiable. Contrastar las demás con municipio, código postal y radio. Los pueblos colindantes siguen siendo válidos. Si la ubicación es dudosa, excluirla de recomendaciones y explicar el motivo. El punto central de un mapa sirve para probar una zona. La navegación a pie requiere comprobar la dirección de entrada.
 - Añadir `src/cines/recintos/` en la versión Python con identificador estable `recinto_id`, nombres anteriores, municipio, provincia, dirección, coordenadas, precisión, zona horaria, operador, estado, fechas y referencias externas por proveedor. Conservar los valores numéricos de `cine_id` ya publicados. Permitir seleccionar por `recinto_id` y omitir el identificador externo cuando no exista. Migrar los mapas de enteros del planificador a claves internas. Evitar agrupar por nombre parecido o por coordenadas únicamente.
-- En la capa compartida de Python, equivalente a [la aplicación actual en Go](../internal/app/app.go), combinar el catálogo local y las fuentes remotas antes de aplicar el radio y los límites. Conservar avisos de truncamiento y los límites actuales de 50 resultados del proveedor y seis localidades para sesiones. Reutilizar `cines_cerca`, `get_cinema`, `buscar_sesiones` y `get_prices`. El usuario seguirá usando los mismos comandos y el mismo servidor MCP.
+- En la capa compartida de Python, equivalente a [la aplicación actual en Go](https://github.com/mugar123/cines/blob/657c80479fdc04a0308bbfdc1eb20f46896c6fb8/internal/app/app.go), combinar el catálogo local y las fuentes remotas antes de aplicar el radio y los límites. Conservar avisos de truncamiento y los límites actuales de 50 resultados del proveedor y seis localidades para sesiones. Reutilizar `cines_cerca`, `get_cinema`, `buscar_sesiones` y `get_prices`. El usuario seguirá usando los mismos comandos y el mismo servidor MCP.
 
 ### Piloto de Multicines Béjar
 
@@ -89,7 +91,7 @@ Antes de activar consultas periódicas, revisar las [condiciones del cine](https
 
 ## Ampliar precios e instalaciones
 
-La base actual cubre tarifas en cuatro Renoir y Verdi Madrid, e instalaciones detalladas en los cuatro Renoir. Mantener separados los datos de precios e instalaciones al migrar a Python. Las implementaciones de referencia en Go son [precios](../internal/precios/precios.go) y [salas](../internal/cartelera/rooms.go). Un cine con equipamiento general conocido no cuenta como inventario completo de salas.
+La base actual cubre tarifas en cuatro Renoir y Verdi Madrid, e instalaciones detalladas en los cuatro Renoir. Mantener separados los datos de precios e instalaciones al migrar a Python. Las implementaciones de referencia en Go son [precios](https://github.com/mugar123/cines/blob/657c80479fdc04a0308bbfdc1eb20f46896c6fb8/internal/precios/precios.go) y [salas](https://github.com/mugar123/cines/blob/657c80479fdc04a0308bbfdc1eb20f46896c6fb8/internal/cartelera/rooms.go). Un cine con equipamiento general conocido no cuenta como inventario completo de salas.
 
 | Grupo de fuentes | Fuente de prueba | Primera integración y condición de avance |
 |---|---|---|

@@ -1,8 +1,22 @@
 # CINES · Plan de implementación
 
-**13 de diciembre de 2026 · Pendiente de ejecución · Versión de partida [0.4.0 en Go](docs/estado-0.4.0.md)**
+**13 de diciembre de 2026 · Versión 0.5.0 en Python · [Versión de partida 0.4.0 en Go](docs/estado-0.4.0.md)**
 
-Primero se migrarán la CLI y el servidor MCP a Python. **La fase 1 empieza cuando la versión Python haya superado las pruebas de compatibilidad y reversión.** Después se ampliará la cobertura en cinco fases consecutivas, con Multicines Béjar como primer caso real.
+## Estado de la implementación
+
+| Etapa | Resultado observado | Comprobación pendiente |
+|---|---|---|
+| 0 · Python | 29 comparaciones de terminal, 31 llamadas MCP, 11 herramientas y perfiles compatibles en ambos sentidos. Codex y Claude Code detectaron el servidor en perfiles de prueba. | Verificar el consentimiento de Google y la entrega de notificaciones en una cuenta de ensayo. |
+| 1 · Municipio y catálogo | [8.132 municipios](docs/municipios.md). Béjar aparece una vez por nombre o coordenadas. CINES conserva las identidades en SQLite. | Revisar cambios de nombre, actividad y dirección. |
+| 2 · Cartelera | Béjar recuperó los 17 pases de referencia. Se probó la actualización tras caducar la caché y el rechazo de la copia caducada durante una caída. | Recoger la serie oficial de dos semanas. |
+| 3 · Tarifas e instalaciones | [Béjar](docs/cobertura.md) aporta tarifa, suplemento y cuatro salas. Broadway añade tarifas. Se conservan las cinco tarifas y cuatro fichas anteriores. | OCINE Río Shopping se enlaza sin importe confirmado. |
+| 4 · Castilla y León | [35 fichas, 25 municipios y nueve provincias](docs/altas.md#resultados-de-las-auditorías). Se excluye un cierre documentado. La revisión semanal de propuestas es opcional. | Confirmar actividades ocasionales y cambios en las fuentes. |
+| 5 · Muestra nacional | 21 → 22 sedes y 273 → 279 pases el 15 de diciembre. Se añadieron [enlaces de 29 sedes](docs/cadenas.md) y un [comparador](docs/comparacion.md). | Falta contrastar 14 días de pases oficiales para evaluar el 95 % de cobertura y el 99 % de precisión. El [conector de mk2](docs/mk2.md) permanece sin descarga automática. |
+| Windows | [Instalación con uv](docs/windows.md), terminal, MCP, actualización, bloqueo, DPAPI y desinstalación probados en x64 y ARM64 nativos. | Comprobar la entrega interactiva de avisos y el consentimiento OAuth en una cuenta de ensayo. |
+
+La [ejecución de compatibilidad](https://github.com/mugar123/cines/actions/runs/49159013200) verificó macOS, Linux y ambas arquitecturas de Windows. La [guía de desarrollo](docs/compilacion.md) describe la distribución y la reversión. Los apartados siguientes conservan la secuencia, estimaciones iniciales y criterios del plan original.
+
+## Plan de partida
 
 El objetivo es poder preguntar «¿Qué puedo ver este martes en Béjar, cuánto cuesta y a qué hora vuelvo?» desde la terminal, Codex o Claude Code. La respuesta debe identificar el cine correcto, consultar automáticamente los horarios, explicar las condiciones de la tarifa y avisar si falta información.
 
@@ -24,7 +38,7 @@ Son jornadas de trabajo de una persona, en serie. Los rangos son estimaciones in
 
 - **Instalación y uso.** Se mantienen Python 3.12 o posterior, el nombre `cines`, la instalación desde Git, `uv tool upgrade cines`, `uv tool uninstall cines` y el arranque `cines mcp` por entrada y salida estándar. Codex y Claude Code deben seguir usando su configuración actual.
 - **Funciones.** Se conservan búsqueda, planificación, agenda, rutas, filtros, pendientes de Letterboxd, avisos, tarifas e instalaciones de las sedes actuales, enlaces y modo de demostración. La referencia es el [código de Go analizado](https://github.com/mugar123/cines/tree/10b1065617160df5ad34329a4fd28fdd58889f20).
-- **Plataformas.** macOS y Linux mantienen sus capacidades actuales. Windows sigue como [ampliación opcional](#windows). El catálogo nuevo y los cambios de comportamiento geográfico esperan a la fase 1.
+- **Plataformas.** macOS y Linux mantienen sus capacidades actuales. La [ampliación de Windows](#windows) se realiza después de la fase 5. El catálogo nuevo y los cambios de comportamiento geográfico esperan a la fase 1.
 
 ```sh
 uv tool install git+https://github.com/mugar123/cines
@@ -45,15 +59,15 @@ cines mcp
 
 ### Criterios para sustituir la versión Go
 
-- [ ] **Terminal.** Comparar `search` con `buscar`, las demás opciones en ambos idiomas, JSON, texto y salida por línea de `watch`. Comprobar `open --no-browser` y que una selección ambigua nunca abre taquilla. Respetar salida de error JSON y códigos 0, 1, 2, 5, 7 y 130.
-- [ ] **Agentes.** Ejecutar [la prueba MCP](scripts/test_mcp.py) contra ambas instalaciones y ampliar la comparación a parámetros, esquemas, anotaciones, errores y `structuredContent`. Diez herramientas son de lectura. `create_alert` requiere confirmación para instalar y la demo nunca instala. Solo JSON-RPC puede aparecer en la salida estándar del servidor.
-- [ ] **Datos.** Mantener `CINES_HOME` y los directorios por plataforma, `config.json`, el vínculo CSV o ZIP y los alias de Letterboxd. Comprobar permisos, escritura atómica, bloqueo entre procesos, separación de `alertas.json` y `alertas-demo.json` y compatibilidad exacta de las huellas SHA-256. Un perfil dañado debe quedar intacto.
+- [x] **Terminal.** Comparar `search` con `buscar`, las demás opciones en ambos idiomas, JSON, texto y salida por línea de `watch`. Comprobar `open --no-browser` y que una selección ambigua nunca abre taquilla. Respetar salida de error JSON y códigos 0, 1, 2, 5, 7 y 130.
+- [x] **Agentes.** Ejecutar [la prueba MCP](scripts/test_mcp.py) contra ambas instalaciones y ampliar la comparación a parámetros, esquemas, anotaciones, errores y `structuredContent`. Diez herramientas son de lectura. `create_alert` requiere confirmación para instalar y la demo nunca instala. Solo JSON-RPC puede aparecer en la salida estándar del servidor.
+- [x] **Datos.** Mantener `CINES_HOME` y los directorios por plataforma, `config.json`, el vínculo CSV o ZIP y los alias de Letterboxd. Comprobar permisos, escritura atómica, bloqueo entre procesos, separación de `alertas.json` y `alertas-demo.json` y compatibilidad exacta de las huellas SHA-256. Un perfil dañado debe quedar intacto.
 - [ ] **Servicios.** Comprobar con datos de ensayo el acceso al mismo elemento del llavero de macOS (`cines.local.cines.google-calendar`, cuenta `primary`), renovación y desconexión de Google, intervalos ocupados y trayectos de ida y vuelta. Probar que `launchd` sigue apuntando a un lanzador válido tras actualizar y que no se crea una segunda tarea. Mantener el comportamiento de Linux cuando una función requiere macOS.
-- [ ] **Distribución.** Ejecutar la CI sin consultas reales de cartelera en Linux y macOS. Separar las pruebas voluntarias en vivo. Verificar el paquete instalado y su dependencia de Python. Para los paquetes autónomos de `make package-macos` y `make package-linux`, probar un empaquetado con intérprete incluido o mantener disponibles los artefactos Go de referencia hasta disponer de reemplazo verificado.
+- [x] **Distribución.** Ejecutar la CI sin consultas reales de cartelera en Linux y macOS. Separar las pruebas voluntarias en vivo. Verificar el paquete instalado y su dependencia de Python. Para los paquetes autónomos de `make package-macos` y `make package-linux`, probar un empaquetado con intérprete incluido o mantener disponibles los artefactos Go de referencia hasta disponer de reemplazo verificado.
 
 **Cambio y reversión.** Desarrollar en una rama con las dos implementaciones comparables. Mantener Go como versión distribuida hasta cerrar la lista y publicar el cambio con un número de versión nuevo. Ensayar el cambio con una copia privada de un perfil sintético y un historial compartido, sin dos procesos programados a la vez. Ante una incompatibilidad, detener la versión Python, recuperar el ejecutable de referencia y comprobar que el historial actualizado evita avisos duplicados. Restaurar la copia previa solo si los datos se han dañado. Retirar el código Go de la rama principal después de verificar la sustitución y conservar una referencia recuperable en Git.
 
-**Comprobación de partida** · En la versión 0.4.0 instalada, `search` y `buscar` devolvieron en modo demo el mismo JSON con la sesión de las 20:30. También se verificaron `watch --once`, `open --no-browser`, el error de uso con código 2 y las 11 herramientas MCP. Queda pendiente repetir estas comprobaciones en Python.
+**Comprobación de partida** · En la versión 0.4.0 instalada, `search` y `buscar` devolvieron en modo demo el mismo JSON con la sesión de las 20:30. También se verificaron `watch --once`, `open --no-browser`, el error de uso con código 2 y las 11 herramientas MCP. Se repitieron estas comprobaciones en Python con el comparador de paridad.
 
 <a name="fase-1"></a>
 ## Fase 1 · Corregir la ubicación y crear el catálogo local
@@ -120,9 +134,9 @@ Los intervalos iniciales se ajustarán a cada fuente. Cuando nadie ejecuta CINES
 **Aceptación por lote** · Comparar los recintos y pases correctos antes y después en la misma muestra y ventana temporal. Activar el lote si aporta recintos o pases verificados adicionales sin perder los ya validados. Mantener los umbrales de la fase 2, sin duplicados ni recomendaciones fuera de radio en los casos de control. Publicar las limitaciones junto a los [indicadores](docs/ampliacion-cobertura.md#cómo-saber-si-mejora). La muestra no permite afirmar que se cubren todos los cines de España.
 
 <a name="windows"></a>
-## Extra opcional · Windows
+## Windows · ampliación posterior a la fase 5
 
-Queda fuera de las estimaciones. Tras la migración, validar instalación con `uv` desde PowerShell, `cines.exe` en x64 y ARM64, MCP por entrada y salida estándar, rutas, permisos y bloqueos entre procesos. Evaluar DPAPI y el Programador de tareas para credenciales y avisos. Añadir pruebas de actualización, pausa y desinstalación en Windows.
+La [guía de Windows](docs/windows.md) cubre el uso en PowerShell y la configuración del MCP. La CI comprueba `cines.exe` en x64 y ARM64 con datos de ensayo. La prueba de DPAPI emplea una cadena ficticia y se comprueba la lógica del Programador de tareas con dobles.
 
 ---
 

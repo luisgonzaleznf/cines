@@ -37,8 +37,11 @@ jobs:
         with:
           go-version: "1.27.5"
           cache: false
-      - run: go mod download
-      - run: make check
+      - run: |
+          make reference
+          cd dist/reference-*
+          go mod download
+      - run: make check-reference
         env:
           GOPROXY: "off"
           HTTP_PROXY: http://127.0.0.1:1
@@ -58,9 +61,7 @@ jobs:
           HTTPS_PROXY: http://127.0.0.1:1
           NO_PROXY: localhost,127.0.0.1,::1
         run: |
-          .venv/bin/ruff check src tests scripts/parity.py
-          .venv/bin/ruff format --check src tests scripts/parity.py
-          make check-python
+          make check
           make parity
       - name: Instalar como herramienta desde Git con uv
         run: |

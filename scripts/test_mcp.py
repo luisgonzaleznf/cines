@@ -2,9 +2,9 @@
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 
 def check(proc):
@@ -22,10 +22,15 @@ def check(proc):
                 return response["result"]
         raise RuntimeError("CINES cerró el canal MCP antes de responder")
 
-    rpc("initialize", {
-        "protocolVersion": "2025-06-18", "capabilities": {},
-        "clientInfo": {"name": "cines-smoke", "version": "1"},
-    }, 1)
+    rpc(
+        "initialize",
+        {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "cines-smoke", "version": "1"},
+        },
+        1,
+    )
     rpc("notifications/initialized", {})
     tools = rpc("tools/list", {}, 2)["tools"]
     writes = {t["name"] for t in tools if not t["annotations"].get("readOnlyHint")}
@@ -39,9 +44,14 @@ def check(proc):
         "get_releases": {"fecha": "mañana", "dias": 2},
         "get_watchlist": {"limite": 1},
         "plan_movie": {
-            "pendientes": True, "formato": "VOSE", "formato_preferido": "IMAX",
-            "ocupado": ["17:00-19:00"], "ida": 15, "vuelta": 20,
-            "antes_de": "23:30", "criterio": "regreso",
+            "pendientes": True,
+            "formato": "VOSE",
+            "formato_preferido": "IMAX",
+            "ocupado": ["17:00-19:00"],
+            "ida": 15,
+            "vuelta": 20,
+            "antes_de": "23:30",
+            "criterio": "regreso",
         },
         "compare_sessions": {"pelicula": title, "criterio": "inicio"},
         "get_prices": {"ciudad": "Madrid"},
@@ -67,8 +77,14 @@ if __name__ == "__main__":
         env = dict(os.environ, CINES_HOME=home)
         example = Path(__file__).resolve().parents[1] / "ejemplos"
         subprocess.run(["cines", "letterboxd", "vincular", example], env=env, check=True)
-        with subprocess.Popen(["cines", "mcp", "--demo"], env=env, text=True, encoding="utf-8",
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        with subprocess.Popen(
+            ["cines", "mcp", "--demo"],
+            env=env,
+            text=True,
+            encoding="utf-8",
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        ) as proc:
             try:
                 check(proc)
             finally:

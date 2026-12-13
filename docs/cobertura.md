@@ -2,6 +2,14 @@
 
 El [estudio de ampliación de cobertura](ampliacion-cobertura.md) analiza el caso de Multicines Béjar y contrasta 25 municipios de Castilla y León con un registro independiente.
 
+## Resultados de CINES 0.5.0
+
+La [medición regional y nacional](altas.md#resultados-de-las-auditorías) informa de presencia, sesiones y casos pendientes por separado. La versión 0.5.0 combina el [índice de 8.132 municipios](municipios.md) con [recintos verificados](../src/cines/datos/recintos.json), horarios de [Béjar](https://www.multicinesbejar.com/) y [Broadway](https://cbroadway.net/broadway.html), y enlaces de [29 sedes de cadenas](cadenas.md).
+
+En Béjar se reprodujeron los 17 pases de seis películas del 13 al 19 de diciembre de 2026. El martes 15 hay cuatro pases a las 20:30. Los 119 minutos de *El mal padre* y un margen de 15 minutos dan una salida estimada a las 22:44. Con 20 minutos de vuelta, la llegada sería a las 23:04. La [tarifa publicada](https://www.multicinesbejar.com/precios) en el momento de la prueba era de 5 € el martes no festivo y 8 € en festivo, con 1 € adicional por las gafas 3D cuando proceda.
+
+Los siguientes recuentos se refieren exclusivamente al proveedor general antes de integrar las nuevas fuentes.
+
 ## Cruce de datos de CarteleraCines.es
 
 El recuento de las 18:06:43 UTC reprodujo el total de la primera consulta. De 796 filas con fecha e identificador de cine coincidentes, 796 tenían duración válida, 312 (39,2 %) incluían una etiqueta de versión y 348 (43,7 %) tenían un enlace de entradas aceptado por el adaptador.
@@ -40,13 +48,13 @@ La muestra corresponde a una cadena y una ciudad. Queda por comprobar el destino
 Desde la raíz del proyecto, las pruebas con respuestas sintéticas no requieren conexión una vez instaladas las dependencias.
 
 ```sh
-go test ./internal/cartelera
+uv run python -m unittest discover -s tests -p "test_cartelera*.py"
 ```
 
-Para repetir el cruce del día actual, habilita expresamente la consulta pública. El comando usa las cinco localidades fijas, sin agenda, coordenadas personales ni lista de pendientes. Muestra los recuentos por localidad y desactiva la caché de pruebas.
+Para repetir el cruce del día actual, habilita expresamente la consulta pública. El comando usa las cinco localidades fijas, sin agenda, coordenadas personales ni lista de pendientes. Muestra los recuentos por localidad con un cliente nuevo.
 
 ```sh
-CINES_AUDIT=1 go test -count=1 -v -run '^TestCobertura$' ./internal/cartelera
+CINES_AUDIT=1 uv run python -m unittest discover -s tests -p "test_cartelera_live.py" -v
 ```
 
 La prueba externa avisa de errores de consulta y falla si recibe cines y filas pero ninguna coincide. Las cifras dependen de la fecha. Para el contraste independiente, revisa la programación oficial en la misma fecha local y anota por cadena las horas discordantes, los pases ausentes, las versiones y los enlaces. La CLI oculta los pases ya comenzados, así que al usarla limita ambas muestras a la misma franja futura.
