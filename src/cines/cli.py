@@ -13,54 +13,24 @@ from datetime import UTC, datetime
 
 from . import __version__, cartelera, catalogo
 from .app import App
+from .ayuda import HELP, guide, query_help
 from .catalogo import valid_time
 from .errors import UsageError, status
 
-HELP = """CINES · horarios de cine en España
-
-  cines cinemas Sevilla --radius 4
-  cines cinema Béjar --cinema Multicines
-  cines prices Béjar -d tomorrow
-  cines catalogo listar
-  cines search Madrid "La odisea" -d tomorrow --after 20:00 --limit 5
-  cines search Barcelona --format VOSE,IMAX --arrive-by 23:30 --text
-  cines open Madrid "La odisea" --cinema Renoir --time 20:30 --no-browser
-  cines watch Madrid "La odisea" --interval 10m
-  cines watchlist Madrid -d tomorrow
-  cines releases Valencia
-  cines alerts Bilbao --releases
-
-En español
-  cines cerca --ciudad Sevilla
-  cines buscar "La odisea" --ciudad Madrid --desde 20:00 --vose
-  cines cartelera --coords 40.4168,-3.7038 --radio 3
-  cines estrenos --ciudad Valencia --fecha mañana
-  cines pendientes --ciudad Madrid --ocupado 18:00-20:00
-  cines alertas --ciudad Bilbao --estrenos
-  cines config set ciudad Málaga
-  cines letterboxd vincular RUTA
-  cines letterboxd estado | desvincular
-  cines letterboxd alias "The Odyssey" "La odisea"
-  cines calendario conectar RUTA_JSON | estado | desconectar
-  cines avisos activar --hora 10:00 [--estrenos]
-  cines avisos estado | pausar | borrar-historial
-  cines mcp [--demo]
-
-También puedes usar hoy como alias de cartelera para hoy.
-Las consultas devuelven JSON. Usa --text o --texto para leerlas en la terminal.
-watch emite JSON por línea. open solo abre una sesión inequívoca en una terminal
-interactiva o con --browser. Añade --help para ver las opciones del comando.
---demo usa cines ficticios en Madrid sin conexión a la red.
-"""
-
 ENGLISH = {"search", "cinemas", "releases", "watchlist", "alerts", "open", "watch"}
 SPANISH = {"buscar", "hoy", "cartelera", "estrenos", "pendientes", "cerca", "alertas"}
+QUERIES = ENGLISH | SPANISH | {"cinema", "prices", "ficha", "precios"}
+HELP_FLAGS = {"-h", "--help"}
 
 
 class Parser(argparse.ArgumentParser):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, cmd: str):
+        self.cmd = cmd
         self.options = {}
-        super().__init__(*args, **kwargs)
+        super().__init__(prog=f"cines {cmd}", allow_abbrev=False, argument_default=argparse.SUPPRESS)
+
+    def format_help(self) -> str:
+        return query_help(self.cmd, self.options, self.cmd not in SPANISH | {"ficha", "precios"})
 
     def add_argument(self, *args, **kwargs):
         action = super().add_argument(*args, **kwargs)
@@ -108,7 +78,7 @@ class Parser(argparse.ArgumentParser):
 
 
 def parser(cmd: str) -> Parser:
-    p = Parser(prog=f"cines {cmd}", allow_abbrev=False, argument_default=argparse.SUPPRESS)
+    p = Parser(cmd)
     p.add_argument("pos", nargs="*", metavar="ARG")
     p.add_argument("--ciudad", "--city", help="centro de una localidad española")
     p.add_argument("--coords", help="latitud,longitud de referencia")
@@ -123,7 +93,7 @@ def parser(cmd: str) -> Parser:
     if cmd in {"cerca", "cinemas"}:
         return p
     if cmd == "watch":
-        p.add_argument("--interval", default="10m", help="intervalo entre consultas, mínimo 5m")
+        p.add_argument("--interval", default="10m", help="cada 10m por defecto, mínimo 5m")
         p.add_argument("--once", action="store_true", help="emitir una sola consulta y terminar")
         p.add_argument(
             "--watchlist",
@@ -144,14 +114,16 @@ def parser(cmd: str) -> Parser:
         if cmd in {"cinema", "ficha"}:
             p.add_argument("--cine-id", "--cinema-id", type=int, help="ID numérico del cine")
         return p
-    p.add_argument("--desde", "--after", help="primer inicio HH:MM")
-    p.add_argument("--hasta", "--before", help="último inicio HH:MM")
-    p.add_argument("--antes-de", "--arrive-by", help="vuelta máxima HH:MM o YYYY-MM-DDTHH:MM")
+    p.add_argument("--desde", "--after", help="sesiones que empiezan a partir de esa hora")
+    p.add_argument("--hasta", "--before", help="sesiones que empiezan hasta esa hora")
+    p.add_argument("--antes-de", "--arrive-by", help="regreso máximo en HH:MM o YYYY-MM-DDTHH:MM")
     p.add_argument("--vose", action="store_true", help="exigir VOSE")
     p.add_argument(
         "--formato", "--format", help="VOSE, IMAX, 4DX, Dolby, doblada o 3D. Combina con comas"
     )
-    p.add_argument("--limite", "--limit", type=int, default=10, help="sesiones a mostrar, entre 1 y 100")
+    p.add_argument(
+        "--limite", "--limit", type=int, default=10, help="de 1 a 100 sesiones, 10 por defecto"
+    )
     p.add_argument("--ida", "--outbound", type=int, help="minutos para llegar al cine")
     p.add_argument("--vuelta", "--return", type=int, help="minutos para volver")
     p.add_argument(
@@ -160,11 +132,13 @@ def parser(cmd: str) -> Parser:
     p.add_argument(
         "--ocupado", "--busy", action="append", help="HH:MM-HH:MM o RFC3339/RFC3339. Se puede repetir"
     )
-    p.add_argument("--agenda", "--calendar", action="store_true", help="consultar Google FreeBusy")
+    p.add_argument(
+        "--agenda", "--calendar", action="store_true", help="evitar horas ocupadas de Google Calendar"
+    )
     p.add_argument(
         "--modo",
         "--mode",
-        help="pie, coche o transporte con Google Routes y --coords. Puede tener coste",
+        help="walk, drive o transit (pie, coche o transporte). Requiere --coords y Google Routes. Puede tener coste",
     )
     if cmd in {"pendientes", "watchlist", "alertas", "alerts", "watch"}:
         p.add_argument(
@@ -354,11 +328,26 @@ def watch(app, q):
         time.sleep(interval)
 
 
+def show_help(cmd: str) -> None:
+    if cmd in QUERIES:
+        parser(cmd).print_help()
+    elif manual := guide(cmd):
+        print(manual, end="")
+    elif cmd in {"--version", "version"}:
+        print("cines --version    Muestra la versión instalada.")
+    else:
+        raise UsageError(f'comando desconocido "{cmd}". Consulta cines --help')
+
+
 def run(args):
-    if not args or args[0] in {"--help", "-h", "help", "ayuda"}:
+    if not args or args[0] in HELP_FLAGS | {"help", "ayuda"}:
+        if len(args) == 2 and args[1] not in HELP_FLAGS:
+            return show_help(args[1])
         print(HELP, end="")
         return
     cmd, *rest = args
+    if len(rest) == 1 and rest[0] in HELP_FLAGS:
+        return show_help(cmd)
     if cmd in {"version", "--version"}:
         print(__version__)
         return
@@ -384,7 +373,7 @@ def run(args):
         from . import google
 
         return google.command(args)
-    if cmd not in ENGLISH | SPANISH | {"cinema", "prices", "ficha", "precios"}:
+    if cmd not in QUERIES:
         raise UsageError(f'comando desconocido "{cmd}". Consulta cines --help')
     q = parse(cmd, rest)
     app = App(demo=q.pop("demo", False))

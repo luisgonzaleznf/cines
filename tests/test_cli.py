@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 import unittest
@@ -32,6 +33,65 @@ class TerminalTests(unittest.TestCase):
             return json.loads(err.getvalue())["error"]
         self.assertEqual(err.getvalue(), "")
         return out.getvalue()
+
+    def test_full_help_groups_examples_by_task(self):
+        manual = self.invoke("--help")
+        for args in ([], ["-h"], ["help"], ["ayuda"]):
+            self.assertEqual(self.invoke(*args), manual)
+        self.assertIn("cines search [CIUDAD]", manual)
+        self.assertIn("cines cinema Madrid", manual)
+        self.assertIn("cines prices Valladolid", manual)
+        self.assertIn("cines open ", manual)
+        self.assertIn("cines watchlist ", manual)
+        self.assertIn("cines mcp --demo", manual)
+        self.assertIn("--outbound", manual)
+        self.assertIn("--return", manual)
+        self.assertIn("JSON", manual)
+        self.assertNotRegex(manual.casefold(), "b[eé]jar|en español")
+        self.assertLessEqual(max(map(len, manual.splitlines())), 79)
+        for line in manual.splitlines():
+            if line.startswith("  cines ") and "[" not in line:
+                _, cmd, *args = shlex.split(line)
+                if cmd in cli.QUERIES and "--help" not in args:
+                    cli.parse(cmd, args)
+        self.upstream.assert_not_called()
+
+    def test_command_help_has_no_side_effects(self):
+        commands = cli.QUERIES | {"mcp", "config", "catalogo", "avisos", "letterboxd", "calendario"}
+        with (
+            patch("cines.cli.App", side_effect=AssertionError("app")),
+            patch("cines.perfil.config", side_effect=AssertionError("profile")),
+        ):
+            for cmd in sorted(commands):
+                with self.subTest(cmd=cmd):
+                    help_text = self.invoke(cmd, "--help")
+                    self.assertEqual(help_text, self.invoke("help", cmd))
+                    self.assertEqual(help_text, self.invoke("ayuda", cmd))
+                    self.assertEqual(help_text, self.invoke(cmd, "-h"))
+                    self.assertIn(f"cines {cmd}", help_text)
+                    self.assertNotRegex(help_text.casefold(), "b[eé]jar|en español")
+                    self.assertLessEqual(max(map(len, help_text.splitlines())), 79)
+                    if cmd in cli.QUERIES:
+                        for flag, action in cli.parser(cmd).options.items():
+                            if cmd == "watch" and action.dest in {"agenda", "modo"}:
+                                continue
+                            self.assertIn("-" + flag, help_text)
+            self.assertEqual(self.invoke("help", "inexistente", status=2)["code"], "usage")
+        self.assertFalse(list(Path(self.home).iterdir()))
+        self.upstream.assert_not_called()
+
+    def test_search_help_explains_positional_arguments_and_planning(self):
+        text = self.invoke("search", "--help")
+        self.assertIn('cines search [CIUDAD] ["PELÍCULA"]', text)
+        self.assertIn("--after, --desde HH:MM", text)
+        self.assertIn("--arrive-by", text)
+        self.assertIn("--busy", text)
+        self.assertIn("--calendar", text)
+        self.assertNotIn("--calendar", self.invoke("watch", "--help"))
+        self.assertNotIn("--date", self.invoke("hoy", "--help"))
+        self.assertNotIn("--movie", self.invoke("cinemas", "--help"))
+        self.assertIn("--desde, --after", self.invoke("buscar", "--help"))
+        self.assertIn("--no-browser", self.invoke("open", "--help"))
 
     def test_aliases_and_syntax(self):
         a = self.invoke(
