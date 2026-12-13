@@ -1,5 +1,7 @@
 # Fiabilidad de la cartelera · 13 de diciembre de 2026
 
+El [estudio de ampliación de cobertura](ampliacion-cobertura.md) analiza el caso de Multicines Béjar y contrasta 25 municipios de Castilla y León con un registro independiente.
+
 ## Cruce de datos de CarteleraCines.es
 
 El recuento de las 18:06:43 UTC reprodujo el total de la primera consulta. De 796 filas con fecha e identificador de cine coincidentes, 796 tenían duración válida, 312 (39,2 %) incluían una etiqueta de versión y 348 (43,7 %) tenían un enlace de entradas aceptado por el adaptador.

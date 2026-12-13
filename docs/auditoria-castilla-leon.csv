@@ -1,0 +1,26 @@
+fecha,provincia,municipio,fichas_jcyl,ids_jcyl,lat_consulta,lon_consulta,radio_km,resultados_por_coordenadas,del_mismo_municipio,localidades_al_repetir_por_nombre,estado
+2026-12-13,Burgos,Aranda de Duero,1,1284301847889,41.666975,-3.721671,10,1,1,no ensayado,presencia municipal
+2026-12-13,Burgos,Burgos,2,1284301845439|1284301847003,42.358065,-3.690224,10,2,2,no ensayado,presencia municipal
+2026-12-13,León,Cistierna,1,1284301848722,42.801411,-5.125326,10,1,1,no ensayado,presencia municipal
+2026-12-13,León,León,2,1284242906702|1284301849745,42.602132,-5.584863,10,1,1,no ensayado,presencia municipal
+2026-12-13,León,Ponferrada,1,1284301851165,42.555451,-6.605669,10,1,1,no ensayado,presencia municipal
+2026-12-13,León,Santa María del Páramo,1,1284301850653,42.354437,-5.749626,10,1,1,no ensayado,presencia municipal
+2026-12-13,Palencia,Aguilar de Campoo,1,1284255657089,42.792810,-4.263956,10,0,0,Águilas,revisar
+2026-12-13,Palencia,Baltanás,1,1284305043010,41.937614,-4.249265,10,0,0,Boltaña,revisar
+2026-12-13,Palencia,Palencia,2,1284301851612|1284301852245,42.005109,-4.528883,10,3,3,no ensayado,presencia municipal
+2026-12-13,Salamanca,Ciudad Rodrigo,1,1284301870463,40.598297,-6.537659,10,1,1,no ensayado,presencia municipal
+2026-12-13,Salamanca,Peñaranda de Bracamonte,1,1284301867862,40.901415,-5.199848,10,1,1,no ensayado,presencia municipal
+2026-12-13,Salamanca,Salamanca,3,1284290169966|1284301853191|1284301873291,40.968963,-5.660196,10,4,3,no ensayado,presencia municipal
+2026-12-13,Salamanca,Villarino de los Aires,1,1284808988618,41.268260,-6.465208,10,0,0,sin resultados,revisar
+2026-12-13,Segovia,Segovia,2,1284278717166|1284301874957,40.926475,-4.104520,10,2,2,no ensayado,presencia municipal
+2026-12-13,Soria,Golmayo,1,1284301876711,41.772456,-2.499572,10,3,1,no ensayado,presencia municipal
+2026-12-13,Valladolid,Arroyo de la Encomienda,1,1284301886791,41.628154,-4.786579,10,6,1,no ensayado,presencia municipal
+2026-12-13,Valladolid,Medina del Campo,1,1284301833576,41.307512,-4.913952,10,1,1,no ensayado,presencia municipal
+2026-12-13,Valladolid,Montemayor de Pililla,1,1284307306299,41.507726,-4.456716,10,0,0,Alcorcón|Madrid|Majadahonda|Villaviciosa de Odón,revisar
+2026-12-13,Valladolid,Pedrajas de San Esteban,1,1284301812070,41.340385,-4.583820,10,1,1,no ensayado,presencia municipal
+2026-12-13,Valladolid,Valladolid,4,1284289465738|1284301804588|1284301809897|1284301832181,41.642566,-4.732435,10,6,5,no ensayado,presencia municipal
+2026-12-13,Valladolid,Zaratán,1,1284301834213,41.660481,-4.773275,10,6,0,Caspe|Tarragona|Zaragoza,revisar
+2026-12-13,Zamora,Zamora,2,1284301879288|1284301883229,41.511462,-5.740936,10,2,2,no ensayado,presencia municipal
+2026-12-13,Ávila,Arévalo,1,1284236227577,41.056640,-4.716448,10,0,0,sin resultados,revisar
+2026-12-13,Ávila,El Barco de Ávila,1,1284304792525,40.357306,-5.524759,10,1,1,no ensayado,presencia municipal
+2026-12-13,Ávila,Ávila,1,1284301844801,40.668833,-4.659746,10,2,2,no ensayado,presencia municipal

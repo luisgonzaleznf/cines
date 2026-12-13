@@ -206,6 +206,8 @@ La búsqueda con rutas consulta hasta cinco sesiones, con una petición de ida y
 
 ## Privacidad y cobertura
 
+Consulta el [estudio de cobertura y plan de ampliación](docs/ampliacion-cobertura.md) para conocer las ausencias detectadas en Castilla y León y el piloto propuesto para Multicines Béjar. En la versión 0.4.0, si buscas por nombre, comprueba el municipio del cine antes de planificar el viaje. Si el origen se interpreta mal, prueba con `--coords`.
+
 - En macOS la configuración se guarda en `~/Library/Application Support/cines`. `CINES_HOME` permite elegir otra carpeta. La configuración puede incluir ubicación, ruta de exportación y equivalencias. El historial de avisos usa huellas locales. Los ficheros se crean con permisos de usuario.
 - La [cartelera](https://www.carteleracines.es/mcp-privacy.html) recibe la ciudad o las coordenadas y el radio para encontrar cines. Después recibe las localidades, la fecha y, cuando se busca por nombre, el título solicitado. Las franjas ocupadas y las listas completas se quedan en el proceso local. Algunos enlaces de entradas pueden ser de afiliación.
 - El máximo es de 50 cines cercanos y seis localidades por búsqueda. Un aviso indica si la cobertura es parcial. Comprueba la hora en la taquilla antes de desplazarte.

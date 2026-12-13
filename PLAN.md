@@ -33,7 +33,7 @@ El objetivo es poder pasar de «¿qué puedo ver?» a una sesión concreta, con 
 
 ### Cobertura inicial y siguientes mejoras
 
-- La primera integración de instalaciones cubre cuatro cines Renoir. Las tarifas cubren esos cines y Verdi Madrid. Ampliar una cadena cada vez y comprobar formatos, días especiales y cambios del sitio antes de darla por cubierta.
+- La primera integración de instalaciones cubre cuatro cines Renoir. Las tarifas cubren esos cines y Verdi Madrid. El [plan de ampliación](docs/ampliacion-cobertura.md) detalla cómo verificar la ubicación, incorporar Multicines Béjar y ampliar la oferta de independientes y cadenas.
 - Los estrenos requieren sesiones publicadas. Una agenda de estrenos sin preventa necesitaría otra fuente. Los planes se calculan por día local.
 - El servidor mantiene una conexión por proceso y reutiliza durante 30 segundos consultas idénticas a la cartelera. Ante un fallo, no debe presentar como completa una búsqueda parcial.
 - Los avisos se limitan a una programación de pendientes en el Mac. Para una versión posterior, evaluar varias reglas por título y gestión de pausa desde el agente.
@@ -41,7 +41,7 @@ El objetivo es poder pasar de «¿qué puedo ver?» a una sesión concreta, con 
 ## Próxima iteración
 
 1. **Primero, comprobar las integraciones reales.** Una sesión que coincida con un evento durante el regreso debe descartarse. Los errores de permisos deben aparecer como tales. Verificar los horarios de transporte y comprobar que el aviso llega una sola vez. La cuenta y la facturación de Google requieren configuración explícita.
-2. **Después, ampliar la muestra de salas.** Repetir el contraste en dos cadenas diferentes, incluyendo una de Canarias. Registrar discrepancias sin conservar historiales de ubicación ni datos del calendario.
+2. **En paralelo, corregir la ubicación y pilotar Béjar.** Resolver los seis casos de la [auditoría de Castilla y León](docs/auditoria-castilla-leon.csv), integrar la ficha del cine y comprobar su cartelera, tarifas e instalaciones por separado. Repetir el contraste en dos cadenas diferentes, incluyendo una sede de Canarias. Registrar discrepancias sin conservar historiales de ubicación ni datos del calendario.
 3. **Antes de distribuir**, comprobar instalación y desinstalación sin preferencias previas y acordar las condiciones de uso del proveedor. El acceso a la API de Letterboxd depende de su política y queda fuera de las fechas de entrega.
 
 ## Extra opcional · Windows
