@@ -1,50 +1,55 @@
 # CINES
 
-**0.5.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
+[![CI](https://github.com/mugar123/cines/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mugar123/cines/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
+[![MCP](https://img.shields.io/badge/MCP-11_herramientas-2f6b55.svg)](docs/mcp.md)
 
-Busca por película, zona, horario y formato. Calcula si puedes llegar, ver la película y volver antes de tu siguiente compromiso. La CLI y el agente utilizan el mismo planificador.
+Busca cines y sesiones en España desde la terminal. Dile a qué hora puedes salir y cuándo tienes que volver. CINES calcula qué películas te da tiempo a ver, incluidos los trayectos y los tráileres.
 
-[Plan de implementación](PLAN.md) · [Cobertura](docs/cobertura.md) · [Calendario](docs/calendario.md) · [Pendientes](docs/pendientes.md) · [Avisos](docs/avisos.md) · [Windows](docs/windows.md) · [Desarrollo](docs/compilacion.md)
+Las consultas devuelven JSON por defecto. Añade `--text` para leer el horario en pantalla o conecta el [servidor MCP](#codex-y-claude-code) a tu agente. Para consultar la cartelera basta con una conexión a Internet.
+
+> **Proyecto independiente.** Los horarios proceden de [CarteleraCines.es](https://www.carteleracines.es/) y de las webs de los cines. Los exhibidores pueden cambiar la programación. Comprueba el pase y el precio en la taquilla antes de salir.
+
+## Qué puedes hacer
+
+- **Encontrar un cine.** Busca por municipio o coordenadas, limita la distancia y consulta la ficha, los precios orientativos y las instalaciones disponibles.
+- **Elegir sesión.** Filtra por película, fecha, franja horaria, VOSE, IMAX, 4DX, Dolby o 3D cuando la fuente lo indique.
+- **Encajar el plan en tu agenda.** Indica tus horas ocupadas y el tiempo de ida y vuelta. También puedes conectar Google Calendar y calcular trayectos a pie, en coche o en transporte público.
+- **Seguir películas.** Cruza tus pendientes de Letterboxd con la cartelera, detecta estrenos y observa cambios de horario.
+- **Abrir la taquilla.** Obtén el enlace del pase exacto y completa la compra en la web del cine.
 
 ## Instalación
 
+Necesitas [uv](https://docs.astral.sh/uv/) y Git con acceso a este repositorio. La misma orden instala CINES en macOS, Linux y [Windows](docs/windows.md). uv puede gestionar Python 3.12 o posterior.
+
 ```sh
 uv tool install git+https://github.com/mugar123/cines
-```
-
-Con [uv](https://docs.astral.sh/uv/concepts/tools/) y Git configurados, la misma orden instala CINES en macOS, Linux y [Windows](docs/windows.md). Si el repositorio es privado, Git necesita acceso por HTTPS. uv puede gestionar Python 3.12 o posterior y descarga las dependencias de la aplicación. La primera instalación requiere conexión. El programa y las 11 herramientas MCP se ejecutan en Python.
-
-Desde cualquier carpeta puedes ejecutar
-
-```sh
 cines --help
-cines cinemas Sevilla --radius 4
-cines search Madrid "La odisea" -d tomorrow --after 20:00 --vose --limit 5
-cines search Barcelona --format IMAX --arrive-by 23:30 --text
-cines releases Valencia -d tomorrow
 ```
 
-Si tu terminal no encuentra `cines`, ejecuta `uv tool update-shell` y abre otra terminal. Para actualizar usa `uv tool upgrade cines`. Para desinstalar usa `uv tool uninstall cines`. Si activaste los avisos diarios, páusalos antes de desinstalar. Se conservan las preferencias.
+En PowerShell también se escribe `cines`. El instalador crea el lanzador `cines.exe`. Si la terminal no encuentra el comando, ejecuta `uv tool update-shell` y abre una terminal nueva.
 
-## Consultas para personas y agentes
+Para actualizar, usa `uv tool upgrade cines` y reinicia los clientes MCP que tengas abiertos. Para desinstalar, pausa primero los avisos diarios si los activaste y ejecuta `uv tool uninstall cines`. Se conservan las preferencias.
 
-La sintaxis de [Renfe CLI](https://github.com/luisgonzaleznf/renfe-cli) sirve de referencia. La búsqueda acepta ciudad y título entre comillas, o solo la ciudad para ver toda la cartelera. Con la ubicación ya guardada puedes usar `cines search --movie "La odisea"`.
-
-- Las consultas devuelven JSON por defecto. Añade `--text` o `--texto` para leer el horario en la terminal. Se conserva `--json`.
-- `-d` y `--date` admiten `today`, `tomorrow`, `hoy`, `mañana` y fechas `YYYY-MM-DD`. `--after` y `--before` acotan el inicio. `--arrive-by` limita la vuelta, incluidos los minutos de `--return`.
-- `open` abre la taquilla si hay una única sesión con enlace válido y la salida es una terminal interactiva. `--no-browser` devuelve el enlace, `--browser` permite abrirlo desde un script. Nunca compra entradas. `--limit 1` no desambigua sesiones.
-- `watch` muestra una línea JSON al empezar y otra cuando cambia el resultado. Repite cada diez minutos hasta Ctrl+C. El mínimo es cinco minutos. `--once` termina tras la primera consulta. No consulta la agenda ni las rutas. Puedes añadir `--watchlist` para filtrar por la exportación local.
-- Para consultar la lista y sus novedades, usa `watchlist` y `alerts` tras vincular la exportación de Letterboxd.
-- Los errores se escriben en JSON en la salida de error. El proceso devuelve 0 si tiene éxito, 1 para fallos generales, 2 para errores de uso, 5 si falla el proveedor o se agota el tiempo, 7 para una respuesta de cartelera incompatible y 130 si se interrumpe.
+## Inicio rápido
 
 ```sh
-cines open Madrid "La odisea" -d tomorrow --cinema Renoir --time 20:30 --no-browser
-cines watch Madrid "La odisea" -d tomorrow --vose --interval 10m
-cines search Madrid "La última órbita" -d tomorrow --demo --text --vose \
-  --busy 17:00-19:00 --outbound 15 --return 20 --arrive-by 23:30
+cines cinemas Sevilla --radius 4                             # Cines a 4 km o menos
+cines search Málaga -d tomorrow --text                       # Cartelera de mañana
+cines search Madrid "La odisea" --after 18:00 --vose          # Título, hora y versión
+cines search Barcelona --format IMAX --arrive-by 23:30       # De vuelta antes de las 23:30
+cines prices Valladolid --cinema Broadway -d tomorrow        # Tarifas orientativas
+cines releases Valencia --limit 5                            # Estrenos de la zona
+cines watch Sevilla -d tomorrow --once                       # Una lectura en JSON
 ```
 
-El último comando usa datos ficticios de mañana en Madrid y funciona sin red. Hay una sola sesión compatible.
+**Pruébalo sin conexión.** En esta demostración ficticia tienes la tarde ocupada hasta las 19:00, tardas 15 minutos en llegar, 20 en volver y quieres estar en casa a las 23:30.
+
+```sh
+cines search Madrid "La última órbita" -d tomorrow --demo --vose --busy 17:00-19:00 --outbound 15 --return 20 --arrive-by 23:30 --text
+```
+
+Solo encaja una sesión. Este es el detalle que muestra la terminal.
 
 ```text
 20:30  La última órbita · VOSE · IMAX
@@ -52,187 +57,189 @@ El último comando usa datos ficticios de mañana en Madrid y funciona sin red. 
       Salir 20:15 (15 min) · Fin previsto 22:33 · Vuelta 22:53 (20 min)
 ```
 
-## Consultar un cine por localidad
+## Comandos
 
-```sh
-cines cinemas "Béjar" --radius 10
-cines search Bejar -d tomorrow --outbound 10 --return 15 --text
-cines prices Béjar -d tomorrow --text
-cines cinema Béjar --cinema Multicines --text
-```
+| Comando | Resultado |
+| --- | --- |
+| `cines cinemas CIUDAD` | Cines cercanos, con distancia e identificadores. |
+| `cines cinema CIUDAD --cinema NOMBRE` | Ficha del recinto e instalaciones conocidas. |
+| `cines prices CIUDAD` | Tarifas publicadas y condiciones conocidas para la fecha. |
+| `cines search CIUDAD [PELÍCULA]` | Sesiones compatibles, salida del domicilio, fin y regreso estimados. |
+| `cines releases CIUDAD` | Estrenos publicados para la zona. |
+| `cines open CIUDAD PELÍCULA` | Enlace de taquilla de una sesión concreta. |
+| `cines watch CIUDAD [PELÍCULA]` | Una línea JSON al iniciar y otra cuando cambia el resultado. |
+| `cines watchlist CIUDAD` | Películas de tu lista que tienen pases en la zona. |
+| `cines alerts CIUDAD` | Coincidencias nuevas desde la última consulta de avisos. |
+| `cines letterboxd` · `cines config` | Vinculación de la exportación y preferencias locales. |
+| `cines calendario` · `cines avisos` | Conexión con el calendario y gestión de avisos diarios. |
+| `cines catalogo listar` | Propuestas de recintos de Castilla y León para revisar. |
+| `cines mcp` | Servidor MCP por entrada y salida estándar. |
 
-La primera consulta obtiene la cartelera disponible. Terminal y MCP comparten la caché en tu equipo. En [Béjar](https://www.multicinesbejar.com/) y [Broadway Valladolid](https://cbroadway.net/broadway.html) se vuelve a comprobar la programación al consultar después de 30 minutos. Las tarifas se revisan a las 24 horas y las instalaciones a los 30 días. Si el exhibidor aún no publica ese día, prueba otra fecha. La ficha y el enlace oficial siguen disponibles aunque falten horarios o taquilla.
-
-El [índice local de municipios](docs/municipios.md) admite nombres con y sin tilde, variantes cooficiales y provincia tras una coma. Para medir desde un punto concreto usa `--coords`. Usa `--venue` o `--recinto` con el `recinto_id` de `cinemas` para elegir un cine. El [catálogo de altas](docs/altas.md) permite proponer recintos y activar la revisión semanal de cambios en Castilla y León.
-
-## Comandos en español
-
-Para consultar datos reales hace falta conexión a Internet. La fuente general es [CarteleraCines.es](https://www.carteleracines.es/), complementada por las webs de los exhibidores. La cobertura y los horarios futuros dependen de las salas y del proveedor.
+Usa `cines help COMANDO` para abrir la guía de un comando. Por ejemplo, `cines help search` y `cines search --help` muestran las mismas opciones. También puedes usar los alias de las consultas.
 
 ```sh
 cines cerca --ciudad Sevilla --radio 4
-cines buscar "La odisea" --ciudad Madrid --vose --desde 20:00
-cines hoy --ciudad Barcelona --formato IMAX --json
+cines buscar "La odisea" --ciudad Madrid --desde 18:00 --vose
+cines hoy --ciudad Barcelona --formato IMAX --texto
 cines estrenos --ciudad Valencia --fecha mañana
-cines cartelera --coords 40.4168,-3.7038 --radio 3 --limite 5
-cines buscar --help
 ```
 
-Al buscar por nombre utiliza el título completo en castellano o en el idioma original. CINES rechaza resultados aproximados que no puede confirmar.
+## Buscar sesiones
 
-Es posible guardar la referencia y el radio localmente. Una ubicación explícita en la búsqueda tiene prioridad. Las coordenadas y la ciudad son alternativas. La distancia a una referencia geográfica no mide el recorrido por la calle.
+### Lugar y película
+
+El [índice de municipios](docs/municipios.md) reconoce `Málaga` y `Malaga`, nombres cooficiales y localidades con provincia. Por defecto, la distancia se mide en línea recta desde la referencia del municipio. Para elegir otro punto, sustituye la ciudad por `--coords LATITUD,LONGITUD`.
+
+```sh
+cines cinemas Madrid --radius 10
+cines cinema Madrid --cinema "Renoir Retiro" --text
+cines search --coords 40.4168,-3.7038 --radius 3 --limit 5
+```
+
+`--cinema` admite parte del nombre. Para elegir un recinto sin ambigüedad, pasa su `recinto_id` de `cinemas` a `--venue`. Para las películas, usa el título completo en castellano o en el idioma original. Si omites el título, verás la cartelera disponible.
+
+Puedes guardar una ubicación para las siguientes consultas. Una ciudad o unas coordenadas explícitas tienen prioridad.
 
 ```sh
 cines config set ciudad Madrid
 cines config set radio 5
 cines config ver
-cines hoy --desde 19:30 --hasta 22:00
+cines search --movie "La odisea" -d tomorrow
 ```
 
-## Vincular los pendientes de Letterboxd
+### Fechas, formatos y hora de vuelta
 
-La [política de acceso a la API](https://letterboxd.com/api-beta/) excluye actualmente los proyectos personales y los vinculados a LLM o GPT. CINES utiliza la exportación oficial. **La vinculación es con una carpeta local. No inicia sesión en Letterboxd.**
+**¿Por qué salen tan pocas películas esta noche?** Al buscar para hoy, CINES solo muestra los pases a los que aún puedes llegar. Usa `cines cinemas Salamanca` para ver las fichas cercanas y `cines search Salamanca -d tomorrow --limit 100` para consultar hasta 100 sesiones de mañana. El límite habitual es 10. En JSON, `total_encontrado` indica cuántas sesiones cumplen los filtros antes de aplicar ese límite.
 
-1. Elige una carpeta dedicada a tus exportaciones. Es posible vincularla vacía. También puedes vincular un ZIP concreto o el archivo `watchlist.csv`.
-2. En un navegador de escritorio, abre [Settings → Data de Letterboxd](https://letterboxd.com/settings/data/) y solicita la [exportación de tu cuenta](https://support.letterboxd.com/hc/en-us/articles/15179196880911-Can-I-get-a-copy-of-my-account-data). Guarda el ZIP en la carpeta con un nombre que siga el patrón `letterboxd-*.zip`. Si el navegador lo descomprime, coloca `watchlist.csv` en la raíz de la carpeta.
-3. Al volver a exportar, guarda el archivo en la misma carpeta. Cada consulta utilizará el archivo con la fecha de modificación más reciente. Si el archivo nuevo está dañado, se mostrará un error.
+| Opción | Cómo se interpreta |
+| --- | --- |
+| `-d`, `--date` | `today`, `tomorrow`, `hoy`, `mañana` o `YYYY-MM-DD`, según la hora local del cine. |
+| `--after 18:00 --before 21:00` | Franja de inicio de la sesión. |
+| `--format VOSE,IMAX` | Exige las dos etiquetas. Se admiten también `4DX`, `Dolby`, `3D` y `doblada`. |
+| `--busy 17:00-19:00` | Evita solapamientos con el plan completo. Admite varios intervalos y pares de instantes RFC 3339 separados por `/`. |
+| `--outbound 15 --return 20` | Minutos de viaje en cada sentido. El valor inicial es cero. |
+| `--buffer 10` | Minutos para anuncios y tráileres. El valor inicial es 15. |
+| `--arrive-by 23:30` | Hora máxima de regreso. Si vuelves al día siguiente, usa `YYYY-MM-DDTHH:MM`. |
+
+CINES suma la duración y el margen a la hora anunciada para estimar el final. Si falta la duración y el filtro necesita conocer el final, se descarta la sesión. La salida conserva el día y el desfase horario de la península o Canarias.
+
+### Calendario y rutas opcionales
+
+Para consultar tu calendario principal, sigue la [guía de Google Calendar](docs/calendario.md) y añade `--calendar`. Solo se piden intervalos ocupados. Si prefieres indicar tus horarios a mano, usa `--busy`.
 
 ```sh
-mkdir -p "$HOME/Documents/Cines-Letterboxd"
-cines letterboxd vincular "$HOME/Documents/Cines-Letterboxd"
+cines calendario estado
+cines search Madrid -d tomorrow --calendar --outbound 15 --return 20
+```
+
+Para estimar los trayectos con [Google Routes](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes), configura `CINES_MAPS_KEY`, indica el origen con `--coords` y elige `--mode walk`, `--mode drive` o `--mode transit`. Google recibe el origen y el destino y puede generar costes. Se calculan hasta cinco opciones, con una petición por trayecto. En coche se excluyen el aparcamiento y el tráfico en tiempo real.
+
+## Entradas
+
+```sh
+cines open Madrid "La odisea" -d tomorrow --cinema Renoir --time 20:30 --no-browser
+```
+
+`open` necesita una única sesión con enlace válido. `--limit 1` no resuelve una selección ambigua. En una terminal interactiva abre el navegador. Usa `--no-browser` para obtener el enlace o `--browser` para abrirlo desde un script. Algunos enlaces son de afiliación. CINES nunca compra entradas.
+
+## Pendientes y avisos
+
+### Vincular los pendientes de Letterboxd
+
+Descarga tu exportación en [Settings → Data de Letterboxd](https://letterboxd.com/settings/data/) y guarda el ZIP `letterboxd-*.zip` o `watchlist.csv` en una carpeta dedicada. Sustituye la ruta del ejemplo por la tuya.
+
+```sh
+cines letterboxd vincular "./mis-pendientes"
 cines letterboxd estado
-cines pendientes --ciudad Madrid --fecha mañana --vose
-cines alertas --ciudad Madrid --fecha mañana --estrenos
+cines watchlist Madrid -d tomorrow --vose
+cines alerts Madrid -d tomorrow --releases
 ```
 
-La lista se cruza localmente con la cartelera de los municipios. CINES solo lee el contenido de `watchlist.csv` dentro del ZIP, sin descomprimir las reseñas ni enviar la lista al proveedor. La salida del agente incluye las coincidencias que selecciones. El fichero de pendientes se limita a 12 MiB.
+CINES lee la exportación local más reciente en cada consulta. Para actualizar la lista, guarda una exportación nueva en la misma carpeta. También puedes vincular un ZIP o CSV concreto. La aplicación no inicia sesión en Letterboxd. Solo lee `watchlist.csv` y cruza el título y el año en tu equipo. Consulta cómo [resolver traducciones y homónimos](docs/pendientes.md). `cines letterboxd desvincular` quita la vinculación y las equivalencias sin borrar tus archivos.
 
-La coincidencia automática exige título y año inequívocos. Para traducciones o estrenos en años diferentes, registra una equivalencia. En caso de homónimos puedes confirmar un identificador de cartelera. Consulta los [ejemplos de equivalencias](docs/pendientes.md).
+### Seguir novedades
+
+- **`alerts`** muestra las coincidencias la primera vez y recuerda cada película por zona. `--releases` limita la búsqueda a estrenos. Los [avisos diarios](docs/avisos.md) son opcionales en macOS y Windows.
+- **`watch`** observa los cambios en la terminal hasta pulsar Ctrl+C. Consulta cada diez minutos de forma predeterminada, con un mínimo de cinco. Admite `--watchlist` y `--once`. No consulta calendarios ni rutas.
 
 ```sh
-cines letterboxd alias "The Odyssey" "La odisea"
-cines letterboxd desvincular
+cines watch Madrid "La odisea" -d tomorrow --vose --interval 10m
 ```
 
-Desvincular borra la ruta y las equivalencias de la configuración. Los originales y el historial de avisos se conservan. `alertas` registra una huella por película y zona para no repetirla. En la primera ejecución muestra las coincidencias actuales. En las siguientes devuelve únicamente las nuevas para el día solicitado. Sin `--estrenos` detecta también reposiciones.
+## Codex y Claude Code
 
-### Avisos diarios en macOS y Windows
+Instala CINES una vez y registra el servidor en el cliente que uses. En macOS y Linux puedes copiar el bloque correspondiente. En [PowerShell](docs/windows.md#consultar-el-cine-y-enlazar-un-agente), usa `(Get-Command cines.exe).Source` para obtener la ruta.
 
-La programación viene desactivada. Con la ubicación guardada y una lista vinculada, puedes elegir una hora y un intervalo de silencio. Consulta la [guía de avisos](docs/avisos.md) antes de activarlos.
-
-```sh
-cines avisos activar --hora 10:00 --silencio 22:00-08:00 --estrenos
-cines avisos estado
-cines avisos pausar
-```
-
-### Probar pendientes antes de exportar
-
-Desde la raíz de una copia del repositorio, la siguiente demostración utiliza un perfil temporal independiente para evitar cambios en tus preferencias.
-
-```sh
-(
-  export CINES_HOME="$(mktemp -d)"
-  cines letterboxd vincular ejemplos
-  cines pendientes --demo --formato VOSE,IMAX
-  cines alertas --demo
-  cines alertas --demo
-)
-```
-
-## Conectar un agente
-
-CINES ofrece **11 herramientas MCP**. Puedes elegir un cliente o registrar el servidor en ambos. El ejecutable de uv debe seguir disponible en esa ruta. Si ya lo habías registrado, actualiza con `uv tool upgrade cines` y vuelve a iniciar el cliente.
-
-Para Codex, ejecuta desde cualquier carpeta
+**Codex**
 
 ```sh
 codex mcp add cines -- "$(command -v cines)" mcp
+codex mcp get cines
 ```
 
-Para Claude Code, si quieres usarlo en todos tus proyectos
+**Claude Code** para todos los proyectos de tu usuario
 
 ```sh
 claude mcp add --transport stdio --scope user cines -- "$(command -v cines)" mcp
+claude mcp get cines
 ```
 
-En otros clientes MCP por entrada y salida estándar, usa la ruta de `command -v cines` y los argumentos `["mcp"]`. Para probar con datos ficticios usa `["mcp","--demo"]`.
+Reinicia el cliente y pídele algo como esto.
 
-| Objetivo | Herramientas |
-|---|---|
-| Buscar cines y horarios en España | `cines_cerca`, `buscar_sesiones` |
-| Consultar fichas, estrenos y pendientes | `get_movie`, `get_cinema`, `get_releases`, `get_watchlist` |
-| Elegir según disponibilidad, formato y trayectos | `plan_movie`, `compare_sessions` |
-| Consultar tarifas orientativas y obtener el enlace de una sesión | `get_prices`, `get_ticket_link` |
-| Previsualizar o instalar el aviso diario en macOS o Windows | `create_alert` |
+> Busca una película de mis pendientes para mañana en Madrid, en VOSE y a menos de cinco kilómetros. Salgo a las 19:00 y tengo que volver antes de las 23:30. Cuenta 15 minutos de ida y 20 de vuelta.
 
-Consulta la [guía de herramientas y ejemplos MCP](docs/mcp.md). Diez herramientas son de lectura. Solo `create_alert` instala una tarea cuando se confirma expresamente. Los precios se consultan en las páginas oficiales de las salas compatibles. Nunca se compran entradas desde el agente.
+Las [11 herramientas MCP](docs/mcp.md) utilizan el mismo perfil que la terminal. Diez son de lectura. `create_alert` requiere confirmación expresa para instalar un aviso diario. El agente puede comparar planes y obtener enlaces de taquilla. No puede elegir archivos de tu equipo, crear citas ni comprar entradas. Para probar con cines ficticios, registra `cines mcp --demo`.
 
-Ejemplo de petición al agente
+## Salida y errores
 
-> ¿Qué tengo en mis pendientes mañana en Madrid? Busca VOSE a menos de cinco kilómetros. Estoy ocupado hasta las siete. Calcula 15 minutos de ida y 20 de vuelta. Quiero estar de vuelta a las 23:30.
+Las consultas escriben JSON en la salida estándar. `watch` emite un objeto por línea. Para ver solo la primera sesión de la demostración, puedes usar [jq](https://jqlang.org/).
 
-Los campos de `buscar_sesiones` para esa petición serían los siguientes.
+```sh
+cines search Madrid "La última órbita" --demo --vose -d 2027-01-15 --after 19:00 --return 20 | jq '.sesiones[0] | {cine, inicio, fin_estimado, regreso_estimado}'
+```
 
 ```json
 {
-  "ciudad": "Madrid",
-  "radio": 5,
-  "fecha": "mañana",
-  "pendientes": true,
-  "formato": "VOSE",
-  "desde": "19:00",
-  "ocupado": ["00:00-19:00"],
-  "ida": 15,
-  "vuelta": 20,
-  "antes_de": "23:30"
+  "cine": "Salas Mirador",
+  "inicio": "2027-01-15T20:30:00+01:00",
+  "fin_estimado": "2027-01-15T22:33:00+01:00",
+  "regreso_estimado": "2027-01-15T22:53:00+01:00"
 }
 ```
 
-El servidor no permite al agente elegir rutas de archivos, modificar la vinculación, comprar entradas ni crear eventos.
+Una consulta sin coincidencias puede terminar correctamente. Revisa `avisos` para distinguir un resultado vacío de una cobertura parcial. Los errores se escriben en JSON en la salida de error.
 
-## Agenda, trayectos y hora de vuelta
+| Código | Significado |
+| --- | --- |
+| `0` | Consulta correcta. |
+| `1` | Fallo general. |
+| `2` | Argumentos o uso incorrectos. |
+| `5` | Proveedor no disponible o tiempo agotado. |
+| `7` | Formato de respuesta incompatible. |
+| `130` | Interrupción del proceso. |
 
-- `--ocupado` acepta intervalos locales como `18:00-19:30`. Puedes repetirlo. Para fechas distintas o zonas diferentes usa dos instantes RFC 3339 separados por una barra, por ejemplo `2026-12-13T23:40:00+01:00/2026-12-14T00:15:00+01:00`. El agente puede facilitar estos bloques a partir de su conector de calendario.
-- `--desde` y `--hasta` filtran la hora de inicio. `--antes-de` limita la vuelta. Para un límite al día siguiente, indica la fecha local completa, por ejemplo `2026-12-14T00:45`.
-- El fin previsto suma a la hora publicada la duración de la película y 15 minutos de anuncios y tráileres. Ajusta `--margen` entre 0 y 180. Si falta duración se omite la sesión cuando haga falta calcular disponibilidad.
-- `--ida` y `--vuelta` se expresan en minutos y valen cero por defecto. Un intervalo ocupado que coincida con cualquier parte del plan descarta la sesión. Puedes encadenar dos planes que solo comparten un instante en el límite.
-- `--formato VOSE,IMAX` exige ambas etiquetas. También se admiten 4DX, Dolby, 3D y doblada. Los campos vacíos no confirman ningún formato.
-- La fecha corresponde al cine. La salida JSON incluye el desfase horario de la península o Canarias y conserva el día real del regreso.
+## Cobertura y privacidad
 
-### Conectores opcionales de Google
+La disponibilidad depende de los cines y de cuándo publican su programación. Puede haber una ficha sin horarios para la fecha elegida. Para comprobar un recinto, usa `cines cinemas` y consulta su enlace oficial con `cines cinema`. La [guía de cobertura](docs/cobertura.md) detalla las fuentes y sus limitaciones.
 
-CINES puede renovar el acceso de solo disponibilidad mediante el llavero de macOS o DPAPI en Windows. Sigue la [guía de conexión](docs/calendario.md) para crear el cliente OAuth de escritorio. Los adaptadores se han probado con respuestas simuladas. No pegues claves en el chat ni en los argumentos de la terminal.
+La fuente general devuelve hasta 50 cines cercanos. Una consulta de horarios abarca hasta seis localidades. En [Multicines Béjar](https://www.multicinesbejar.com/) y [Broadway Valladolid](https://cbroadway.net/broadway.html) se vuelve a consultar la web del cine cuando han pasado 30 minutos desde la última lectura. Las tarifas se revisan a las 24 horas y las instalaciones a los 30 días.
 
-```sh
-cines calendario conectar /ruta/privada/cliente.json
-cines calendario estado
-cines cartelera --ciudad Madrid --fecha mañana --agenda --ida 20 --vuelta 20
-```
+Hay tarifas orientativas para siete sedes de Renoir, Verdi, Béjar y Broadway, detalles por sala para cuatro cines Renoir e información del edificio en Béjar. Los [enlaces a 29 sedes de cadenas](docs/cadenas.md) permiten comprobar la programación en la web del exhibidor.
 
-| Opción | Variable en el entorno del proceso | Alcance |
-|---|---|---|
-| `--agenda` | `CINES_GOOGLE_TOKEN` | Alternativa al llavero. Token de usuario vigente con acceso a [FreeBusy](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query), por ejemplo con el permiso `calendar.freebusy`. Solo usa el calendario principal. Los tokens de la variable se renuevan externamente. |
-| `--modo pie`, `coche` o `transporte` | `CINES_MAPS_KEY` | Clave con [Google Routes](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes) habilitado. Requiere coordenadas. Envía el origen y el destino a Google y puede generar costes. |
+[CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) recibe la ubicación de búsqueda, el radio, las localidades, la fecha y, cuando corresponda, el título solicitado. La lista completa de pendientes y tus franjas ocupadas se procesan localmente. El agente recibe los resultados de las herramientas que utiliza.
 
-La búsqueda con rutas consulta hasta cinco sesiones, con una petición de ida y otra de vuelta por sesión. El transporte público utiliza horas de llegada y salida. La conducción excluye el tráfico en tiempo real y el aparcamiento. Las rutas peatonales están en beta y pueden omitir aceras o caminos. Puedes evitar ambas integraciones utilizando únicamente intervalos y minutos.
+La configuración puede incluir la ubicación, la ruta de exportación y las equivalencias de títulos. Se guarda en `~/Library/Application Support/cines` en macOS, `$XDG_CONFIG_HOME/cines` o `~/.config/cines` en Linux y `%LOCALAPPDATA%\cines` en Windows. `CINES_HOME` permite elegir otra carpeta.
 
-## Privacidad y cobertura
-
-La [medición de cobertura](docs/altas.md#resultados-de-las-auditorías) documenta 22 de 40 recintos localizados y 279 pases publicados para el 15 de diciembre de 2026. Es una muestra puntual. El [contraste de 14 días](docs/comparacion.md) sigue pendiente. Los [enlaces de 29 sedes](docs/cadenas.md) permiten consultar al exhibidor. Las tarifas numéricas cubren cinco sedes de Renoir y Verdi, más Béjar y Broadway. Los detalles por sala cubren cuatro cines Renoir. Béjar aporta información general del edificio.
-
-- En macOS la configuración se guarda en `~/Library/Application Support/cines`, en Linux en `$XDG_CONFIG_HOME/cines` o `~/.config/cines` y en Windows en `%LOCALAPPDATA%\cines`. `CINES_HOME` permite elegir otra carpeta. La configuración puede incluir ubicación, ruta de exportación y equivalencias. El historial de avisos usa huellas locales. Los ficheros se crean con permisos de usuario.
-- La [cartelera](https://www.carteleracines.es/mcp-privacy.html) recibe la ciudad o las coordenadas y el radio para encontrar cines. Después recibe las localidades, la fecha y, cuando se busca por nombre, el título solicitado. Las franjas ocupadas y las listas completas se quedan en el proceso local. Algunos enlaces de entradas pueden ser de afiliación.
-- Las consultas a los exhibidores pueden solicitar la cartelera, fichas públicas y tarifas. La caché SQLite guarda datos públicos. La ubicación personal, las credenciales y los pendientes quedan fuera de esa base.
-- La fuente general limita los resultados a 50 cines cercanos y la consulta de horarios a seis localidades. Un aviso indica si la cobertura es parcial. Comprueba la hora en la taquilla antes de desplazarte.
-
-## Desarrollo
+## Desarrollo y contribuciones
 
 ```sh
 uv sync
 uv run cines --help
 uv run python -m unittest discover -s tests
+uv run python scripts/test_mcp.py
 uv build --wheel
 ```
 
-La [guía de desarrollo](docs/compilacion.md) explica la paridad con Go 0.4.0, las pruebas aisladas de instalación, la validación del MCP y la reversión. Para colaborar en la cobertura consulta el [registro de altas](docs/altas.md) y el [plan](PLAN.md).
+Consulta la [guía de desarrollo](docs/compilacion.md), el [plan del proyecto](PLAN.md) y el [proceso para proponer un cine](docs/altas.md). Si detectas un horario erróneo, indica el recinto, la localidad, la fecha y la fuente pública. Omite direcciones personales, credenciales y exportaciones privadas.
+
+La sintaxis de los comandos y la organización de esta guía se inspiran en [Renfe CLI](https://github.com/luisgonzaleznf/renfe-cli).
