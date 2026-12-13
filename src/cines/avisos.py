@@ -13,6 +13,7 @@ from xml.parsers.expat import ExpatError
 
 from . import perfil, planes
 from .errors import UsageError
+from .plazo import remaining
 
 LABEL = "com.github.mugar123.cines.avisos"
 _HEADER = b'<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -92,7 +93,7 @@ class Manager:
         return cls(Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist", f"gui/{os.getuid()}")
 
     def _run(self, *args: str) -> None:
-        subprocess.run(["/bin/launchctl", *args], check=True, capture_output=True, timeout=30)
+        subprocess.run(["/bin/launchctl", *args], check=True, capture_output=True, timeout=remaining(30))
 
     def _read(self) -> bytes | None:
         try:
@@ -120,6 +121,7 @@ class Manager:
             raise ValueError("programación ilegible") from None
 
     def install(self, body: bytes) -> None:
+        remaining()
         self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         try:
             fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -129,7 +131,9 @@ class Manager:
             ) from None
         try:
             with os.fdopen(fd, "wb") as file:
+                remaining()
                 file.write(body)
+            remaining()
             self._run("bootstrap", self.domain, str(self.path))
         except (OSError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
             self.path.unlink(missing_ok=True)
@@ -210,6 +214,7 @@ def create_alert(args: dict, demo: bool) -> dict:
         perfil.load(cfg)
     except (OSError, ValueError, RuntimeError):
         raise ValueError("vincula una exportación válida con cines letterboxd vincular") from None
+    remaining()
     try:
         Manager.local().install(_plist(s))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):

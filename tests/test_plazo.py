@@ -6,11 +6,19 @@ from contextvars import copy_context
 from threading import Event
 from unittest.mock import MagicMock, patch
 
-from cines import cartelera, oauth, salas
+from cines import avisos, cartelera, oauth, salas
 from cines.plazo import budget, remaining
 
 
 class Deadlines(unittest.TestCase):
+    def test_expired_alert_never_installs(self):
+        self.enterContext(patch("cines.perfil.config", return_value={"ubicacion": {"ciudad": "Béjar"}}))
+        self.enterContext(patch("cines.perfil.load", return_value={}))
+        manager = self.enterContext(patch("cines.avisos.Manager.local"))
+        with budget(0), self.assertRaises(TimeoutError):
+            avisos.create_alert({"hora": "10:00", "confirmar": True}, False)
+        manager.assert_not_called()
+
     def setUp(self):
         self.clock = self.enterContext(patch("cines.plazo.monotonic", return_value=100.0))
 

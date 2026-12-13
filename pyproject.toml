@@ -10,6 +10,7 @@ description = "Cartelera y planes de cine desde la terminal"
 readme = "README.md"
 dependencies = [
     "mcp>=1.30,<2",
+    "tzdata>=2025.2",
     "pyobjc-framework-Cocoa>=10.1; sys_platform == 'darwin'",
     "pyobjc-framework-Security>=10.1; sys_platform == 'darwin'",
 ]

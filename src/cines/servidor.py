@@ -41,6 +41,8 @@ def build_server(app: App) -> Server:
     async def call(name: str, arguments: dict):
         if name not in operations:
             raise ValueError("herramienta desconocida")
+        # En el contrato original un campo opcional nulo equivale a omitirlo.
+        arguments = {key: value for key, value in arguments.items() if value is not None}
         try:
             # La validación JSON Schema de entrada y salida corre a cargo del SDK.
             seconds = {"get_movie": 25, "get_cinema": 40, "get_releases": 60, "cines_cerca": 30}.get(

@@ -49,6 +49,12 @@ MCP_CASES = [
     ("plan_movie", {"criterio": "regreso"}),
     ("get_ticket_link", {"pelicula": TITLE, "hora": "27:99"}),
     ("get_cinema", {}),
+    ("buscar_sesiones", {"ocupado": None}),
+    ("get_prices", {"cines": None}),
+    ("get_releases", {"dias": None}),
+    ("plan_movie", {"ida": None, "limite": None}),
+    ("get_watchlist", {"limite": None}),
+    ("compare_sessions", {"peliculas": None}),
 ]
 CLI_CASES = [
     ["cinemas", "Madrid", "--radius", "1"],
@@ -199,11 +205,8 @@ def shared_profile(reference, candidate):
         first = json.loads(run(reference, env, [*args, "--limit", "1"]).stdout)
         rest = json.loads(run(candidate, env, args).stdout)
         again = json.loads(run(reference, env, args).stdout)
-        assert len(first["sesiones"]) == 1 and rest["sesiones"] and not again["sesiones"], (
-            first,
-            rest,
-            again,
-        )
+        observed = [[s["pelicula_id"] for s in r["sesiones"]] for r in (first, rest, again)]
+        assert observed == [[10], [11], []], observed
         assert not (Path(home) / "alertas.json").exists()
 
 
