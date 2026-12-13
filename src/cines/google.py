@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import sys
 from datetime import UTC, datetime, timedelta
 
 from . import oauth, planes
@@ -174,18 +175,19 @@ class Services:
 
 
 def command(args: list[str]) -> None:
+    store = "almacén protegido de Windows" if sys.platform == "win32" else "llavero"
     match args[1:]:
         case ["conectar", path]:
             oauth.connect(path)
             print("Calendario conectado. Usa --agenda para comprobar tu disponibilidad.")
         case ["estado"]:
             if oauth.linked():
-                print("Hay una autorización en el llavero. La consulta de estado es local.")
+                print(f"Hay una autorización en el {store}. La consulta de estado es local.")
             else:
-                print("Sin cuenta guardada en el llavero.")
+                print(f"Sin cuenta guardada en el {store}.")
         case ["desconectar"]:
             oauth.disconnect()
-            print("No quedan credenciales de CINES en el llavero.")
+            print(f"No quedan credenciales de CINES en el {store}.")
         case _:
             raise ValueError("uso: cines calendario conectar RUTA_JSON | estado | desconectar")
     if os.getenv("CINES_GOOGLE_TOKEN"):

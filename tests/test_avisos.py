@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest.mock import Mock, call, patch
 
 from cines import avisos, perfil
@@ -19,6 +19,7 @@ class AvisosTests(unittest.TestCase):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.dict(os.environ, CINES_HOME=str(self.home)))
         self.output = self.enterContext(redirect_stdout(io.StringIO()))
+        self.enterContext(patch.object(sys, "platform", "darwin"))
         self.manager = avisos.Manager(self.home / "test.plist", "gui/1")
         self.launch = self.enterContext(patch.object(avisos.Manager, "_run"))
         self.local = self.enterContext(patch.object(avisos.Manager, "local", return_value=self.manager))
@@ -52,7 +53,9 @@ class AvisosTests(unittest.TestCase):
 
     def test_agent_only_uses_chosen_profile(self):
         with patch.dict(os.environ, CINES_GOOGLE_TOKEN="oculto"):
-            body = self.schedule.plist(Path("/apps/test & demo/cines"), Path("/data/A < B"))
+            body = self.schedule.plist(
+                PurePosixPath("/apps/test & demo/cines"), PurePosixPath("/data/A < B")
+            )
         self.assertNotIn(b"oculto", body)
         parsed = plistlib.loads(body)
         self.assertEqual(
@@ -71,6 +74,7 @@ class AvisosTests(unittest.TestCase):
         self.assertEqual(parsed["EnvironmentVariables"], {"CINES_HOME": "/data/A < B"})
         self.assertEqual(parsed["StartCalendarInterval"], {"Hour": 10, "Minute": 5})
 
+    @unittest.skipIf(os.name == "nt", "los enlaces de launchd requieren privilegios en Windows")
     def test_stable_launcher_across_update(self):
         launcher = self.home / "cines"
         old = self.home / "old"
@@ -90,11 +94,12 @@ class AvisosTests(unittest.TestCase):
         self.assertTrue(os.access(path, os.X_OK))
 
     def test_install_and_pause_without_launchd(self):
-        body = self.schedule.plist(Path("/bin/cines"), self.home)
+        body = self.schedule.plist(PurePosixPath("/bin/cines"), self.home)
         manager = self.manager
         self.assertEqual(manager.status(), "Avisos desactivados.")
         manager.install(body)
-        self.assertEqual(manager.path.stat().st_mode & 0o777, 0o600)
+        if os.name == "posix":
+            self.assertEqual(manager.path.stat().st_mode & 0o777, 0o600)
         with self.assertRaises(ValueError):
             manager.install(body)
         self.assertEqual(manager.status(), "Avisos diarios a las 10:05, con silencio de 22:00-08:00.")
@@ -118,7 +123,7 @@ class AvisosTests(unittest.TestCase):
         args = ["/bin/cines", "avisos", "ejecutar", "--hora", "10:00", "--silencio", "22:00-08:00"]
         body = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- CINES daily reminder v1 -->\n<plist version="1.0"><dict>\n'
         body += "<key>ProgramArguments</key><array>" + "".join(f"<string>{s}</string>\n" for s in args)
-        self.manager.path.write_text(body + "</array></dict></plist>\n")
+        self.manager.path.write_text(body + "</array></dict></plist>\n", newline="\n")
         self.assertIn("10:00", self.manager.status())
         self.launch.side_effect = subprocess.CalledProcessError(1, "bootout")
         with self.assertRaises(RuntimeError):

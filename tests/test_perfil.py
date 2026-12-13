@@ -22,13 +22,45 @@ class PerfilTests(unittest.TestCase):
         self.place = {"ciudad": "Madrid", "radio": 10}
 
     def test_platform_paths(self):
-        with patch.dict(os.environ, CINES_HOME="", HOME="/datos", XDG_CONFIG_HOME=""):
+        with (
+            patch.dict(os.environ, CINES_HOME="", XDG_CONFIG_HOME="", LOCALAPPDATA=""),
+            patch.object(Path, "home", return_value=self.home),
+        ):
             with patch.object(sys, "platform", "darwin"):
-                self.assertEqual(perfil.home(), Path("/datos/Library/Application Support/cines"))
+                self.assertEqual(perfil.home(), self.home / "Library/Application Support/cines")
             with patch.object(sys, "platform", "linux"):
-                self.assertEqual(perfil.home(), Path("/datos/.config/cines"))
-                os.environ["XDG_CONFIG_HOME"] = "/config"
-                self.assertEqual(perfil.home(), Path("/config/cines"))
+                self.assertEqual(perfil.home(), self.home / ".config/cines")
+                os.environ["XDG_CONFIG_HOME"] = str(self.home / "config")
+                self.assertEqual(perfil.home(), self.home / "config/cines")
+            with patch.object(sys, "platform", "win32"):
+                self.assertEqual(perfil.home(), self.home / "AppData/Local/cines")
+                os.environ["LOCALAPPDATA"] = str(self.home / "Datos del usuario")
+                self.assertEqual(perfil.home(), self.home / "Datos del usuario/cines")
+                os.environ["LOCALAPPDATA"] = "relativa"
+                with self.assertRaises(ValueError):
+                    perfil.home()
+                os.environ["CINES_HOME"] = str(self.home)
+                self.assertEqual(perfil.home(), self.home)
+
+    def test_external_lock_independent_of_profile(self):
+        lock = self.home.parent / "Ámbito de usuario" / "calendar.lock"
+        with self.assertRaises(RuntimeError), perfil.lock_file(lock):
+            raise RuntimeError
+        with perfil.lock_file(lock):
+            self.assertTrue(lock.is_file())
+            self.assertFalse(self.home.exists())
+
+    @unittest.skipUnless(os.name == "nt", "bloqueo de Windows")
+    def test_windows_lock_excludes_other_descriptor(self):
+        import msvcrt
+
+        with perfil.lock_file("alertas.lock"):
+            with (self.home / "alertas.lock").open("r+b") as second:
+                with self.assertRaises(OSError):
+                    msvcrt.locking(second.fileno(), msvcrt.LK_NBLCK, 1)
+        with (self.home / "alertas.lock").open("r+b") as second:
+            msvcrt.locking(second.fileno(), msvcrt.LK_NBLCK, 1)
+            msvcrt.locking(second.fileno(), msvcrt.LK_UNLCK, 1)
 
     def test_settings_private_atomic_and_corrupt(self):
         perfil.command(["config", "set", "radio", "4"])
@@ -36,8 +68,9 @@ class PerfilTests(unittest.TestCase):
         perfil.command(["config", "set", "coords", "40.2,-3"])
         perfil.command(["config", "set", "ciudad", "Béjar"])
         path = self.home / "config.json"
-        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(self.home.stat().st_mode & 0o777, 0o700)
+        if os.name == "posix":
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(self.home.stat().st_mode & 0o777, 0o700)
         self.assertEqual(json.loads(path.read_bytes()), {"ubicacion": {"radio": 4, "ciudad": "Béjar"}})
         before = path.read_bytes()
         for key, value in (("ciudad", ""), ("coords", "99,2"), ("radio", "201"), ("radio", "nan")):
@@ -62,7 +95,8 @@ class PerfilTests(unittest.TestCase):
         path = self.home / "alertas.json"
         expected = {hashlib.sha256(f"madrid||10|{i}".encode()).hexdigest(): True for i in (1, 2)}
         self.assertEqual(json.loads(path.read_bytes()), expected)
-        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        if os.name == "posix":
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
         result = {"sesiones": [{"pelicula_id": 1}]}
         perfil.deliver(self.place, result, True, 0)
         self.assertEqual(result["total_encontrado"], 1)
@@ -99,9 +133,14 @@ result = {'sesiones': [{'pelicula_id': 2}]}
 perfil.deliver({'ciudad':'Madrid', 'radio':10}, result, False, 10)
 print(len(result['sesiones']))
 """
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(Path(perfil.__file__).resolve().parents[1])
         with ThreadPoolExecutor(max_workers=4) as pool:
             runs = pool.map(
-                lambda _: int(subprocess.check_output([sys.executable, "-c", code])), range(4)
+                lambda _: int(
+                    subprocess.check_output([sys.executable, "-c", code], env=env, timeout=30)
+                ),
+                range(4),
             )
             self.assertEqual(sum(runs), 1)
 

@@ -124,7 +124,8 @@ class Manager:
         remaining()
         self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         try:
-            fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
+            fd = os.open(self.path, flags, 0o600)
         except FileExistsError:
             raise ValueError(
                 "ya hay una programación. Ejecuta cines avisos pausar antes de cambiarla"

@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import sys
 import threading
@@ -78,6 +79,10 @@ class Keychain:
 
 
 def system_store():
+    if sys.platform == "win32":
+        from .credencial_windows import WindowsStore
+
+        return WindowsStore()
     return Keychain() if sys.platform == "darwin" else None
 
 
@@ -125,6 +130,8 @@ def _account(store) -> dict | None:
     if data is None:
         return None
     try:
+        if len(data) > _LIMIT:
+            raise ValueError
         obj = json.loads(data)
         token = obj["Token"]
         if not isinstance(token["refresh_token"], str) or not token["refresh_token"]:
@@ -229,11 +236,17 @@ def access_token() -> str:
 def disconnect() -> None:
     with _LOCK:
         store = system_store()
-        data = store.read() if store else None
+        try:
+            data = store.read() if store else None
+        except ValueError:
+            # Una credencial ilegible se puede eliminar localmente a petición del usuario.
+            data = b""
         if data is None:
             return
         store.remove()
         try:
+            if len(data) > _LIMIT:
+                raise ValueError
             refresh = json.loads(data)["Token"]["refresh_token"]
             if isinstance(refresh, str) and refresh and _form("/revoke", {"token": refresh})[0] == 200:
                 return
@@ -245,6 +258,13 @@ def disconnect() -> None:
 
 
 def _open_browser(address: str) -> bool:
+    if sys.platform == "win32":
+        try:
+            os.startfile(address)
+        except (OSError, NotImplementedError):
+            return False
+        return True
+
     from AppKit import NSWorkspace
     from Foundation import NSURL
 
@@ -303,6 +323,8 @@ class _Callback(BaseHTTPRequestHandler):
 
 
 class _Server(ThreadingHTTPServer):
+    allow_reuse_address = sys.platform != "win32"
+
     def handle_error(self, request, client_address):
         # Un callback interrumpido no debe emitir trazas con datos privados.
         pass
@@ -337,7 +359,7 @@ def _authorize(client_id: str, verifier: str, timeout: int = 180) -> tuple[str, 
         thread.start()
         try:
             if not _open_browser("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)):
-                raise RuntimeError("no se pudo abrir el navegador de macOS")
+                raise RuntimeError("no se pudo abrir el navegador predeterminado")
             if not server.done.wait(timeout):
                 raise RuntimeError("autorización cancelada o caducada")
             if not server.code:
@@ -351,7 +373,9 @@ def _authorize(client_id: str, verifier: str, timeout: int = 180) -> tuple[str, 
 def connect(path: str) -> None:
     store = system_store()
     if store is None:
-        raise RuntimeError("el llavero requiere macOS. Usa CINES_GOOGLE_TOKEN o --ocupado")
+        raise RuntimeError(
+            "la conexión de escritorio requiere macOS o Windows. Usa CINES_GOOGLE_TOKEN o --ocupado"
+        )
     client = _read_client(path)
     if _account(store):
         raise RuntimeError(

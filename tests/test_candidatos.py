@@ -69,7 +69,8 @@ class CandidatesTests(unittest.TestCase):
         self.assertTrue(all(i["estado"] == "sin_confirmar" for i in out["propuestas"]))
         self.assertFalse(out["actualizacion_semanal"])
         db = self.home / "candidatos.sqlite3"
-        self.assertEqual(db.stat().st_mode & 0o777, 0o600)
+        if os.name == "posix":
+            self.assertEqual(db.stat().st_mode & 0o777, 0o600)
         for text in [b"PERSONAL", b"dato@privado"]:
             self.assertNotIn(text, db.read_bytes())
         self.download.assert_not_called()
@@ -137,16 +138,44 @@ class CandidatesTests(unittest.TestCase):
         self.assertEqual(last["estado"], "sin_confirmar")
         self.assertIsNone(last["evidencia"])
 
-    def test_protected_db_and_incompatible_schema(self):
-        import sqlite3
+    def test_interrupted_write_rolls_back(self):
+        before = self.cmd("actualizar")
 
+        def partial_write(db, rows):
+            db.execute("UPDATE propuestas SET vigente=0")
+            raise ValueError("escritura interrumpida")
+
+        with patch.object(candidatos, "_apply", partial_write), self.assertRaises(ValueError):
+            candidatos.update()
+        self.assertEqual(self.cmd("listar"), before)
+
+    def test_hardlinked_db_refused(self):
+        target = self.home / "target"
+        target.write_bytes(b"datos ajenos")
+        db = self.home / "candidatos.sqlite3"
+        db.hardlink_to(target)
+        self.assertIsNotNone(candidatos.refresh_if_due())
+        self.assertEqual(target.read_bytes(), b"datos ajenos")
+        self.download.assert_not_called()
+
+    def test_symlink_refused(self):
         target = self.home / "target"
         target.write_text("datos ajenos")
         db = self.home / "candidatos.sqlite3"
-        db.symlink_to(target)
+        try:
+            db.symlink_to(target)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Windows requiere privilegios para crear enlaces simbólicos")
+            raise
         self.assertIsNotNone(candidatos.refresh_if_due())
         self.assertEqual(target.read_text(), "datos ajenos")
-        db.unlink()
+        self.download.assert_not_called()
+
+    def test_incompatible_schema(self):
+        import sqlite3
+
+        db = self.home / "candidatos.sqlite3"
         test = sqlite3.connect(db)
         try:
             test.execute("PRAGMA user_version=99")
@@ -176,6 +205,36 @@ class CandidatesTests(unittest.TestCase):
 
 
 class AuditTests(unittest.TestCase):
+    def test_published_reports_match_samples(self):
+        from scripts.auditar_muestra import aggregate, sample
+        from scripts.auditar_recintos import DOCS, check_snapshot
+
+        regional = json.loads((DOCS / "medicion-cyl-20261213.json").read_text(encoding="utf-8"))
+        points, groups, _ = check_snapshot()
+        coords = {
+            r["municipio"]: r
+            for r in regional["consultas"]
+            if r["consulta"] == "coordenadas" and r["municipio"] != "Béjar"
+        }
+        self.assertEqual(len(regional["consultas"]), 33)
+        self.assertEqual(set(coords), set(groups))
+        for point in points:
+            row = coords[point["municipio"]]
+            self.assertEqual(row["antes_locales"], int(point["del_mismo_municipio"]))
+            self.assertEqual(set(row["por_ficha"]), set(point["ids_jcyl"].split("|")))
+        self.assertEqual(
+            sum(row["ahora_locales"] > 0 for row in coords.values()), regional["con_presencia_ahora"]
+        )
+
+        path = DOCS / "medicion-nacional-20261215.json"
+        national = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(aggregate([path])["resumen"], national["resumen"])
+        self.assertEqual(
+            [(row["id"], row["estrato"]) for row in national["resultados"]],
+            [(row["id"], row["estrato"]) for row in sample()],
+        )
+        self.assertEqual({row["fecha"] for row in national["resultados"]}, {"2026-12-15"})
+
     def test_control_neighbor_not_far_false_match(self):
         from scripts.auditar_recintos import _measure
 

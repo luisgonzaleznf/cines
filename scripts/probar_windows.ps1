@@ -13,9 +13,14 @@ $env:CINES_HOME = Join-Path $work 'Perfil Béjar'
 $env:PATH = "$env:UV_TOOL_BIN_DIR;$env:PATH"
 New-Item $work -ItemType Directory | Out-Null
 $git = ([System.Uri]::new($repo)).AbsoluteUri
+# Resolver la URL de instalación con el checkout de la CI sin enviar credenciales.
+# El separador de unidad de Windows en git+file:///D:/...@SHA es ambiguo para uv.
+$env:GIT_CONFIG_COUNT = '1'
+$env:GIT_CONFIG_KEY_0 = "url.$git.insteadOf"
+$env:GIT_CONFIG_VALUE_0 = 'https://github.com/mugar123/cines'
 Push-Location $work
 try {
-    uv tool install --python 3.14 "git+$git@$Revision"
+    uv tool install --python 3.14 "git+https://github.com/mugar123/cines@$Revision"
     $exe = (Get-Command cines.exe).Source
     if ($exe -ne (Join-Path $env:UV_TOOL_BIN_DIR 'cines.exe')) { throw 'Lanzador inesperado' }
     $python = Join-Path $env:UV_TOOL_DIR 'cines\Scripts\python.exe'
