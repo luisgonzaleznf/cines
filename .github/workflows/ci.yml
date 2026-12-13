@@ -2,7 +2,7 @@ name: CINES
 
 on:
   push:
-    branches: [main]
+    branches: [main, migracion/python-fase-0]
   pull_request:
 
 permissions:
@@ -13,12 +13,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  linux:
-    runs-on: ubuntu-24.04
+  parity:
+    name: ${{ matrix.os }} · Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python: "3.12"
+          - os: macos-15
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
       GOTOOLCHAIN: local
-      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,12 +44,28 @@ jobs:
           HTTP_PROXY: http://127.0.0.1:1
           HTTPS_PROXY: http://127.0.0.1:1
           NO_PROXY: localhost,127.0.0.1,::1
-      - name: Instalar como herramienta desde Git con uv
+      - name: Preparar uv y Python
         run: |
           python3 -m venv "$RUNNER_TEMP/uv-env"
           "$RUNNER_TEMP/uv-env/bin/pip" install uv==0.11.3
-          export PATH="$RUNNER_TEMP/uv-env/bin:$HOME/.local/bin:$PATH"
-          uv tool install "git+file://$GITHUB_WORKSPACE@$GITHUB_SHA"
+          export PATH="$RUNNER_TEMP/uv-env/bin:$PATH"
+          echo "$RUNNER_TEMP/uv-env/bin" >> "$GITHUB_PATH"
+          uv python install "${{ matrix.python }}"
+          uv sync --no-editable --python "${{ matrix.python }}"
+      - name: Pruebas Python y comparación con Go
+        env:
+          HTTP_PROXY: http://127.0.0.1:1
+          HTTPS_PROXY: http://127.0.0.1:1
+          NO_PROXY: localhost,127.0.0.1,::1
+        run: |
+          .venv/bin/ruff check src tests scripts/parity.py
+          .venv/bin/ruff format --check src tests scripts/parity.py
+          make check-python
+          make parity
+      - name: Instalar como herramienta desde Git con uv
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv tool install --python "${{ matrix.python }}" "git+file://$GITHUB_WORKSPACE@$GITHUB_SHA"
           cd "$RUNNER_TEMP"
           cines --help
           cines search Madrid "La última órbita" -d tomorrow --demo --after 20:00 --limit 1 |

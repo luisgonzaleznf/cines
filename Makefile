@@ -30,6 +30,18 @@ smoke: build
 check: fmt-check vet test smoke
 	go mod verify
 
+# La referencia Go y el candidato Python se ejecutan en perfiles temporales.
+PYTHON ?= .venv/bin/python
+PY_CINES ?= .venv/bin/cines
+
+.PHONY: check-python parity
+check-python:
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" -m unittest discover -s tests
+	PYTHONPATH="$(CURDIR)/src" PATH="$(abspath $(dir $(PY_CINES))):$$PATH" "$(PYTHON)" scripts/test_mcp.py
+
+parity: build
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" scripts/parity.py "$(abspath $(NATIVE))" "$(abspath $(PY_CINES))"
+
 macos:
 	@test "$$(uname -sm)" = "Darwin arm64" || { echo "Se requiere un Mac con Apple Silicon en modo nativo"; exit 1; }
 	GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 go build $(BUILD_FLAGS) -o "$(MAC)" ./cmd/cines

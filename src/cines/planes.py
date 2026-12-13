@@ -1,0 +1,347 @@
+"""Planifica sesiones de cine, incluida la ida y el regreso."""
+
+import math
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Protocol
+from zoneinfo import ZoneInfo
+
+from .coincidencias import check_format as check_format
+from .coincidencias import has_tags, key, match_listings
+from .errors import NoRoute, UsageError
+from .tiempos import (
+    Constraints,
+    constraints,
+    parse_local,
+    shift,
+    stamp,
+    validate_filters,
+)
+from .tiempos import day as day
+
+SOURCE_NAME = "CarteleraCines.es"
+DEMO_SOURCE = "Demostración ficticia en Madrid"
+MAX_CITIES = 6
+_MAX_ROUTED_SESSIONS = 5
+
+
+class Source(Protocol):
+    def nearby(self, q: dict) -> list[dict]: ...
+    def listings(self, city: str, day: str, film: str, releases: bool) -> list[dict]: ...
+
+
+class Services(Protocol):
+    def free_busy(self, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]: ...
+    def travel(
+        self,
+        q: dict,
+        cinema: dict,
+        mode: str,
+        start: datetime,
+        end: datetime,
+    ) -> tuple[int, int]: ...
+
+
+def coords(s: str) -> tuple[float, float]:
+    try:
+        lat, lon = map(float, s.split(","))
+        if abs(lat) <= 90 and abs(lon) <= 180:
+            return lat, lon
+    except (AttributeError, ValueError):
+        pass
+    raise UsageError("usa --coords latitud,longitud, por ejemplo 40.4168,-3.7038")
+
+
+def validate_place(q: dict) -> dict:
+    q = q.copy()
+    if "ciudad" in q:
+        q["ciudad"] = q["ciudad"].strip()
+    if bool(q.get("ciudad")) == bool(q.get("coords")):
+        raise UsageError("indica una sola ubicación con --ciudad o --coords")
+    if q.get("coords"):
+        coords(q["coords"])
+    if q.get("radio", 0) == 0:
+        q["radio"] = 10
+    if not 0 < q["radio"] <= 200:
+        raise UsageError("el radio debe estar entre 0 y 200 km, sin incluir 0")
+    return q
+
+
+def zone(q: dict, cinemas: list[dict]) -> ZoneInfo:
+    if q.get("coords") and coords(q["coords"])[0] < 31:
+        return ZoneInfo("Atlantic/Canary")
+    for cinema in cinemas:
+        code = cinema.get("codigo_postal", "")
+        if len(code) == 5:
+            if code.startswith(("35", "38")):
+                return ZoneInfo("Atlantic/Canary")
+            break
+    return ZoneInfo("Europe/Madrid")
+
+
+def _place(q: dict) -> dict:
+    # Los proveedores de ubicación y rutas no necesitan la agenda ni los títulos.
+    return {k: q[k] for k in ("ciudad", "coords", "radio") if q.get(k)}
+
+
+def nearby(q: dict, source: Source, demo: bool = False) -> dict:
+    place = _place(validate_place(q))
+    rows = source.nearby(place)
+    notices = []
+    if len(rows) >= 50:
+        notices.append("El proveedor devuelve como máximo 50 cines cercanos.")
+    seen = set()
+    cinemas = []
+    for row in rows:
+        km = row["distancia_km"]
+        if km > place["radio"] or row["id"] in seen:
+            continue
+        seen.add(row["id"])
+        # Al medio metro se redondea hacia arriba, también en los empates.
+        cinema = dict(row, distancia_km=math.floor(km * 1000 + 0.5) / 1000)
+        if not cinema.get("codigo_postal"):
+            cinema.pop("codigo_postal", None)
+        cinemas.append(cinema)
+    cinemas.sort(key=lambda c: c["distancia_km"])
+    if place.get("ciudad"):
+        notices.append("Distancias desde la referencia de la localidad, no desde tu posición.")
+    result = {"fuente": DEMO_SOURCE if demo else SOURCE_NAME, "cines": cinemas}
+    if notices:
+        result["avisos"] = notices
+    return result
+
+
+def _notices(q: dict, rules: Constraints, notices: list[str]) -> None:
+    if q.get("pendientes"):
+        notices.append(
+            "Solo coincidencias inequívocas por título y año o ID confirmado. "
+            "Para traducciones usa letterboxd alias."
+        )
+    mode = q.get("modo")
+    if not (mode or q.get("ida") or q.get("vuelta")):
+        notices.append("Sin desplazamiento. Indica ida y vuelta para incluirlos.")
+    if mode:
+        notices.append("Trayectos estimados por Google Maps. No se incluye el aparcamiento.")
+    if mode == "pie":
+        notices.append("Las rutas a pie están en beta y pueden omitir aceras o caminos peatonales.")
+    if mode == "coche":
+        notices.append("El cálculo en coche no tiene en cuenta el tráfico en tiempo real.")
+    if rules.tags:
+        notices.append("Solo se incluyen etiquetas confirmadas por la cartelera.")
+
+
+def _listings(q: dict, source: Source, cities: list[str], date: str, notices: list[str]) -> list[dict]:
+    if len(cities) > MAX_CITIES:
+        cities = cities[:MAX_CITIES]
+        notices.append(
+            f"Cobertura parcial. Solo se han consultado las {MAX_CITIES} localidades más cercanas."
+        )
+    rows = []
+    failures = []
+    for city in cities:
+        try:
+            rows.extend(source.listings(city, date, q.get("pelicula", ""), q.get("estrenos", False)))
+        except (RuntimeError, OSError) as exc:
+            failures.append(exc)
+            notices.append(f"Cobertura parcial. No se pudo consultar {city}.")
+    if failures and len(failures) == len(cities):
+        raise failures[0]
+    return rows
+
+
+@dataclass
+class _Candidate:
+    show: dict
+    cinema: dict
+    start: datetime
+    end: datetime | None
+
+    def order(self) -> tuple:
+        return (
+            self.start,
+            self.cinema["distancia_km"],
+            self.cinema["id"],
+            self.show["title"],
+            self.show.get("version", ""),
+        )
+
+    def session(self, out: int, back: int, leave: datetime, arrival: datetime | None) -> dict:
+        row = {
+            "cine_id": self.cinema["id"],
+            "pelicula_id": self.show.get("film_id", 0),
+            "pelicula": self.show["title"],
+            "cine": self.cinema["nombre"],
+            "ciudad": self.cinema["localidad_nombre"],
+            "km": self.cinema["distancia_km"],
+            "version": self.show.get("version", ""),
+            "ida_min": out,
+            "vuelta_min": back,
+            "salir": stamp(leave),
+            "inicio": stamp(self.start),
+        }
+        if self.show.get("minutes"):
+            row["duracion_min"] = self.show["minutes"]
+        if self.end and arrival:
+            row.update(fin_estimado=stamp(self.end), regreso_estimado=stamp(arrival))
+        if self.show.get("url"):
+            row["entrada"] = self.show["url"]
+        return row
+
+
+def _candidates(
+    q: dict,
+    cinemas: dict[int, dict],
+    rows: list[dict],
+    watchlist: dict,
+    rules: Constraints,
+    now: datetime,
+    tz: ZoneInfo,
+    notices: list[str],
+) -> list[_Candidate]:
+    match = match_listings(watchlist, rows) if q.get("pendientes") else None
+    ids = set(q.get("pelicula_ids", []))
+    needs_end = rules.busy or q.get("agenda") or rules.deadline or q.get("modo")
+    seen = set()
+    options = []
+    invalid = unknown = 0
+    for show in rows:
+        if ids and show.get("film_id") not in ids:
+            continue
+        cinema = cinemas.get(show.get("cinema_id"))
+        if not cinema or show.get("date") != rules.date:
+            continue
+        version = show.get("version", "")
+        if not has_tags(version, rules.tags) or (match and not match(show)):
+            continue
+        try:
+            start = parse_local(rules.date, show.get("hour", ""), tz)
+        except UsageError:
+            invalid += 1
+            continue
+        if not show.get("title"):
+            invalid += 1
+            continue
+        if (
+            start < now
+            or (rules.earliest and start < rules.earliest)
+            or (rules.latest and start > rules.latest)
+        ):
+            continue
+        slot = (cinema["id"], show.get("film_id", 0), show["title"], start, version)
+        if slot in seen:
+            continue
+        seen.add(slot)
+        end = None
+        if show.get("minutes", 0) > 0:
+            end = shift(start, show["minutes"] + rules.extra)
+            if not rules.fits(now, start, end):
+                continue
+        elif needs_end:
+            unknown += 1
+            continue
+        options.append(_Candidate(show, cinema, start, end))
+    if invalid:
+        notices.append(f"{invalid} sesiones omitidas por datos incompletos u hora ambigua.")
+    if unknown:
+        notices.append(f"{unknown} sesiones omitidas al no conocer la duración.")
+    options.sort(key=_Candidate.order)
+    return options
+
+
+def _sessions(
+    q: dict,
+    options: list[_Candidate],
+    rules: Constraints,
+    now: datetime,
+    services: Services | None,
+    notices: list[str],
+) -> list[dict]:
+    mode = q.get("modo")
+    if (mode or q.get("agenda")) and services is None:
+        raise UsageError("servicios de agenda o rutas sin configurar")
+    if q.get("agenda") and options:
+        # Una única consulta incluye los dos trayectos y las vueltas tras medianoche.
+        first = options[0].start
+        last = max((o.end for o in options if o.end), key=datetime.timestamp)
+        rules.busy.extend(services.free_busy(shift(first, -600), shift(last, 600)))
+
+    sessions = []
+    routed = no_route = 0
+    for option in options:
+        out, back = q.get("ida", 0), q.get("vuelta", 0)
+        if mode:
+            if not rules.fits(now, option.start, option.end):
+                continue
+            if routed >= _MAX_ROUTED_SESSIONS:
+                notices.append(
+                    "Cobertura parcial. Rutas limitadas a las cinco primeras sesiones "
+                    "para controlar el coste."
+                )
+                break
+            routed += 1
+            try:
+                out, back = services.travel(_place(q), option.cinema, mode, option.start, option.end)
+            except NoRoute:
+                no_route += 1
+                continue
+        leave = shift(option.start, -out)
+        arrival = shift(option.end, back) if option.end else None
+        if rules.fits(now, leave, arrival):
+            sessions.append(option.session(out, back, leave, arrival))
+    if no_route:
+        notices.append(f"Se han descartado {no_route} sesiones sin ruta confirmada.")
+    return sessions
+
+
+def search(
+    q: dict,
+    source: Source,
+    *,
+    demo: bool = False,
+    watchlist: dict | None = None,
+    services: Services | None = None,
+    all_results: bool = False,
+    now: datetime | None = None,
+) -> dict:
+    """Busca sesiones y conserva el recuento completo antes de limitar la respuesta."""
+    q = validate_place(q)
+    if demo and (q.get("modo") or q.get("agenda")):
+        raise UsageError(
+            "la demostración funciona sin servicios externos. Usa --ida, --vuelta y --ocupado"
+        )
+    validate_filters(q)
+    now = (now or datetime.now(UTC)).astimezone(UTC)
+    area = nearby(q, source, demo)
+    tz = zone(q, area["cines"])
+    rules = constraints(q, tz, now)
+    notices = area.get("avisos", [])
+    _notices(q, rules, notices)
+    watchlist = watchlist or {}
+    name = key(q.get("cine", ""))
+    ids = set(q.get("cine_ids", []))
+    cinemas = {
+        c["id"]: c for c in area["cines"] if (not ids or c["id"] in ids) and name in key(c["nombre"])
+    }
+    sessions = []
+    if cinemas:
+        cities = list(dict.fromkeys(c["localidad_nombre"] for c in cinemas.values()))
+        rows = _listings(q, source, cities, rules.date, notices)
+        options = _candidates(q, cinemas, rows, watchlist, rules, now, tz, notices)
+        sessions = _sessions(q, options, rules, now, services, notices)
+    result = {
+        "fuente": area["fuente"],
+        "zona": str(tz),
+        "fecha": rules.date,
+        "margen_min": rules.extra,
+        "total_encontrado": len(sessions),
+        "sesiones": sessions if all_results else sessions[: q.get("limite") or 10],
+    }
+    if q.get("pendientes") and watchlist.get("updated"):
+        result["fecha_exportacion_local"] = stamp(watchlist["updated"])
+    if sessions:
+        notices.append(
+            "El fin es una estimación. Los enlaces de CarteleraCines.es pueden ser de afiliación."
+        )
+    if notices:
+        result["avisos"] = notices
+    return result
