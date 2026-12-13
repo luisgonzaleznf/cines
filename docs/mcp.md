@@ -4,7 +4,7 @@ El programa `cines mcp` habla MCP por entrada y salida estándar. El cliente lo 
 
 ## Conectar un cliente
 
-Con acceso al repositorio, instala CINES una vez con `uv tool install git+https://github.com/mugar123/cines`. Si ya está instalado, usa `uv tool upgrade cines` y vuelve a iniciar el cliente. Comprueba la versión con `cines --version`. Si ya habías registrado el servidor con la ruta de uv, conserva esa configuración.
+Instala CINES una vez con `uv tool install git+https://github.com/mugar123/cines`. Si ya está instalado, usa `uv tool upgrade cines` y vuelve a iniciar el cliente. Comprueba la versión con `cines --version`. Si ya habías registrado el servidor con la ruta de uv, conserva esa configuración.
 
 Para [Codex](https://developers.openai.com/codex/mcp/), registra el servidor y comprueba la ruta con estas órdenes.
 

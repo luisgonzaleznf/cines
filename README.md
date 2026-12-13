@@ -20,7 +20,7 @@ Las consultas devuelven JSON por defecto. Añade `--text` para leer el horario e
 
 ## Instalación
 
-Necesitas [uv](https://docs.astral.sh/uv/) y Git con acceso a este repositorio. La misma orden instala CINES en macOS, Linux y [Windows](docs/windows.md). uv puede gestionar Python 3.12 o posterior.
+Necesitas [uv](https://docs.astral.sh/uv/) y Git. Puedes instalar CINES en macOS, Linux y [Windows](docs/windows.md) con la misma orden, sin cuenta de GitHub. uv puede gestionar Python 3.12 o posterior.
 
 ```sh
 uv tool install git+https://github.com/mugar123/cines

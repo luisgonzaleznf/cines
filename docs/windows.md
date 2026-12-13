@@ -2,7 +2,7 @@
 
 ## Instalar y probar
 
-Usa PowerShell con [uv](https://docs.astral.sh/uv/getting-started/installation/) y Git para Windows. Comprueba con `git --version` y `uv --version` que ambos están en el PATH. Si GitHub solicita acceso al repositorio privado, usa tu gestor de credenciales de Git. Evita poner tokens en las órdenes.
+Usa PowerShell con [uv](https://docs.astral.sh/uv/getting-started/installation/) y Git para Windows. Comprueba con `git --version` y `uv --version` que ambos están en el PATH. El repositorio es público y la instalación funciona sin credenciales de GitHub.
 
 ```powershell
 uv tool install git+https://github.com/mugar123/cines
