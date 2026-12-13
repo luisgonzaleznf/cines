@@ -20,6 +20,16 @@ import (
 
 const help = `CINES · horarios de cine en España
 
+  cines cinemas Sevilla --radius 4
+  cines search Madrid "La odisea" -d tomorrow --after 20:00 --limit 5
+  cines search Barcelona --format VOSE,IMAX --arrive-by 23:30 --text
+  cines open Madrid "La odisea" --cinema Renoir --time 20:30 --no-browser
+  cines watch Madrid "La odisea" --interval 10m
+  cines watchlist Madrid -d tomorrow
+  cines releases Valencia
+  cines alerts Bilbao --releases
+
+En español
   cines cerca --ciudad Sevilla
   cines buscar "La odisea" --ciudad Madrid --desde 20:00 --vose
   cines cartelera --coords 40.4168,-3.7038 --radio 3
@@ -36,8 +46,10 @@ const help = `CINES · horarios de cine en España
   cines mcp [--demo]
 
 También puedes usar hoy como alias de cartelera para hoy.
-Añade --help a una búsqueda para ver sus opciones. --json devuelve datos
-estructurados. --demo usa cines ficticios en Madrid sin conexión a la red.
+Las consultas devuelven JSON. Usa --text o --texto para leerlas en la terminal.
+watch emite JSON por línea. open solo abre una sesión inequívoca en una terminal
+interactiva o con --browser. Añade --help para ver las opciones del comando.
+--demo usa cines ficticios en Madrid sin conexión a la red.
 `
 
 func Run(ctx context.Context, args []string, w io.Writer) error {
@@ -70,30 +82,53 @@ func Run(ctx context.Context, args []string, w io.Writer) error {
 		if len(args) == 1 && args[0] == "--demo" {
 			a.Demo = true
 		} else if len(args) != 0 {
-			return fmt.Errorf("uso: cines mcp [--demo]")
+			return usageErrorf("uso: cines mcp [--demo]")
 		}
 		return a.Server().Run(ctx, &mcp.StdioTransport{})
-	case "buscar", "hoy", "cartelera", "estrenos", "pendientes", "cerca", "alertas":
+	case "search", "cinemas", "releases", "watchlist", "alerts", "open", "watch",
+		"buscar", "hoy", "cartelera", "estrenos", "pendientes", "cerca", "alertas":
+		return a.query(ctx, w, cmd, args)
 	default:
-		return fmt.Errorf("comando desconocido %q. Consulta cines --help", cmd)
+		return usageErrorf("comando desconocido %q. Consulta cines --help", cmd)
 	}
+}
+
+func (a App) query(ctx context.Context, w io.Writer, cmd string, args []string) error {
 	var q planes.Query
-	var asJSON, vose bool
-	if cmd == "buscar" && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		q.Film, args = args[0], args[1:]
-	}
+	var asText, asJSON, vose, browser, noBrowser, once bool
+	var at string
+	var interval time.Duration
+	near := cmd == "cerca" || cmd == "cinemas"
+	alert := cmd == "alertas" || cmd == "alerts"
+	q.Watch = cmd == "pendientes" || cmd == "watchlist" || alert
+	q.Releases = cmd == "estrenos" || cmd == "releases"
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	fs.SetOutput(w)
-	fs.Usage = func() { fmt.Fprintln(w, "cines "+cmd+" · opciones"); fs.PrintDefaults() }
+	fs.SetOutput(io.Discard)
+	if cmd != "open" && cmd != "watch" {
+		fs.BoolVar(&asText, "texto", false, "salida legible en la terminal")
+	}
+	if cmd == "open" {
+		fs.StringVar(&at, "time", "", "hora de inicio exacta HH:MM")
+		fs.BoolVar(&browser, "browser", false, "abrir el enlace de una sesión única")
+		fs.BoolVar(&noBrowser, "no-browser", false, "devolver el enlace sin abrirlo")
+	}
+	if cmd == "watch" {
+		fs.DurationVar(&interval, "interval", 10*time.Minute, "intervalo entre consultas, mínimo 5m")
+		fs.BoolVar(&once, "once", false, "emitir una sola consulta y terminar")
+		fs.BoolVar(&q.Watch, "watchlist", false, "cruzar con los pendientes de Letterboxd")
+	}
+	if cmd == "search" || cmd == "watch" || cmd == "open" {
+		fs.StringVar(&q.Film, "movie", "", "título de la película")
+	}
 	fs.StringVar(&q.City, "ciudad", "", "centro de una localidad española")
 	fs.StringVar(&q.Coords, "coords", "", "latitud,longitud de referencia")
 	fs.Float64Var(&q.Radius, "radio", 0, "radio en km (10 de forma predeterminada)")
 	fs.BoolVar(&asJSON, "json", false, "salida JSON")
 	fs.BoolVar(&a.Demo, "demo", false, "ejemplo ficticio sin red")
-	if cmd != "cerca" {
+	if !near {
 		fs.StringVar(&q.Cinema, "cine", "", "parte del nombre del cine")
 		if cmd != "hoy" {
-			fs.StringVar(&q.Date, "fecha", "", "hoy, mañana o YYYY-MM-DD")
+			fs.StringVar(&q.Date, "fecha", "", "today, tomorrow, hoy, mañana o YYYY-MM-DD")
 		}
 		fs.StringVar(&q.From, "desde", "", "primer inicio HH:MM")
 		fs.StringVar(&q.To, "hasta", "", "último inicio HH:MM")
@@ -111,33 +146,58 @@ func Run(ctx context.Context, args []string, w io.Writer) error {
 		fs.Func("ocupado", "HH:MM-HH:MM o RFC3339/RFC3339. Se puede repetir", func(s string) error { q.Busy = append(q.Busy, s); return nil })
 		fs.BoolVar(&q.Calendar, "agenda", false, "consultar calendario principal mediante Google FreeBusy")
 		fs.StringVar(&q.Mode, "modo", "", "pie, coche o transporte con Google Routes y --coords. Puede tener coste")
-		if cmd == "pendientes" || cmd == "alertas" {
+		if q.Watch || cmd == "watch" {
 			fs.BoolVar(&q.Releases, "estrenos", false, "solo estrenos según la cartelera")
 		}
 	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
+	for alias, name := range map[string]string{
+		"city": "ciudad", "radius": "radio", "text": "texto", "cinema": "cine",
+		"d": "fecha", "date": "fecha", "after": "desde", "before": "hasta",
+		"arrive-by": "antes-de", "format": "formato", "limit": "limite",
+		"busy": "ocupado", "outbound": "ida", "return": "vuelta", "buffer": "margen",
+		"calendar": "agenda", "mode": "modo", "releases": "estrenos",
+	} {
+		if f := fs.Lookup(name); f != nil {
+			fs.Var(f.Value, alias, f.Usage)
 		}
-		return err
 	}
-	if cmd == "buscar" && q.Film == "" && fs.NArg() == 1 {
-		q.Film = fs.Arg(0)
-	} else if fs.NArg() > 0 {
-		return fmt.Errorf("argumentos inesperados. Escribe el título entre comillas")
+	pos, err := parseQueryFlags(fs, args)
+	if errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintln(w, "cines "+cmd+" · opciones")
+		fs.SetOutput(w)
+		fs.PrintDefaults()
+		return nil
+	}
+	if err != nil {
+		return usageErrorf("%v", err)
+	}
+	switch cmd {
+	case "search", "watch", "open", "cinemas", "releases", "watchlist", "alerts":
+		if len(pos) > 0 && q.City == "" && q.Coords == "" {
+			q.City, pos = pos[0], pos[1:]
+		}
+	}
+	if (cmd == "buscar" || fs.Lookup("movie") != nil) && len(pos) > 0 && q.Film == "" {
+		q.Film, pos = pos[0], pos[1:]
+	}
+	if len(pos) > 0 {
+		return usageErrorf("argumentos inesperados. Escribe el título entre comillas")
+	}
+	if asText && asJSON {
+		return usageErrorf("elige --text o --json")
 	}
 	if cmd == "buscar" && strings.TrimSpace(q.Film) == "" {
-		return fmt.Errorf("uso: cines buscar \"Título\" [opciones]")
+		return usageErrorf("uso: cines buscar \"Título\" [opciones]")
 	}
 	if cmd == "hoy" {
 		q.Date = "hoy"
 	}
-	if cmd == "cerca" {
+	if near {
 		data, err := a.near(ctx, q.Place)
 		if err != nil {
 			return err
 		}
-		if asJSON {
+		if !asText {
 			return encode(w, data)
 		}
 		fmt.Fprintf(w, "%s · %d cines\n", data.Source, len(data.Cinemas))
@@ -148,24 +208,62 @@ func Run(ctx context.Context, args []string, w io.Writer) error {
 		return nil
 	}
 	if q.Limit < 1 || q.Limit > 100 {
-		return fmt.Errorf("usa --limite de 1 a 100")
+		return usageErrorf("usa --limit o --limite de 1 a 100")
 	}
 	if vose {
 		q.Format = strings.Trim(q.Format+",VOSE", ",")
 	}
-	if cmd == "estrenos" {
-		q.Releases = true
+	switch q.Mode {
+	case "walk":
+		q.Mode = "pie"
+	case "drive":
+		q.Mode = "coche"
+	case "transit":
+		q.Mode = "transporte"
 	}
-	q.Watch = cmd == "pendientes" || cmd == "alertas"
-	data, err := a.search(ctx, q, cmd == "alertas")
+	switch cmd {
+	case "open":
+		if browser && noBrowser {
+			return usageErrorf("elige --browser o --no-browser")
+		}
+		var launch *bool
+		if browser || noBrowser {
+			launch = &browser
+		}
+		return a.openTicket(ctx, w, q, at, launch)
+	case "watch":
+		return a.watch(ctx, w, q, interval, once)
+	}
+	data, err := a.search(ctx, q, alert)
 	if err != nil {
 		return err
 	}
-	if asJSON {
+	if !asText {
 		return encode(w, data)
 	}
-	render(w, data, cmd == "alertas")
+	render(w, data, alert)
 	return nil
+}
+
+// FlagSet stops at the first positional argument. Resume after each one
+// so the city and the title can also appear after options.
+func parseQueryFlags(fs *flag.FlagSet, args []string) ([]string, error) {
+	var pos []string
+	for len(args) > 0 {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		n := len(args) - fs.NArg()
+		if n > 0 && args[n-1] == "--" {
+			return append(pos, fs.Args()...), nil
+		}
+		if fs.NArg() == 0 {
+			break
+		}
+		pos = append(pos, fs.Arg(0))
+		args = fs.Args()[1:]
+	}
+	return pos, nil
 }
 
 func encode(w io.Writer, d any) error {

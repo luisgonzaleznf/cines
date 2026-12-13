@@ -6,11 +6,11 @@
 
 La respuesta útil incluye la película, el cine, la distancia aproximada, la versión, la hora a la que hay que salir, el inicio, el final previsto, la hora de vuelta y el enlace de entradas cuando exista.
 
-## Estado de la versión 0.2.0 · 13 de diciembre de 2026
+## Estado de la versión 0.3.0 · 13 de diciembre de 2026
 
 | Fase | Entregado y comprobado | Siguiente prueba para la beta |
 |---|---|---|
-| 0 · Terminal y agentes | CLI, servidor MCP local y demostración reproducible. | Repetir la instalación en otro Mac. |
+| 0 · Terminal y agentes | Instalación con `uv tool install git+https://github.com/mugar123/cines`. CLI con `search`, `cinemas`, `open` y `watch`, consultas en español, JSON por defecto, MCP local y demo. | Repetir la instalación en otro Mac. |
 | 1 · Fiabilidad | [796 sesiones en cinco localidades](docs/cobertura.md). Coinciden los 55 horarios cotejados con las carteleras oficiales de dos cines Renoir. | Contrastar otra cadena, confirmar el destino de las entradas y medir cambios de última hora. |
 | 2 · Agenda y trayectos | [OAuth de escritorio en macOS](docs/calendario.md), disponibilidad, renovación y desconexión. Rutas de ida y vuelta por tres modos. Pruebas simuladas. | Verificar con una cuenta de ensayo, llavero, permisos de Google Routes y límite de gasto acordado. Comprobar un último metro y un regreso tras medianoche. |
 | 3 · Pendientes | [Cruce local por título, año o ID](docs/pendientes.md). Prueba de 35 filas y 42 consultas. | Validar con una exportación real y medir los casos que requieren equivalencia. |
@@ -22,6 +22,14 @@ La respuesta útil incluye la película, el cine, la distancia aproximada, la ve
 1. **Primero, comprobar las integraciones reales.** Una sesión que coincida con un evento durante el regreso debe descartarse. Los errores de permisos deben aparecer como tales. Verificar los horarios de transporte y comprobar que el aviso llega una sola vez. La cuenta y la facturación de Google requieren configuración explícita.
 2. **Después, ampliar la muestra de salas.** Repetir el contraste en dos cadenas diferentes, incluyendo una de Canarias. Registrar discrepancias sin conservar historiales de ubicación ni datos del calendario.
 3. **Antes de distribuir**, comprobar instalación y desinstalación sin preferencias previas y acordar las condiciones de uso del proveedor. El acceso a la API de Letterboxd depende de su política y queda fuera de las fechas de entrega.
+
+## Extra opcional · Windows
+
+El desarrollo principal se centra en macOS y Linux. Windows se planifica como una ampliación independiente.
+
+1. Probar en PowerShell la instalación desde Git con uv, el ejecutable `cines.exe` para x64 y ARM64, la búsqueda y el servidor MCP por entrada y salida estándar.
+2. Adaptar las rutas del perfil, los permisos, el bloqueo de archivos entre procesos y la apertura de enlaces. Añadir una prueba automática en Windows.
+3. Evaluar el almacenamiento de credenciales con DPAPI y los avisos locales mediante el Programador de tareas. Verificar actualización, pausa y desinstalación.
 
 ## Decisión sobre Letterboxd
 

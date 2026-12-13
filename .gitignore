@@ -14,3 +14,7 @@ token*.json
 *.pem
 *.key
 /dist/
+__pycache__/
+/.venv/
+/uv.lock
+*.whl

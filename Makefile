@@ -21,7 +21,7 @@ test:
 
 smoke: build
 	@set -eu; profile=$$(mktemp -d); trap 'rmdir "$$profile"' EXIT; \
-	result=$$(CINES_HOME="$$profile" "$(NATIVE)" cartelera --demo --vose \
+	result=$$(CINES_HOME="$$profile" "$(NATIVE)" cartelera --demo --vose --text \
 	  --ocupado 17:00-19:00 --ida 15 --vuelta 20 --antes-de 23:30); \
 	printf '%s\n' "$$result"; \
 	printf '%s\n' "$$result" | grep -Fq 'La última órbita'; \

@@ -1,0 +1,20 @@
+[build-system]
+requires = []
+build-backend = "cines_build"
+backend-path = ["packaging"]
+
+[project]
+name = "cines"
+version = "0.3.0"
+requires-python = ">=3.12"
+description = "Cartelera y planes de cine desde la terminal"
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "packaging/cines_build.py" },
+    { file = "go.mod" },
+    { file = "go.sum" },
+    { file = "cmd/**/*.go" },
+    { file = "internal/**/*.go" },
+]

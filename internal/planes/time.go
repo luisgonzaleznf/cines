@@ -8,9 +8,9 @@ import (
 
 func dayOf(s string, now time.Time) (string, error) {
 	switch Key(s) {
-	case "hoy":
+	case "hoy", "today":
 		return now.Format(time.DateOnly), nil
-	case "manana":
+	case "manana", "tomorrow":
 		return now.AddDate(0, 0, 1).Format(time.DateOnly), nil
 	}
 	if s == "" {
@@ -66,6 +66,13 @@ type constraints struct {
 	busy               []Interval
 	tags               []string
 	extra              int
+}
+
+// ValidateFilters checks syntax before making any network requests.
+// Search resolves the time zone and checks local DST transitions later.
+func (q Query) ValidateFilters() error {
+	_, err := q.constraints(time.Now().UTC())
+	return err
 }
 
 func (q Query) constraints(now time.Time) (constraints, error) {

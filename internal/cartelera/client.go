@@ -4,6 +4,7 @@ package cartelera
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -19,6 +20,9 @@ import (
 
 const endpoint = "https://www.carteleracines.es/mcp_server.php"
 
+var ErrUpstream = errors.New("error de cartelera")
+var ErrSchema = errors.New("formato de cartelera inesperado")
+
 type session interface {
 	CallTool(context.Context, *mcp.CallToolParams) (*mcp.CallToolResult, error)
 	Close() error
@@ -33,7 +37,7 @@ func Connect(ctx context.Context) (*Client, error) {
 		HTTPClient: &http.Client{Timeout: 15 * time.Second},
 	}, nil)
 	if err != nil {
-		return nil, fmt.Errorf("conexión con CarteleraCines.es: %w", err)
+		return nil, fmt.Errorf("%w: conexión con CarteleraCines.es: %w", ErrUpstream, err)
 	}
 	return &Client{session}, nil
 }
@@ -43,27 +47,27 @@ func (c *Client) Close() { _ = c.session.Close() }
 func (c *Client) call(ctx context.Context, name string, args map[string]any, target any) error {
 	res, err := c.session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
-		return fmt.Errorf("CarteleraCines.es (%s): %w", name, err)
+		return fmt.Errorf("%w: CarteleraCines.es (%s): %w", ErrUpstream, name, err)
 	}
 	if res.IsError || len(res.Content) == 0 {
-		return fmt.Errorf("CarteleraCines.es no pudo resolver %s. Revisa la localidad, el título y la fecha", name)
+		return fmt.Errorf("%w: CarteleraCines.es no pudo resolver %s. Revisa la localidad, el título y la fecha", ErrUpstream, name)
 	}
 	txt, ok := res.Content[0].(*mcp.TextContent)
 	if !ok {
-		return fmt.Errorf("respuesta sin texto de %s", name)
+		return fmt.Errorf("%w: respuesta sin texto de %s", ErrSchema, name)
 	}
 	var envelope struct {
 		OK   bool            `json:"ok"`
 		Data json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(txt.Text), &envelope); err != nil {
-		return fmt.Errorf("formato no válido en %s: %w", name, err)
+		return fmt.Errorf("%w: formato no válido en %s: %w", ErrSchema, name, err)
 	}
 	if !envelope.OK || len(envelope.Data) == 0 || string(envelope.Data) == "null" {
-		return fmt.Errorf("sin respuesta válida para %s. Comprueba la localidad y el título", name)
+		return fmt.Errorf("%w: sin respuesta válida para %s. Comprueba la localidad y el título", ErrUpstream, name)
 	}
 	if err := json.Unmarshal(envelope.Data, target); err != nil {
-		return fmt.Errorf("datos inesperados en %s: %w", name, err)
+		return fmt.Errorf("%w: datos inesperados en %s: %w", ErrSchema, name, err)
 	}
 	return nil
 }
@@ -163,7 +167,7 @@ func (c *Client) Listings(ctx context.Context, city, day, film string, releases 
 			return nil, err
 		}
 		if payload.Slots == nil {
-			return nil, fmt.Errorf("respuesta sin lista de sesiones para el título")
+			return nil, fmt.Errorf("%w: respuesta sin lista de sesiones para el título", ErrSchema)
 		}
 		if len(payload.Slots) > 0 {
 			key := planes.Key(film)
@@ -173,7 +177,7 @@ func (c *Client) Listings(ctx context.Context, city, day, film string, releases 
 		}
 		for _, s := range payload.Slots {
 			if s.CinemaID <= 0 {
-				return nil, fmt.Errorf("sesión sin identificador de cine válido")
+				return nil, fmt.Errorf("%w: sesión sin identificador de cine válido", ErrSchema)
 			}
 			out = append(out, payload.Film.session(s))
 		}
@@ -189,16 +193,16 @@ func (c *Client) Listings(ctx context.Context, city, day, film string, releases 
 		return nil, err
 	}
 	if payload.Films == nil {
-		return nil, fmt.Errorf("respuesta sin lista de películas para la localidad")
+		return nil, fmt.Errorf("%w: respuesta sin lista de películas para la localidad", ErrSchema)
 	}
 	for _, f := range payload.Films {
 		if len(f.Cinemas) == 0 || string(f.Cinemas) == "null" {
-			return nil, fmt.Errorf("película sin lista de cines")
+			return nil, fmt.Errorf("%w: película sin lista de cines", ErrSchema)
 		}
 		if f.Cinemas[0] == '[' {
 			var empty []json.RawMessage
 			if err := json.Unmarshal(f.Cinemas, &empty); err != nil || len(empty) != 0 {
-				return nil, fmt.Errorf("lista de cines inesperada")
+				return nil, fmt.Errorf("%w: lista de cines inesperada", ErrSchema)
 			}
 			continue
 		}
@@ -207,12 +211,12 @@ func (c *Client) Listings(ctx context.Context, city, day, film string, releases 
 			Slots []slot `json:"sesiones"`
 		}
 		if err := json.Unmarshal(f.Cinemas, &cinemas); err != nil {
-			return nil, fmt.Errorf("cines inesperados: %w", err)
+			return nil, fmt.Errorf("%w: cines inesperados: %w", ErrSchema, err)
 		}
 		for _, cinema := range cinemas {
 			for _, s := range cinema.Slots {
 				if cinema.ID <= 0 || (s.CinemaID != 0 && s.CinemaID != cinema.ID) {
-					return nil, fmt.Errorf("identificadores de cine incoherentes en la cartelera")
+					return nil, fmt.Errorf("%w: identificadores de cine incoherentes en la cartelera", ErrSchema)
 				}
 				s.CinemaID = cinema.ID
 				out = append(out, f.session(s))

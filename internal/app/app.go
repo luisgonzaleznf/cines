@@ -34,7 +34,10 @@ func (a App) place(p *planes.Place, cfg perfil.Config) error {
 			p.Radius = cfg.Place.Radius
 		}
 	}
-	return p.Validate()
+	if err := p.Validate(); err != nil {
+		return usageError{err}
+	}
+	return nil
 }
 
 func (a App) planner(ctx context.Context) (planes.Planner, func(), error) {
@@ -82,6 +85,9 @@ func (a App) search(ctx context.Context, q planes.Query, alert bool) (planes.Res
 	}
 	if a.Demo && q.Date == "" {
 		q.Date = "mañana"
+	}
+	if err := q.ValidateFilters(); err != nil {
+		return zero, usageError{err}
 	}
 	var list planes.Watchlist
 	if q.Watch {

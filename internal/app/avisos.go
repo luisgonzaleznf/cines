@@ -70,15 +70,17 @@ func (a App) alertCommand(ctx context.Context, w io.Writer, args []string) error
 	}
 	var s avisos.Schedule
 	fs := flag.NewFlagSet("avisos", flag.ContinueOnError)
-	fs.SetOutput(w)
+	fs.SetOutput(io.Discard)
 	fs.StringVar(&s.At, "hora", "", "hora diaria del Mac, HH:MM")
 	fs.StringVar(&s.Quiet, "silencio", "22:00-08:00", "intervalo sin avisos")
 	fs.BoolVar(&s.Releases, "estrenos", false, "solo títulos marcados como estreno")
 	if err := fs.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
+			fs.SetOutput(w)
+			fs.Usage()
 			return nil
 		}
-		return err
+		return usageErrorf("%v", err)
 	}
 	if fs.NArg() != 0 {
 		return errors.New(usageAlerts)

@@ -2,6 +2,16 @@
 
 Ejecuta los comandos desde la raíz de CINES. Necesitas GNU Make y Go (el módulo declara Go 1.26.0 y la CI usa Go 1.27.5). Para empaquetar hace falta Python 3 con su biblioteca estándar. En macOS usa una terminal nativa de Apple Silicon con las herramientas de línea de comandos de Xcode.
 
+## Probar la instalación con uv
+
+```sh
+uv tool install .
+cines --version
+cines search Madrid "La última órbita" -d tomorrow --demo --text
+```
+
+El [instalador PEP 517](../packaging/cines_build.py) compila el ejecutable nativo y lo empaqueta en una rueda de la plataforma. Los archivos de Python intervienen solo en la instalación. Si Go no está disponible o es anterior a 1.26, se usa una copia temporal de Go 1.27.5 para macOS o Linux en arm64 o amd64. Los hashes proceden de [la lista de descargas de Go](https://go.dev/dl/?mode=json). El instalador comprueba el SHA-256 antes de extraer el archivo y respeta las versiones de `go.mod` y `go.sum`. Para trabajar sin instalar globalmente, ejecuta `uv run cines --help` en la raíz.
+
 ## Comprobar el proyecto
 
 ```sh

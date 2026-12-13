@@ -1,21 +1,50 @@
 # CINES
 
-**0.2.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
+**0.3.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
 
 Busca por película, zona, horario y formato. Calcula si puedes llegar, ver la película y volver antes de tu siguiente compromiso. La CLI y el agente utilizan el mismo planificador.
 
 [Plan](PLAN.md) · [Cobertura](docs/cobertura.md) · [Calendario](docs/calendario.md) · [Pendientes](docs/pendientes.md) · [Avisos](docs/avisos.md) · [Compilación](docs/compilacion.md)
 
-## Probarlo en el Mac
-
-Si ya tienes el ejecutable en `bin/cines`, puedes probarlo sin instalar Go. El repositorio de GitHub contiene el código fuente. Para compilarlo desde una copia nueva con Go 1.26 o posterior, ejecuta `go build -trimpath -o bin/cines ./cmd/cines`. En macOS necesitas las herramientas de Xcode y CGO para el llavero.
+## Instalación
 
 ```sh
-./bin/cines cartelera --demo --vose --ocupado 17:00-19:00 \
-  --ida 15 --vuelta 20 --antes-de 23:30
+uv tool install git+https://github.com/mugar123/cines
 ```
 
-La demostración usa datos ficticios de mañana en Madrid y funciona sin red. Hay una sola sesión compatible.
+Con [uv](https://docs.astral.sh/uv/concepts/tools/) y Git configurados, esta orden instala `cines` en la carpeta de herramientas de tu usuario. Si el repositorio es privado, Git necesita acceso por HTTPS. La instalación usa Python 3.12 o posterior, que uv puede gestionar. Si falta Go 1.26 o posterior, descarga un compilador temporal de [go.dev](https://go.dev/dl/) y verifica su SHA-256. La primera compilación requiere conexión y espacio temporal. En macOS usa las herramientas de línea de comandos de Xcode para el llavero.
+
+Desde cualquier carpeta puedes ejecutar
+
+```sh
+cines --help
+cines cinemas Sevilla --radius 4
+cines search Madrid "La odisea" -d tomorrow --after 20:00 --vose --limit 5
+cines search Barcelona --format IMAX --arrive-by 23:30 --text
+cines releases Valencia -d tomorrow
+```
+
+Si tu terminal no encuentra `cines`, ejecuta `uv tool update-shell` y abre otra terminal. Para actualizar usa `uv tool upgrade cines`. Para desinstalar usa `uv tool uninstall cines`. Si activaste los avisos diarios, páusalos antes de desinstalar. Se conservan las preferencias.
+
+## Consultas para personas y agentes
+
+La sintaxis de [Renfe CLI](https://github.com/luisgonzaleznf/renfe-cli) sirve de referencia. La búsqueda acepta ciudad y título entre comillas, o solo la ciudad para ver toda la cartelera. Con la ubicación ya guardada puedes usar `cines search --movie "La odisea"`.
+
+- Las consultas devuelven JSON por defecto. Añade `--text` o `--texto` para leer el horario en la terminal. Se conserva `--json`.
+- `-d` y `--date` admiten `today`, `tomorrow`, `hoy`, `mañana` y fechas `YYYY-MM-DD`. `--after` y `--before` acotan el inicio. `--arrive-by` limita la vuelta, incluidos los minutos de `--return`.
+- `open` abre la taquilla si hay una única sesión con enlace válido y la salida es una terminal interactiva. `--no-browser` devuelve el enlace, `--browser` permite abrirlo desde un script. Nunca compra entradas. `--limit 1` no desambigua sesiones.
+- `watch` muestra una línea JSON al empezar y otra cuando cambia el resultado. Repite cada diez minutos hasta Ctrl+C. El mínimo es cinco minutos. `--once` termina tras la primera consulta. No consulta la agenda ni las rutas. Puedes añadir `--watchlist` para filtrar por la exportación local.
+- Para consultar la lista y sus novedades, usa `watchlist` y `alerts` tras vincular la exportación de Letterboxd.
+- Los errores se escriben en JSON en la salida de error. El proceso devuelve 0 si tiene éxito, 1 para fallos generales, 2 para errores de uso, 5 si falla el proveedor o se agota el tiempo, 7 para una respuesta de cartelera incompatible y 130 si se interrumpe.
+
+```sh
+cines open Madrid "La odisea" -d tomorrow --cinema Renoir --time 20:30 --no-browser
+cines watch Madrid "La odisea" -d tomorrow --vose --interval 10m
+cines search Madrid "La última órbita" -d tomorrow --demo --text --vose \
+  --busy 17:00-19:00 --outbound 15 --return 20 --arrive-by 23:30
+```
+
+El último comando usa datos ficticios de mañana en Madrid y funciona sin red. Hay una sola sesión compatible.
 
 ```text
 20:30  La última órbita · VOSE · IMAX
@@ -23,15 +52,17 @@ La demostración usa datos ficticios de mañana en Madrid y funciona sin red. Ha
       Salir 20:15 (15 min) · Fin previsto 22:33 · Vuelta 22:53 (20 min)
 ```
 
+## Comandos en español
+
 Para consultar datos reales hace falta conexión a Internet. El proveedor es [CarteleraCines.es](https://www.carteleracines.es/). La cobertura y los horarios futuros dependen de las salas y del proveedor.
 
 ```sh
-./bin/cines cerca --ciudad Sevilla --radio 4
-./bin/cines buscar "La odisea" --ciudad Madrid --vose --desde 20:00
-./bin/cines hoy --ciudad Barcelona --formato IMAX --json
-./bin/cines estrenos --ciudad Valencia --fecha mañana
-./bin/cines cartelera --coords 40.4168,-3.7038 --radio 3 --limite 5
-./bin/cines buscar --help
+cines cerca --ciudad Sevilla --radio 4
+cines buscar "La odisea" --ciudad Madrid --vose --desde 20:00
+cines hoy --ciudad Barcelona --formato IMAX --json
+cines estrenos --ciudad Valencia --fecha mañana
+cines cartelera --coords 40.4168,-3.7038 --radio 3 --limite 5
+cines buscar --help
 ```
 
 Al buscar por nombre utiliza el título completo en castellano o en el idioma original. CINES rechaza resultados aproximados que no puede confirmar.
@@ -39,10 +70,10 @@ Al buscar por nombre utiliza el título completo en castellano o en el idioma or
 Es posible guardar la referencia y el radio localmente. Una ubicación explícita en la búsqueda tiene prioridad. Las coordenadas y la ciudad son alternativas. La distancia a una referencia geográfica no mide el recorrido por la calle.
 
 ```sh
-./bin/cines config set ciudad Madrid
-./bin/cines config set radio 5
-./bin/cines config ver
-./bin/cines hoy --desde 19:30 --hasta 22:00
+cines config set ciudad Madrid
+cines config set radio 5
+cines config ver
+cines hoy --desde 19:30 --hasta 22:00
 ```
 
 ## Vincular los pendientes de Letterboxd
@@ -55,10 +86,10 @@ La [política de acceso a la API](https://letterboxd.com/api-beta/) excluye actu
 
 ```sh
 mkdir -p "$HOME/Documents/Cines-Letterboxd"
-./bin/cines letterboxd vincular "$HOME/Documents/Cines-Letterboxd"
-./bin/cines letterboxd estado
-./bin/cines pendientes --ciudad Madrid --fecha mañana --vose
-./bin/cines alertas --ciudad Madrid --fecha mañana --estrenos
+cines letterboxd vincular "$HOME/Documents/Cines-Letterboxd"
+cines letterboxd estado
+cines pendientes --ciudad Madrid --fecha mañana --vose
+cines alertas --ciudad Madrid --fecha mañana --estrenos
 ```
 
 La lista se cruza localmente con la cartelera de los municipios. CINES solo lee el contenido de `watchlist.csv` dentro del ZIP, sin descomprimir las reseñas ni enviar la lista al proveedor. La salida del agente incluye las coincidencias que selecciones. El fichero de pendientes se limita a 12 MiB.
@@ -66,8 +97,8 @@ La lista se cruza localmente con la cartelera de los municipios. CINES solo lee 
 La coincidencia automática exige título y año inequívocos. Para traducciones o estrenos en años diferentes, registra una equivalencia. En caso de homónimos puedes confirmar un identificador de cartelera. Consulta los [ejemplos de equivalencias](docs/pendientes.md).
 
 ```sh
-./bin/cines letterboxd alias "The Odyssey" "La odisea"
-./bin/cines letterboxd desvincular
+cines letterboxd alias "The Odyssey" "La odisea"
+cines letterboxd desvincular
 ```
 
 Desvincular borra la ruta y las equivalencias de la configuración. Los originales y el historial de avisos se conservan. `alertas` registra una huella por película y zona para no repetirla. En la primera ejecución muestra las coincidencias actuales. En las siguientes devuelve únicamente las nuevas para el día solicitado. Sin `--estrenos` detecta también reposiciones.
@@ -77,34 +108,34 @@ Desvincular borra la ruta y las equivalencias de la configuración. Los original
 La programación viene desactivada. Con la ubicación guardada y una lista vinculada, puedes elegir una hora y un intervalo de silencio. Consulta la [guía de avisos](docs/avisos.md) antes de activarlos.
 
 ```sh
-./bin/cines avisos activar --hora 10:00 --silencio 22:00-08:00 --estrenos
-./bin/cines avisos estado
-./bin/cines avisos pausar
+cines avisos activar --hora 10:00 --silencio 22:00-08:00 --estrenos
+cines avisos estado
+cines avisos pausar
 ```
 
 ### Probar pendientes antes de exportar
 
-La siguiente demostración utiliza un perfil temporal independiente para evitar cambios en tus preferencias.
+Desde la raíz de una copia del repositorio, la siguiente demostración utiliza un perfil temporal independiente para evitar cambios en tus preferencias.
 
 ```sh
 (
   export CINES_HOME="$(mktemp -d)"
-  ./bin/cines letterboxd vincular ejemplos
-  ./bin/cines pendientes --demo --formato VOSE,IMAX
-  ./bin/cines alertas --demo
-  ./bin/cines alertas --demo
+  cines letterboxd vincular ejemplos
+  cines pendientes --demo --formato VOSE,IMAX
+  cines alertas --demo
+  cines alertas --demo
 )
 ```
 
 ## Conectar un agente
 
-Para registrar la versión local en Codex, ejecuta desde la carpeta del proyecto el comando que figura a continuación. La ruta absoluta debe seguir existiendo. Se puede deshacer con `codex mcp remove cines`. Véase la [configuración MCP de Codex](https://developers.openai.com/codex/mcp/).
+Para registrar la herramienta instalada en Codex, ejecuta el siguiente comando desde cualquier carpeta. La ruta absoluta debe seguir existiendo. Se puede deshacer con `codex mcp remove cines`. Véase la [configuración MCP de Codex](https://developers.openai.com/codex/mcp/).
 
 ```sh
-codex mcp add cines -- "$PWD/bin/cines" mcp
+codex mcp add cines -- "$(command -v cines)" mcp
 ```
 
-En cualquier otro cliente compatible con MCP sobre entrada y salida estándar, configura la ruta absoluta de `bin/cines` como comando y `["mcp"]` como argumentos. Para probar sin red, utiliza `["mcp","--demo"]`.
+En cualquier otro cliente compatible con MCP sobre entrada y salida estándar, configura la ruta que devuelve `command -v cines` como comando y `["mcp"]` como argumentos. Para probar sin red, utiliza `["mcp","--demo"]`.
 
 | Herramienta de lectura | Parámetros principales |
 |---|---|
@@ -148,9 +179,9 @@ El servidor no permite al agente elegir rutas de archivos, modificar la vinculac
 En macOS, CINES puede obtener y renovar el acceso de solo disponibilidad en el llavero. Sigue la [guía de conexión](docs/calendario.md) para crear el cliente OAuth de escritorio. Los adaptadores se han probado con respuestas simuladas. No pegues claves en el chat ni en los argumentos de la terminal.
 
 ```sh
-./bin/cines calendario conectar /ruta/privada/cliente.json
-./bin/cines calendario estado
-./bin/cines cartelera --ciudad Madrid --fecha mañana --agenda --ida 20 --vuelta 20
+cines calendario conectar /ruta/privada/cliente.json
+cines calendario estado
+cines cartelera --ciudad Madrid --fecha mañana --agenda --ida 20 --vuelta 20
 ```
 
 | Opción | Variable en el entorno del proceso | Alcance |

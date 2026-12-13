@@ -34,3 +34,14 @@ jobs:
           HTTP_PROXY: http://127.0.0.1:1
           HTTPS_PROXY: http://127.0.0.1:1
           NO_PROXY: localhost,127.0.0.1,::1
+      - name: Instalar como herramienta desde Git con uv
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv-env"
+          "$RUNNER_TEMP/uv-env/bin/pip" install uv==0.11.3
+          export PATH="$RUNNER_TEMP/uv-env/bin:$HOME/.local/bin:$PATH"
+          uv tool install "git+file://$GITHUB_WORKSPACE"
+          cd "$RUNNER_TEMP"
+          cines --help
+          cines search Madrid "La última órbita" -d tomorrow --demo --after 20:00 --limit 1 |
+            python3 -c 'import json, sys; assert "T20:30" in json.load(sys.stdin)["sesiones"][0]["inicio"]'
+          uv tool uninstall cines
