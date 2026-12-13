@@ -675,7 +675,7 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Previsualiza un aviso diario de sesiones de tus pendientes de Letterboxd. Con confirmar=true instala en macOS una tarea que consultará la cartelera con la ubicación guardada y enviará avisos locales. No reemplaza avisos existentes. En demo solo previsualiza.",
+      "description": "Previsualiza un aviso diario de sesiones de tus pendientes de Letterboxd. Con confirmar=true instala en macOS o Windows una tarea que consultará la cartelera con la ubicación guardada y enviará avisos locales. No reemplaza avisos existentes. En demo solo previsualiza.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -743,7 +743,7 @@
         "idempotentHint": false,
         "readOnlyHint": true
       },
-      "description": "Busca un cine por nombre o cine_id en la zona. Si es único, devuelve dirección, versiones publicadas ese día e instalaciones por sala cuando hay fuente oficial. No atribuyas accesibilidad a un pase sin identificar su sala.",
+      "description": "Busca un cine por nombre, cine_id o recinto_id en la zona. Si es único, devuelve dirección, versiones y, cuando se conocen, instalaciones generales o por sala. No atribuyas accesibilidad ni formatos a un pase por el equipamiento del cine.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1015,7 +1015,7 @@
         "idempotentHint": false,
         "readOnlyHint": true
       },
-      "description": "Compara tarifas orientativas de adulto no socio en cines cercanos. Cobertura parcial de Renoir y Verdi Madrid. Muestra alternativas para festivos y no festivos. No confirma el precio de una sesión.",
+      "description": "Compara tarifas orientativas de adulto en cines cercanos. Cobertura parcial de Renoir, Verdi Madrid, Multicines Béjar y Broadway Valladolid. Distingue festivos y suplementos. Un enlace al exhibidor no confirma el precio de una sesión.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -67,10 +67,10 @@ if __name__ == "__main__":
         env = dict(os.environ, CINES_HOME=home)
         example = Path(__file__).resolve().parents[1] / "ejemplos"
         subprocess.run(["cines", "letterboxd", "vincular", example], env=env, check=True)
-        with subprocess.Popen(["cines", "mcp", "--demo"], env=env, text=True,
+        with subprocess.Popen(["cines", "mcp", "--demo"], env=env, text=True, encoding="utf-8",
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
             try:
                 check(proc)
             finally:
                 proc.stdin.close()
-                assert proc.wait(timeout=5) == 0
+                assert proc.wait(timeout=15) == 0

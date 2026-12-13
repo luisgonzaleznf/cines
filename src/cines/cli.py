@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -249,6 +250,21 @@ def encode(data):
     print(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False))
 
 
+def _open_ticket(url):
+    if not cartelera.valid_ticket(url):
+        raise ValueError("Enlace de entrada no válido")
+    if sys.platform == "win32":
+        os.startfile(url)
+        return
+    subprocess.run(
+        ["open" if sys.platform == "darwin" else "xdg-open", url],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=15,
+    )
+
+
 def ticket(app, q):
     browser, disabled = q.pop("browser", False), q.pop("no_browser", False)
     if browser and disabled:
@@ -273,15 +289,8 @@ def ticket(app, q):
     elif not data["sesiones"][0].get("entrada"):
         data["mensaje"] = "La sesión no tiene un enlace de entrada válido del proveedor."
     elif not disabled and (browser or sys.stdout.isatty()):
-        program = "open" if sys.platform == "darwin" else "xdg-open"
         try:
-            subprocess.run(
-                [program, data["sesiones"][0]["entrada"]],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=15,
-            )
+            _open_ticket(data["sesiones"][0]["entrada"])
         except (OSError, subprocess.SubprocessError) as exc:
             data["mensaje"] = "No se pudo abrir el navegador. Usa el enlace de entrada."
             encode(data)
@@ -426,6 +435,11 @@ def run(args):
 
 
 def main():
+    if sys.platform == "win32":
+        # La redirección de PowerShell puede utilizar una página de códigos local.
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
     try:
         run(sys.argv[1:])
         return 0

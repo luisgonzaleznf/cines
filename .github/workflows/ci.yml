@@ -72,3 +72,42 @@ jobs:
             python3 -c 'import json, sys; assert "T20:30" in json.load(sys.stdin)["sesiones"][0]["inicio"]'
           python3 "$GITHUB_WORKSPACE/scripts/test_mcp.py"
           uv tool uninstall cines
+
+  windows:
+    name: ${{ matrix.os }} · ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            arch: win-amd64
+          - os: windows-11-arm
+            arch: win-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Preparar uv y el intérprete nativo
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install uv==0.11.3
+          uv python install 3.14
+          uv sync --no-editable --python 3.14
+      - name: CLI, MCP, actualización y desinstalación desde PowerShell
+        shell: pwsh
+        run: ./scripts/probar_windows.ps1 -Revision $env:GITHUB_SHA -Arquitectura '${{ matrix.arch }}'
+      - name: Comprobar perfil, bloqueos y funciones sin servicios externos
+        if: success() || failure()
+        env:
+          HTTP_PROXY: http://127.0.0.1:1
+          HTTPS_PROXY: http://127.0.0.1:1
+          NO_PROXY: localhost,127.0.0.1,::1
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe -m unittest discover -s tests

@@ -1,9 +1,9 @@
 """Preferencias y entrega de avisos compatibles con el perfil local de CINES."""
 
-import fcntl
 import hashlib
 import json
 import os
+import stat
 import sys
 import tempfile
 from contextlib import contextmanager
@@ -12,6 +12,11 @@ from pathlib import Path
 from . import letterboxd, planes
 from .letterboxd import NoExport, load
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 _CONFIG = "config.json"
 _HISTORY = "alertas.json"
 
@@ -19,7 +24,11 @@ _HISTORY = "alertas.json"
 def home() -> Path:
     if override := os.environ.get("CINES_HOME"):
         return Path(override)
-    if sys.platform == "darwin":
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        if not base.is_absolute():
+            raise ValueError("LOCALAPPDATA debe ser una ruta absoluta")
+    elif sys.platform == "darwin":
         base = Path.home() / "Library/Application Support"
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
@@ -75,19 +84,57 @@ def _save(cfg: dict) -> None:
 
 
 @contextmanager
-def _lock_history():
-    directory = home()
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(directory / "alertas.lock", os.O_CREAT | os.O_RDWR, 0o600)
+def private_file(path: Path):
+    """Crear un archivo regular en el perfil con permisos del usuario."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name == "nt":
+        # Windows hereda los permisos del directorio del perfil local.
+        try:
+            attributes = path.lstat().st_file_attributes
+        except FileNotFoundError:
+            pass
+        else:
+            if attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise ValueError("enlace no permitido en el perfil")
+        flags = os.O_BINARY
+    else:
+        flags = os.O_NOFOLLOW
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | flags, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("archivo de perfil no válido")
+        if os.name != "nt":
+            if info.st_uid != os.getuid():
+                raise ValueError("propietario de perfil no válido")
+            if stat.S_IMODE(info.st_mode) != 0o600:
+                os.fchmod(fd, 0o600)
+        yield fd
     finally:
         os.close(fd)
 
 
+@contextmanager
+def lock_file(name: str | Path):
+    """Bloquear un archivo auxiliar estable durante la sustitución del JSON."""
+    path = Path(name)
+    if not path.is_absolute():
+        path = home() / path
+    with private_file(path) as fd:
+        if os.name == "nt":
+            # El rango puede extenderse más allá del final del archivo vacío.
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+
+
 def reset_alerts() -> None:
-    with _lock_history():
+    with lock_file("alertas.lock"):
         _write(_HISTORY, {})
 
 
@@ -104,7 +151,7 @@ def deliver(q: dict, result: dict, demo: bool, limit: int, notify=None) -> None:
     zone = f"{planes.key(q.get('ciudad', ''))}|{coords}|{_number(q.get('radio', 0))}|"
     name = "alertas-demo.json" if demo else _HISTORY
     fresh, batch = [], set()
-    with _lock_history():
+    with lock_file("alertas.lock"):
         seen = _read(name)
         if not all(isinstance(value, bool) for value in seen.values()):
             raise ValueError(f"{name} no es JSON válido")

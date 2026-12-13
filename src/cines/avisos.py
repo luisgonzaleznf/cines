@@ -1,4 +1,4 @@
-"""Programación diaria opcional mediante un agente de usuario de launchd."""
+"""Programación diaria opcional para el usuario de macOS o Windows."""
 
 import os
 import plistlib
@@ -11,7 +11,7 @@ from datetime import datetime, time
 from pathlib import Path
 from xml.parsers.expat import ExpatError
 
-from . import perfil, planes
+from . import avisos_windows, perfil, planes
 from .errors import UsageError
 from .plazo import remaining
 
@@ -152,14 +152,23 @@ class Manager:
         self.path.unlink()
 
 
+def _install(schedule: Schedule) -> None:
+    if sys.platform == "win32":
+        avisos_windows.install(schedule)
+    else:
+        Manager.local().install(_plist(schedule))
+
+
 def notify(count: int) -> None:
-    if sys.platform != "darwin":
+    if sys.platform not in {"darwin", "win32"}:
         raise RuntimeError("las notificaciones locales requieren macOS")
     text = (
         f"{count} películas nuevas de tus pendientes tienen sesiones cerca. Consulta cines pendientes."
     )
     if count == 1:
         text = "Una película de tus pendientes tiene sesiones cerca. Consulta cines pendientes."
+    if sys.platform == "win32":
+        return avisos_windows.notify(text)
     script = 'on run argv\n display notification (item 1 of argv) with title "CINES"\nend run'
     subprocess.run(
         ["/usr/bin/osascript", "-e", script, "--", text],
@@ -195,13 +204,14 @@ def create_alert(args: dict, demo: bool) -> dict:
         raise ValueError("argumentos no válidos para crear el aviso")
     s = Schedule(args.get("hora", ""), args.get("silencio") or _DEFAULT, args.get("estrenos", False))
     s.validate()
+    system = "Windows" if sys.platform == "win32" else "macOS"
     result = {
         "hora": s.at,
         "silencio": s.quiet,
         "estrenos": s.releases,
         "demo": demo,
         "instalada": False,
-        "mensaje": "Vista previa sin cambios. Para instalar en macOS, confirma con confirmar=true fuera del modo demo.",
+        "mensaje": f"Vista previa sin cambios. Para instalar en {system}, confirma con confirmar=true fuera del modo demo.",
     }
     if demo or args.get("confirmar") is not True:
         return result
@@ -216,26 +226,31 @@ def create_alert(args: dict, demo: bool) -> dict:
         raise ValueError("vincula una exportación válida con cines letterboxd vincular") from None
     remaining()
     try:
-        Manager.local().install(_plist(s))
+        _install(s)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         raise RuntimeError(
-            "no se pudo instalar el aviso diario en macOS. Comprueba cines avisos estado y, "
+            f"no se pudo instalar el aviso diario en {system}. Comprueba cines avisos estado y, "
             "si ya existe uno, usa cines avisos pausar antes de cambiarlo"
         ) from None
     result.update(
-        instalada=True, mensaje="Aviso diario instalado en el Mac.", deshacer="cines avisos pausar"
+        instalada=True,
+        mensaje="Aviso diario instalado en Windows."
+        if sys.platform == "win32"
+        else "Aviso diario instalado en el Mac.",
+        deshacer="cines avisos pausar",
     )
     return result
 
 
 def _options(args: list[str]) -> Schedule | None:
     flags = {"hora": "", "silencio": _DEFAULT, "estrenos": False}
+    device = "equipo" if sys.platform == "win32" else "Mac"
     options = iter(args)
     for raw in options:
         if raw in ("-h", "-help", "--help"):
             print(
                 "Usage of avisos:\n  -estrenos\n    \tsolo títulos marcados como estreno\n"
-                "  -hora string\n    \thora diaria del Mac, HH:MM\n"
+                f"  -hora string\n    \thora diaria del {device}, HH:MM\n"
                 '  -silencio string\n    \tintervalo sin avisos (default "22:00-08:00")'
             )
             return None
@@ -279,13 +294,17 @@ def command(args: list[str], find) -> None:
         print(_USAGE)
         return
     cmd = args[1]
+    windows = sys.platform == "win32"
     if len(args) == 2 and cmd == "borrar-historial":
         perfil.reset_alerts()
         print("Historial de avisos borrado. Las coincidencias actuales volverán a aparecer.")
     elif len(args) == 2 and cmd == "estado":
-        print(Manager.local().status())
+        print(avisos_windows.status() if windows else Manager.local().status())
     elif len(args) == 2 and cmd == "pausar":
-        Manager.local().pause()
+        if windows:
+            avisos_windows.pause()
+        else:
+            Manager.local().pause()
         print("Avisos diarios desactivados. Se conserva el historial.")
     elif cmd in ("activar", "ejecutar", "previsualizar"):
         schedule = _options(args[2:])
@@ -294,7 +313,14 @@ def command(args: list[str], find) -> None:
         if cmd == "ejecutar":
             _execute(schedule, find)
         elif cmd == "previsualizar":
-            print(_plist(schedule, preview=True).decode(), end="")
+            if windows:
+                releases = "solo estrenos" if schedule.releases else "todos los pendientes"
+                print(
+                    f"Tarea diaria de Windows a las {schedule.at}, "
+                    f"con silencio de {schedule.quiet}, {releases}. Vista previa sin cambios."
+                )
+            else:
+                print(_plist(schedule, preview=True).decode(), end="")
         else:
             cfg = perfil.config()
             try:
@@ -302,9 +328,10 @@ def command(args: list[str], find) -> None:
             except ValueError:
                 raise ValueError("guarda una ubicación con cines config set ciudad o coords") from None
             perfil.load(cfg)
-            Manager.local().install(_plist(schedule))
+            _install(schedule)
+            device = "equipo" if windows else "Mac"
             print(
-                f"Avisos diarios activados a las {schedule.at}, hora local del Mac. Pausa con cines avisos pausar."
+                f"Avisos diarios activados a las {schedule.at}, hora local del {device}. Pausa con cines avisos pausar."
             )
     else:
         raise ValueError(_USAGE)

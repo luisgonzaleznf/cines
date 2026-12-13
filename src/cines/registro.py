@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 import sqlite3
 import time
 from contextlib import closing, contextmanager
@@ -34,8 +33,10 @@ def connection():
     file = directory / "recintos.sqlite3"
     if file.is_symlink():
         raise OSError("El catálogo local debe ser un archivo normal")
-    os.close(os.open(file, os.O_CREAT | os.O_RDWR, 0o600))
+    with perfil.private_file(file):
+        pass
     with closing(sqlite3.connect(file, timeout=remaining(4))) as con, con:
+        con.execute("PRAGMA trusted_schema = OFF")
         version = con.execute("PRAGMA user_version").fetchone()[0]
         if version > 1:
             raise RuntimeError("Actualiza CINES para leer esta versión del catálogo.")

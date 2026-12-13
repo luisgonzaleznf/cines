@@ -1,0 +1,5 @@
+# Conservar el hash de las muestras y metadatos de cobertura en Windows.
+*.csv text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf

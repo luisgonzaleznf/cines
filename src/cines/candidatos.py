@@ -4,10 +4,8 @@ import csv
 import hashlib
 import io
 import json
-import os
 import re
 import sqlite3
-import stat
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -142,16 +140,8 @@ def _path() -> Path:
 @contextmanager
 def _transaction(*, automatic=False):
     path = _path()
-    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    try:
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
-            raise ValueError("base de candidatos no válida")
-        if stat.S_IMODE(info.st_mode) != 0o600:
-            os.fchmod(fd, 0o600)
-    finally:
-        os.close(fd)
+    with perfil.private_file(path):
+        pass
     db = sqlite3.connect(path, timeout=0.1 if automatic else 10)
     db.row_factory = sqlite3.Row
     try:
@@ -243,11 +233,6 @@ def update(csv_file: str | None = None, *, automatic=False) -> None:
                 stamp, rows = parse_jcyl(data)
                 if source["corte"] and source["corte"] > stamp:
                     raise SchemaError("El corte es anterior al guardado. Se conserva el más reciente.")
-                _apply(db, rows)
-                db.execute("UPDATE fuente SET corte=?,etag=?,modificada=?", (stamp, etag, modified))
-            db.execute("UPDATE fuente SET consulta=?", (now,))
-            if csv_file is None:
-                db.execute("UPDATE fuente SET fallos=0,reintento=0")
         except (OSError, HTTPException, ValueError, SchemaError, UpstreamError) as error:
             if csv_file is None:
                 db.execute(
@@ -260,6 +245,14 @@ def update(csv_file: str | None = None, *, automatic=False) -> None:
             raise UpstreamError(
                 "No se pudo leer el registro de la Junta. Se conserva el corte anterior."
             ) from None
+        # Si la escritura se interrumpe, cerrar la transacción revierte todo
+        # el lote. El registro de reintentos solo se aplica a la descarga.
+        if response is not None:
+            _apply(db, rows)
+            db.execute("UPDATE fuente SET corte=?,etag=?,modificada=?", (stamp, etag, modified))
+        db.execute("UPDATE fuente SET consulta=?", (now,))
+        if csv_file is None:
+            db.execute("UPDATE fuente SET fallos=0,reintento=0")
 
 
 def refresh_if_due() -> str | None:

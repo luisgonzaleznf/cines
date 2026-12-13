@@ -130,14 +130,17 @@ class TerminalTests(unittest.TestCase):
             (1, "https://other.invalid/", True, False),
         ]:
             data = {"total_encontrado": found, "sesiones": [{"entrada": url}]}
-            with patch.object(App, "find", return_value=data), patch("subprocess.run") as browser:
+            with (
+                patch.object(App, "find", return_value=data),
+                patch("cines.cli._open_ticket") as browser,
+            ):
                 raw = self.invoke(
                     "open", "Madrid", "Título", "--browser" if launch else "--no-browser", "--limit", "1"
                 )
                 self.assertEqual(json.loads(raw)["abierto"], expected)
                 self.assertEqual(browser.called, expected)
                 self.assertNotIn("other.invalid", raw)
-        with patch("subprocess.run") as browser:
+        with patch("cines.cli._open_ticket") as browser:
             data = json.loads(
                 self.invoke(
                     "open", "Madrid", "La última órbita", "--time", "20:30", "--demo", "--browser"
@@ -145,6 +148,17 @@ class TerminalTests(unittest.TestCase):
             )
             self.assertEqual(data["total_encontrado"], 1)
             browser.assert_not_called()
+
+    def test_windows_only_opens_a_valid_ticket_in_default_browser(self):
+        link = "https://www.carteleracines.es/tickets/click/demo/"
+        with (
+            patch.object(sys, "platform", "win32"),
+            patch.object(os, "startfile", create=True) as launch,
+        ):
+            for url in ["file:///tmp/test", link + "?a=1", link + "&calc", "https://example.org"]:
+                self.assertRaises(ValueError, cli._open_ticket, url)
+            cli._open_ticket(link)
+            launch.assert_called_once_with(link)
 
     def test_watch_changes_and_cancellation(self):
         def event(link):

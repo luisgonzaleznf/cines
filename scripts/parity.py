@@ -222,6 +222,16 @@ def compatible_schema(previous, current):
         if not isinstance(current, dict) or previous.keys() != current.keys():
             return False
         for key, old in previous.items():
+            # Las descripciones de las herramientas cambian al ampliar cobertura
+            # y plataformas. Se siguen comparando esquemas y anotaciones.
+            if key == "description" and previous.get("name") in {
+                "get_cinema",
+                "get_prices",
+                "create_alert",
+            }:
+                if not isinstance(current[key], str) or not current[key].strip():
+                    return False
+                continue
             if key == "properties":
                 if not all(
                     name in current[key] and compatible_schema(rule, current[key][name])
