@@ -83,6 +83,39 @@ def check_snapshot(jcyl=None):
     return points, groups, delta
 
 
+def check_archived(points, groups, folder):
+    """Comprobar el origen de cada recuento sin volver a consultar el servicio."""
+    queries = 0
+    for p in points:
+        city = p["municipio"]
+        for by_name in (False, True) if p["estado"] == "revisar" else (False,):
+            filename = ("por_nombre_" if by_name else "") + city + ".json"
+            response = json.loads((Path(folder) / filename).read_text(encoding="utf-8"))
+            q, rows = response["query"], response["data"]
+            if not response["ok"] or q["radio_km"] != 10 or q["limit"] != 50 or len(rows) >= 50:
+                raise ValueError(f"Consulta no comparable en {city}")
+            if by_name:
+                towns = "|".join(sorted({r["localidad_nombre"] for r in rows})) or "sin resultados"
+                if q["localidad"] != city or towns != p["localidades_al_repetir_por_nombre"]:
+                    raise ValueError(f"Consulta por nombre incompatible en {city}")
+            else:
+                ids = [str(r["id"]) for r in rows if r["localidad_nombre"] == city]
+                if (
+                    q["lat"] != float(p["lat_consulta"])
+                    or q["lng"] != float(p["lon_consulta"])
+                    or len(rows) != int(p["resultados_por_coordenadas"])
+                    or len(ids) != int(p["del_mismo_municipio"])
+                    or any(
+                        s["referencia_proveedor"] not in ids
+                        for s in groups[city]
+                        if s["referencia_proveedor"]
+                    )
+                ):
+                    raise ValueError(f"Consulta por coordenadas incompatible en {city}")
+            queries += 1
+    return queries
+
+
 def _query(exe, env, point, by_name):
     origin = (
         [point["municipio"]]
@@ -141,7 +174,7 @@ def _measure(point, sites, result, by_name):
     }
 
 
-def audit(jcyl=None, exe=None, resume=None):
+def audit(jcyl=None, exe=None, resume=None, archive=None):
     points, groups, delta = check_snapshot(jcyl)
     report = {
         "referencia": points[0]["fecha"],
@@ -157,6 +190,8 @@ def audit(jcyl=None, exe=None, resume=None):
             if p["estado"] == "revisar"
         },
     }
+    if archive:
+        report["consultas_historicas_comprobadas"] = check_archived(points, groups, archive)
     if not exe:
         return report
     report["fecha"] = datetime.now(UTC).isoformat()
@@ -217,8 +252,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--reanudar", metavar="JSON", help="aprovechar solo resultados completos del mismo día"
     )
+    parser.add_argument(
+        "--historico", metavar="CARPETA", help="validar respuestas originales conservadas del proveedor"
+    )
     args = parser.parse_args()
-    report = audit(args.jcyl, args.en_vivo, args.reanudar)
+    report = audit(args.jcyl, args.en_vivo, args.reanudar, args.historico)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if report.get("interrumpida"):
         raise SystemExit(1)

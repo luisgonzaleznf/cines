@@ -1,0 +1,529 @@
+{
+  "referencia": "2026-12-13",
+  "provincias": 9,
+  "fichas": 35,
+  "municipios": 25,
+  "con_presencia": 19,
+  "control_adicional": "Béjar",
+  "cambios_jcyl": {
+    "corte": "2026-12-13T02:51:53",
+    "nuevas": [],
+    "ausentes": [],
+    "cambios": []
+  },
+  "revision": {
+    "Aguilar de Campoo": "ocasional",
+    "Baltanás": "sin_confirmar",
+    "Villarino de los Aires": "ocasional",
+    "Montemayor de Pililla": "ocasional",
+    "Zaratán": "cerrado",
+    "Arévalo": "ocasional"
+  },
+  "fecha": "2026-12-13T20:16:20.236009+00:00",
+  "consultas": [
+    {
+      "municipio": "Aranda de Duero",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301847889": true
+      }
+    },
+    {
+      "municipio": "Burgos",
+      "consulta": "coordenadas",
+      "antes_locales": 2,
+      "ahora_locales": 2,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301847003": true,
+        "1284301845439": null
+      }
+    },
+    {
+      "municipio": "Cistierna",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301848722": true
+      }
+    },
+    {
+      "municipio": "León",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284242906702": true,
+        "1284301849745": null
+      }
+    },
+    {
+      "municipio": "Ponferrada",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301851165": null
+      }
+    },
+    {
+      "municipio": "Santa María del Páramo",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301850653": false
+      }
+    },
+    {
+      "municipio": "Aguilar de Campoo",
+      "consulta": "coordenadas",
+      "antes_locales": 0,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284255657089": null
+      }
+    },
+    {
+      "municipio": "Aguilar de Campoo",
+      "consulta": "nombre",
+      "antes_locales": null,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284255657089": null
+      }
+    },
+    {
+      "municipio": "Baltanás",
+      "consulta": "coordenadas",
+      "antes_locales": 0,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284305043010": null
+      }
+    },
+    {
+      "municipio": "Baltanás",
+      "consulta": "nombre",
+      "antes_locales": null,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284305043010": null
+      }
+    },
+    {
+      "municipio": "Palencia",
+      "consulta": "coordenadas",
+      "antes_locales": 3,
+      "ahora_locales": 3,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301851612": true,
+        "1284301852245": true
+      }
+    },
+    {
+      "municipio": "Ciudad Rodrigo",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301870463": true
+      }
+    },
+    {
+      "municipio": "Peñaranda de Bracamonte",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301867862": true
+      }
+    },
+    {
+      "municipio": "Salamanca",
+      "consulta": "coordenadas",
+      "antes_locales": 3,
+      "ahora_locales": 3,
+      "otros_municipios": 1,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301853191": null,
+        "1284290169966": true,
+        "1284301873291": null
+      }
+    },
+    {
+      "municipio": "Villarino de los Aires",
+      "consulta": "coordenadas",
+      "antes_locales": 0,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284808988618": null
+      }
+    },
+    {
+      "municipio": "Villarino de los Aires",
+      "consulta": "nombre",
+      "antes_locales": null,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284808988618": null
+      }
+    },
+    {
+      "municipio": "Segovia",
+      "consulta": "coordenadas",
+      "antes_locales": 2,
+      "ahora_locales": 2,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301874957": null,
+        "1284278717166": true
+      }
+    },
+    {
+      "municipio": "Golmayo",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 2,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301876711": true
+      }
+    },
+    {
+      "municipio": "Arroyo de la Encomienda",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 5,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301886791": true
+      }
+    },
+    {
+      "municipio": "Medina del Campo",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301833576": true
+      }
+    },
+    {
+      "municipio": "Montemayor de Pililla",
+      "consulta": "coordenadas",
+      "antes_locales": 0,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284307306299": null
+      }
+    },
+    {
+      "municipio": "Montemayor de Pililla",
+      "consulta": "nombre",
+      "antes_locales": null,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284307306299": null
+      }
+    },
+    {
+      "municipio": "Pedrajas de San Esteban",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301812070": true
+      }
+    },
+    {
+      "municipio": "Valladolid",
+      "consulta": "coordenadas",
+      "antes_locales": 5,
+      "ahora_locales": 5,
+      "otros_municipios": 1,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301832181": null,
+        "1284289465738": true,
+        "1284301809897": true,
+        "1284301804588": true
+      }
+    },
+    {
+      "municipio": "Zaratán",
+      "consulta": "coordenadas",
+      "antes_locales": 0,
+      "ahora_locales": 0,
+      "otros_municipios": 6,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301834213": null
+      }
+    },
+    {
+      "municipio": "Zaratán",
+      "consulta": "nombre",
+      "antes_locales": null,
+      "ahora_locales": 0,
+      "otros_municipios": 6,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301834213": null
+      }
+    },
+    {
+      "municipio": "Zamora",
+      "consulta": "coordenadas",
+      "antes_locales": 2,
+      "ahora_locales": 2,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301883229": true,
+        "1284301879288": true
+      }
+    },
+    {
+      "municipio": "Arévalo",
+      "consulta": "coordenadas",
+      "antes_locales": 0,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284236227577": null
+      }
+    },
+    {
+      "municipio": "Arévalo",
+      "consulta": "nombre",
+      "antes_locales": null,
+      "ahora_locales": 0,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284236227577": null
+      }
+    },
+    {
+      "municipio": "El Barco de Ávila",
+      "consulta": "coordenadas",
+      "antes_locales": 1,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284304792525": null
+      }
+    },
+    {
+      "municipio": "Ávila",
+      "consulta": "coordenadas",
+      "antes_locales": 2,
+      "ahora_locales": 2,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {
+        "1284301844801": null
+      }
+    },
+    {
+      "municipio": "Béjar",
+      "consulta": "coordenadas",
+      "antes_locales": 0,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {}
+    },
+    {
+      "municipio": "Béjar",
+      "consulta": "nombre",
+      "antes_locales": null,
+      "ahora_locales": 1,
+      "otros_municipios": 0,
+      "errores_geograficos": 0,
+      "centros_distantes": 0,
+      "limite": false,
+      "duplicados": 0,
+      "parcial": false,
+      "por_ficha": {}
+    }
+  ],
+  "inicio": "2026-12-13T20:08:44.705599+00:00",
+  "con_presencia_ahora": 18,
+  "consultas_historicas_comprobadas": 31
+}
