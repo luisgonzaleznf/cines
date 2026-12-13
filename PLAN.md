@@ -1,77 +1,129 @@
-# CINES · Plan de desarrollo
+# CINES · Plan de implementación
 
-**Objetivo** · Encontrar una sesión en España que encaje entre dos compromisos y explicar el cálculo. Una misma consulta debe dar el mismo resultado en la terminal y en un agente MCP.
+**13 de diciembre de 2026 · Pendiente de ejecución · Versión de partida [0.4.0 en Go](docs/estado-0.4.0.md)**
 
-> «¿Qué película de mis pendientes puedo ver mañana en VOSE, a menos de 5 km y con tiempo de volver antes de las 23:30?»
+Primero se migrarán la CLI y el servidor MCP a Python. **La fase 1 empieza cuando la versión Python haya superado las pruebas de compatibilidad y reversión.** Después se ampliará la cobertura en cinco fases consecutivas, con Multicines Béjar como primer caso real.
 
-La respuesta útil incluye la película, el cine, la distancia aproximada, la versión, la hora a la que hay que salir, el inicio, el final previsto, la hora de vuelta y el enlace de entradas cuando exista.
+El objetivo es poder preguntar «¿Qué puedo ver este martes en Béjar, cuánto cuesta y a qué hora vuelvo?» desde la terminal, Codex o Claude Code. La respuesta debe identificar el cine correcto, consultar automáticamente los horarios, explicar las condiciones de la tarifa y avisar si falta información.
 
-## Estado de la versión 0.4.0 · 13 de diciembre de 2026
+| Fase | Entrega que se podrá comprobar | Esfuerzo estimado | Acumulado |
+|---|---|---:|---:|
+| [0 · Go a Python](#fase-0) | La versión Python sustituye a la 0.4.0 con los mismos comandos y 11 herramientas MCP. | 16–25 días | 16–25 días |
+| [1 · Ubicación y catálogo](#fase-1) | CINES encuentra Multicines Béjar aunque el proveedor principal no lo devuelva. | 4–6 días | 20–31 días |
+| [2 · Cartelera automática](#fase-2) | Las sesiones se actualizan desde la fuente del cine sin introducir horarios a mano. | 3–5 días | 23–36 días |
+| [3 · Precios e instalaciones](#fase-3) | CINES muestra tarifas, condiciones y características verificadas de Béjar. | 2–3 días | 25–39 días |
+| [4 · Castilla y León](#fase-4) | Se auditan las nueve provincias y se amplía la cobertura con más fuentes. | 4–6 días | 29–45 días |
+| [5 · Resto de España](#fase-5) | Se incorporan cadenas e independientes por lotes medidos. | Por lote | Tras la fase 4 |
 
-| Fase | Entregado y comprobado | Siguiente prueba para la beta |
+Son jornadas de trabajo de una persona, en serie. Los rangos son estimaciones iniciales. Excluyen esperas por acceso a fuentes, autorizaciones y periodos de observación. En cada entrega se registrarán esfuerzo real, pruebas y diferencias antes de revisar el siguiente rango.
+
+<a name="fase-0"></a>
+## Fase 0 · Migrar de Go a Python
+
+### Qué se mantiene
+
+- **Instalación y uso.** Se mantienen Python 3.12 o posterior, el nombre `cines`, la instalación desde Git, `uv tool upgrade cines`, `uv tool uninstall cines` y el arranque `cines mcp` por entrada y salida estándar. Codex y Claude Code deben seguir usando su configuración actual.
+- **Funciones.** Se conservan búsqueda, planificación, agenda, rutas, filtros, pendientes de Letterboxd, avisos, tarifas e instalaciones de las sedes actuales, enlaces y modo de demostración. La referencia es el [código de Go analizado](https://github.com/mugar123/cines/tree/10b1065617160df5ad34329a4fd28fdd58889f20).
+- **Plataformas.** macOS y Linux mantienen sus capacidades actuales. Windows sigue como [ampliación opcional](#windows). El catálogo nuevo y los cambios de comportamiento geográfico esperan a la fase 1.
+
+```sh
+uv tool install git+https://github.com/mugar123/cines
+cines search Madrid "La última órbita" -d tomorrow --demo --after 20:00 --limit 1
+cines mcp
+```
+
+### Secuencia de trabajo
+
+| Tarea | Trabajo | Prueba de salida | Días |
+|---|---|---|---:|
+| 0.1 · Fijar la referencia | Relacionar las 65 funciones de prueba Go con sus equivalentes en Python, separar las que usan red y guardar ejemplos sintéticos de entradas, salidas, esquemas MCP y errores. Fijar reloj, zonas y perfil temporal. | Ejecutar la versión Go y repetir los casos sin datos personales. Registrar también las limitaciones conocidas. | 2–3 |
+| 0.2 · Crear el núcleo Python | Crear `src/cines/` y trasladar las reglas de `internal/planes`. Separar modelos, búsqueda, coincidencias, zonas horarias, márgenes y cálculo de vuelta. Inyectar reloj y proveedores de prueba. | Go y Python eligen y ordenan las mismas sesiones. Probar medianoche, Canarias, cambios de hora y compromisos contiguos. | 3–5 |
+| 0.3 · Migrar los proveedores actuales | Trasladar `internal/cartelera` e `internal/precios`. Conservar límites de consulta, vigencia de 30 segundos en memoria, fechas, validación de enlaces y manejo de errores. | Reproducir respuestas anonimizadas y sintéticas de éxito, datos incompletos, cupo agotado, tiempo de espera y cambios de esquema. | 2–4 |
+| 0.4 · Conservar el perfil y las integraciones | Portar `internal/perfil`, `internal/google` e `internal/avisos`. Adaptar el acceso al llavero y la tarea programada del Mac. | Un perfil de prueba se puede abrir en Go, Python y de nuevo en Go sin perder preferencias ni repetir avisos. Probar también el modo sin servicios de Google. | 4–6 |
+| 0.5 · Conectar CLI y MCP | Portar `cmd/cines` e `internal/app` sobre un único servicio de aplicación. Usar el [SDK oficial de MCP para Python](https://github.com/modelcontextprotocol/python-sdk). | Pasan los casos de terminal y las 11 herramientas, incluidos errores y confirmaciones. Verificar el arranque desde ambos clientes. | 3–4 |
+| 0.6 · Cambiar la distribución | Sustituir `packaging/cines_build.py`, que hoy compila Go, por un paquete Python con [uv_build](https://docs.astral.sh/uv/concepts/build-backend/) y la [entrada de consola](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) `cines = "cines.cli:main"`. Actualizar dependencias, claves de caché, Makefile, CI, README y guías. | Instalar desde Git fuera del repositorio en macOS y Linux sin descargar ni ejecutar Go. Ensayar instalación limpia, actualización desde 0.4.0, desinstalación y vuelta atrás. | 2–3 |
+
+### Criterios para sustituir la versión Go
+
+- [ ] **Terminal.** Comparar `search` con `buscar`, las demás opciones en ambos idiomas, JSON, texto y salida por línea de `watch`. Comprobar `open --no-browser` y que una selección ambigua nunca abre taquilla. Respetar salida de error JSON y códigos 0, 1, 2, 5, 7 y 130.
+- [ ] **Agentes.** Ejecutar [la prueba MCP](scripts/test_mcp.py) contra ambas instalaciones y ampliar la comparación a parámetros, esquemas, anotaciones, errores y `structuredContent`. Diez herramientas son de lectura. `create_alert` requiere confirmación para instalar y la demo nunca instala. Solo JSON-RPC puede aparecer en la salida estándar del servidor.
+- [ ] **Datos.** Mantener `CINES_HOME` y los directorios por plataforma, `config.json`, el vínculo CSV o ZIP y los alias de Letterboxd. Comprobar permisos, escritura atómica, bloqueo entre procesos, separación de `alertas.json` y `alertas-demo.json` y compatibilidad exacta de las huellas SHA-256. Un perfil dañado debe quedar intacto.
+- [ ] **Servicios.** Comprobar con datos de ensayo el acceso al mismo elemento del llavero de macOS (`cines.local.cines.google-calendar`, cuenta `primary`), renovación y desconexión de Google, intervalos ocupados y trayectos de ida y vuelta. Probar que `launchd` sigue apuntando a un lanzador válido tras actualizar y que no se crea una segunda tarea. Mantener el comportamiento de Linux cuando una función requiere macOS.
+- [ ] **Distribución.** Ejecutar la CI sin consultas reales de cartelera en Linux y macOS. Separar las pruebas voluntarias en vivo. Verificar el paquete instalado y su dependencia de Python. Para los paquetes autónomos de `make package-macos` y `make package-linux`, probar un empaquetado con intérprete incluido o mantener disponibles los artefactos Go de referencia hasta disponer de reemplazo verificado.
+
+**Cambio y reversión.** Desarrollar en una rama con las dos implementaciones comparables. Mantener Go como versión distribuida hasta cerrar la lista y publicar el cambio con un número de versión nuevo. Ensayar el cambio con una copia privada de un perfil sintético y un historial compartido, sin dos procesos programados a la vez. Ante una incompatibilidad, detener la versión Python, recuperar el ejecutable de referencia y comprobar que el historial actualizado evita avisos duplicados. Restaurar la copia previa solo si los datos se han dañado. Retirar el código Go de la rama principal después de verificar la sustitución y conservar una referencia recuperable en Git.
+
+**Comprobación de partida** · En la versión 0.4.0 instalada, `search` y `buscar` devolvieron en modo demo el mismo JSON con la sesión de las 20:30. También se verificaron `watch --once`, `open --no-browser`, el error de uso con código 2 y las 11 herramientas MCP. Queda pendiente repetir estas comprobaciones en Python.
+
+<a name="fase-1"></a>
+## Fase 1 · Corregir la ubicación y crear el catálogo local
+
+**Dependencia** · Fase 0 cerrada. La búsqueda y las herramientas MCP ya comparten el núcleo de Python.
+
+1. Resolver municipio, provincia, variantes sin tilde y nombres cooficiales mediante el [nomenclátor del IGN y los códigos del INE](docs/ampliacion-cobertura.md#ubicación-e-identidad). Si hay varios orígenes plausibles, ofrecer opciones. Dar prioridad a las coordenadas explícitas.
+2. Incorporar en `src/cines/recintos/` un catálogo inicial versionado con Multicines Béjar. Almacenar en SQLite los recintos, alias, referencias externas, fuentes, estado y última verificación. Incluir la versión del esquema y probar actualización transaccional y recuperación. Mantener el perfil y las credenciales fuera de esta base.
+3. Combinar el catálogo y las respuestas del proveedor antes de descartar una búsqueda vacía. Introducir `recinto_id` estable y mantener los valores de `cine_id` ya publicados. Comprobar distancias y nombres antes de fusionar resultados. Si solo se dispone de la ficha, mostrar la [web oficial](https://www.multicinesbejar.com/) y explicar que faltan los horarios.
+
+**Aceptación** · `cines cinemas "Béjar" --radius 10`, «Bejar», las coordenadas y `cines_cerca` encuentran un único Multicines Béjar aunque el proveedor devuelva cero. Los seis casos de la [auditoría regional](docs/auditoria-castilla-leon.csv) dejan de sugerir lugares lejanos. Un cine de un municipio vecino sigue siendo válido si está dentro del radio.
+
+<a name="fase-2"></a>
+## Fase 2 · Automatizar la cartelera de Béjar
+
+1. Confirmar las condiciones de acceso y reutilización. Preferir datos estructurados del exhibidor. Si procede leer la [cartelera oficial](https://www.multicinesbejar.com/), extraer únicamente los bloques de pases de Béjar. Separar Guijuelo aunque comparta dominio.
+2. Identificar cada pase por recinto, película, fecha y hora locales, sala y versión cuando estén disponibles. Validar el año, el día de la semana y el cambio de diciembre a enero. Conservar origen y fecha de consulta. Si la duración falta, mostrar el horario sin prometer una hora de vuelta.
+3. Implementar la actualización automática local descrita abajo. Compartir la caché entre CLI y MCP. Simular una segunda fuente para demostrar que una sesión duplicada solo genera un resultado y un aviso.
+
+**Aceptación** · Una prueba histórica reproduce los 17 pases de seis películas del 13 al 19 de diciembre de 2026, incluidas cuatro películas distintas a las 20:30 del martes 15. Ningún pase procede de Bilbao o Guijuelo. En una segunda prueba, cambia la fuente, vence la caché y ambos clientes muestran el horario nuevo sin intervención manual. Comparar por separado con la programación vigente durante dos semanas. Objetivo de al menos un 95 % de pases oficiales recuperados y un 99 % de pases devueltos correctos.
+
+### Cómo se actualizan los datos
+
+La propuesta inicial utiliza SQLite en el equipo del usuario y no requiere un servidor central. La primera consulta obtiene los datos disponibles. Las siguientes reutilizan la copia local hasta que vence. Entonces se vuelve a consultar la fuente. También pueden actualizarla `watch` mientras esté activo y los avisos que el usuario haya habilitado. Con el equipo apagado no se ejecutan consultas. La siguiente ejecución recupera las actualizaciones pendientes.
+
+| Datos | Cuándo se comprueban | Qué se hace automáticamente |
 |---|---|---|
-| 0 · Terminal y agentes | Instalación con `uv tool install git+https://github.com/mugar123/cines`. CLI con `search`, `cinemas`, `open` y `watch`, consultas en español, JSON por defecto, MCP local y demo. | Repetir la instalación en otro Mac. |
-| 1 · Fiabilidad | [796 sesiones en cinco localidades](docs/cobertura.md). Coinciden los 55 horarios cotejados con las carteleras oficiales de dos cines Renoir. | Contrastar otra cadena, confirmar el destino de las entradas y medir cambios de última hora. |
-| 2 · Agenda y trayectos | [OAuth de escritorio en macOS](docs/calendario.md), disponibilidad, renovación y desconexión. Rutas de ida y vuelta por tres modos. Pruebas simuladas. | Verificar con una cuenta de ensayo, llavero, permisos de Google Routes y límite de gasto acordado. Comprobar un último metro y un regreso tras medianoche. |
-| 3 · Pendientes | [Cruce local por título, año o ID](docs/pendientes.md). Prueba de 35 filas y 42 consultas. | Validar con una exportación real y medir los casos que requieren equivalencia. |
-| 4 · Avisos | [Programación voluntaria para Mac](docs/avisos.md), horario de silencio, pausa y deduplicación entre procesos. Configuración validada sin instalar servicios. | Probar en una cuenta de ensayo la entrega tras reposo y las restricciones del Centro de Notificaciones. |
-| 5 · Distribución | [Compilación y paquetes](docs/compilacion.md) para macOS arm64 y Linux amd64. CI en Ubuntu. | Validar en máquinas limpias, elegir licencia antes de publicar y evaluar firma, notarización y Homebrew. |
+| Sesiones, desde la fase 2 | Al consultar el recinto y la fecha si la copia tiene 30 minutos o más. | Leer, normalizar y reemplazar los pases de la ventana publicada. Retirar cancelaciones confirmadas. |
+| Tarifas, desde la fase 3 | Al consultarlas tras 24 horas. | Renovar precios, condiciones y vigencia por sede. |
+| Equipamiento y dirección, desde la fase 3 | Al consultar fichas con 30 días de antigüedad. | Contrastar cambios. Mandar a revisión las discrepancias de identidad, traslado o cierre. |
+| Candidatos nuevos, desde la fase 4 | Al abrir CINES si han pasado siete días desde la última revisión y hay una fuente configurada. | Descargar cambios permitidos por la fuente y proponer altas. Incorporar solo recintos verificados y evitar recorrer todas las webs desde cada equipo. |
 
-## Plan de ampliación del MCP
+Los intervalos iniciales se ajustarán a cada fuente. Cuando nadie ejecuta CINES y no hay avisos programados, la aplicación permanece inactiva.
 
-El objetivo es poder pasar de «¿qué puedo ver?» a una sesión concreta, con motivo de la elección, coste orientativo y enlace de taquilla. Cada paso debe funcionar también de forma independiente. La [guía del MCP](docs/mcp.md) incluye los parámetros y un ejemplo reproducible.
+- **Caché.** Guardar por fuente, recinto y fecha los datos públicos, su vigencia y el resultado de la verificación. Coordinar procesos para hacer una sola petición simultánea. Excluir ubicación de origen, calendario, pendientes y secretos. No mezclar la demo con datos reales.
+- **Fallos.** Respetar límites y `Retry-After`. Si la página cambia o la petición falla, conservar la última copia con aviso de antigüedad. No interpretar un fallo como cierre o cancelación. Excluir horarios vencidos de planes, enlaces de compra y alertas. Si no hay datos fiables, enlazar la fuente oficial.
+- **Revisión humana.** Resolver altas dudosas, cambios de operador, condiciones de uso y roturas de conectores. Una cartelera publicada solo como imagen o PDF se enlazará hasta disponer de una extracción fiable. Las sesiones de las fuentes integradas se actualizan automáticamente.
 
-| Paso | Implementación en 0.4.0 | Criterio de aceptación |
-|---|---|---|
-| 1 · Mantener la compatibilidad | Conservar `cines_cerca` y `buscar_sesiones` y añadir `cine_id` a cada pase. | Una búsqueda equivalente en la CLI y en MCP devuelve el mismo pase. |
-| 2 · Consultar el catálogo | `get_movie`, `get_cinema` y `get_releases`. Confirmar títulos, separar cines homónimos y agrupar por película. | No confundir la primera sesión local con la fecha de estreno. Omitir los servicios de sala sin fuente. |
-| 3 · Usar los pendientes | `get_watchlist` consulta títulos y años por páginas. Para buscar coincidencias se sigue cruzando la lista localmente. | No aceptar una ruta desde el agente ni mostrar reseñas, archivos o credenciales. |
-| 4 · Elegir una sesión | `plan_movie` y `compare_sessions` filtran por disponibilidad y ordenan las opciones antes de limitar la respuesta. | Priorizar un formato sin imponerlo, explicar el orden y comparar la vuelta incluso tras medianoche. |
-| 5 · Comprobar el coste y la entrada | `get_prices` consulta tarifas públicas. `get_ticket_link` valida la URL de una sesión única. | Si hay varias sesiones, pedir una elección. Sin una tarifa verificada, no publicar importes. No comprar ni abrir el navegador. |
-| 6 · Configurar avisos | `create_alert` reutiliza el programador de macOS. | Vista previa por defecto, instalación solo con confirmación, sin reemplazar otra tarea. En demo nunca instala. |
-| 7 · Validar y distribuir | Pruebas de Go, cliente MCP por entrada y salida estándar, instalación por uv y comprobaciones en macOS y Linux. | Enumerar 11 herramientas, 10 de lectura. Demostrar una recomendación completa sin conexión y contrastar las fuentes externas por separado. |
+<a name="fase-3"></a>
+## Fase 3 · Añadir precios e instalaciones
 
-### Cobertura inicial y siguientes mejoras
+1. Integrar las [tarifas de Multicines Béjar](https://www.multicinesbejar.com/precios) en `get_prices` con importe, día, festivos, suplementos, fuente y fecha. Separar tarifa orientativa y precio final de compra.
+2. Ampliar `get_cinema` con información del edificio y de cada sala. Conservar las cuatro fichas Renoir y las cinco sedes con tarifas de la 0.4.0. Aplicar VOSE, IMAX, 4DX y Dolby solo si están acreditados para la sesión.
+3. Mostrar el enlace de la cartelera cuando falte una taquilla verificable. Mantener `get_ticket_link` y `open` vinculados a una sesión inequívoca.
 
-- La primera integración de instalaciones cubre cuatro cines Renoir. Las tarifas cubren esos cines y Verdi Madrid. El [plan de ampliación](docs/ampliacion-cobertura.md) detalla cómo verificar la ubicación, incorporar Multicines Béjar y ampliar la oferta de independientes y cadenas.
-- Los estrenos requieren sesiones publicadas. Una agenda de estrenos sin preventa necesitaría otra fuente. Los planes se calculan por día local.
-- El servidor mantiene una conexión por proceso y reutiliza durante 30 segundos consultas idénticas a la cartelera. Ante un fallo, no debe presentar como completa una búsqueda parcial.
-- Los avisos se limitan a una programación de pendientes en el Mac. Para una versión posterior, evaluar varias reglas por título y gestión de pausa desde el agente.
+**Aceptación** · Los datos de prueba de Béjar distinguen 8 € de tarifa general, 5 € de martes y 1 € por las gafas 3D. Si un martes puede ser festivo, se explican ambas condiciones. Conocer que el cine tiene cuatro salas y proyección 3D no permite etiquetar todas las sesiones como 3D. Repetir la consulta tras un cambio simulado de tarifa para comprobar que la caché se renueva en ambos clientes.
 
-## Próxima iteración
+<a name="fase-4"></a>
+## Fase 4 · Extender el piloto a Castilla y León
 
-1. **Primero, comprobar las integraciones reales.** Una sesión que coincida con un evento durante el regreso debe descartarse. Los errores de permisos deben aparecer como tales. Verificar los horarios de transporte y comprobar que el aviso llega una sola vez. La cuenta y la facturación de Google requieren configuración explícita.
-2. **En paralelo, corregir la ubicación y pilotar Béjar.** Resolver los seis casos de la [auditoría de Castilla y León](docs/auditoria-castilla-leon.csv), integrar la ficha del cine y comprobar su cartelera, tarifas e instalaciones por separado. Repetir el contraste en dos cadenas diferentes, incluyendo una sede de Canarias. Registrar discrepancias sin conservar historiales de ubicación ni datos del calendario.
-3. **Antes de distribuir**, comprobar instalación y desinstalación sin preferencias previas y acordar las condiciones de uso del proveedor. El acceso a la API de Letterboxd depende de su política y queda fuera de las fechas de entrega.
+1. Repetir la [auditoría de 35 fichas en 25 municipios](docs/ampliacion-cobertura.md#cómo-repetir-la-auditoría) de las nueve provincias. Comparar con el punto de partida de 19 municipios con algún resultado local. Mantener Béjar como caso adicional porque queda fuera de esa muestra.
+2. Resolver Aguilar de Campoo, Arévalo, Baltanás, Montemayor de Pililla, Villarino de los Aires y Zaratán. Registrar evidencia, fecha y estado de cada caso, incluyendo cierres, proyecciones ocasionales y casos pendientes de confirmación.
+3. Probar una fuente independiente en Broadway Valladolid y otra de cadena en OCINE Río Shopping. Incorporar un mecanismo de importación semanal de candidatos y una vía de propuesta con nombre, municipio y web oficial.
 
+**Aceptación** · Publicar un comparativo por municipio, recinto y día. Medir altas activas verificadas, sesiones correctas, cobertura de precios e instalaciones y errores geográficos por separado. Documentar la decisión de cada uno de los seis casos. No dar de alta un cine cerrado para aumentar el recuento.
+
+<a name="fase-5"></a>
+## Fase 5 · Ampliar la cobertura en el resto de España
+
+1. Seleccionar antes de consultar al proveedor una [muestra de 40 recintos activos](docs/ampliacion-cobertura.md#cómo-encontrar-más-cines-en-españa). Incluir cadenas metropolitanas, independientes urbanos, municipios pequeños y programación municipal o de temporada. Cubrir islas, nombres cooficiales y `Atlantic/Canary`.
+2. Contrastar dos semanas de datos con una fuente alternativa. Medir qué sesiones correctas aporta, cuánto se solapa, qué cuesta y qué usos permite. Priorizar municipios sin resultados. Aprovechar los conectores regionales y probar mk2/CineSur, más sedes OCINE, Kinépolis, Cinesa y Yelmo según la [disponibilidad de cada dato](docs/ampliacion-cobertura.md#ampliar-precios-e-instalaciones).
+3. Estimar y activar cada lote según cobertura adicional, errores, latencia, cuotas y esfuerzo de mantenimiento. Si una fuente falla, desactivar solo ese conector. Evaluar un servicio central únicamente si las mediciones justifican su coste o se necesitan actualizaciones con el equipo apagado.
+
+**Aceptación por lote** · Comparar los recintos y pases correctos antes y después en la misma muestra y ventana temporal. Activar el lote si aporta recintos o pases verificados adicionales sin perder los ya validados. Mantener los umbrales de la fase 2, sin duplicados ni recomendaciones fuera de radio en los casos de control. Publicar las limitaciones junto a los [indicadores](docs/ampliacion-cobertura.md#cómo-saber-si-mejora). La muestra no permite afirmar que se cubren todos los cines de España.
+
+<a name="windows"></a>
 ## Extra opcional · Windows
 
-El desarrollo principal se centra en macOS y Linux. Windows se planifica como una ampliación independiente.
+Queda fuera de las estimaciones. Tras la migración, validar instalación con `uv` desde PowerShell, `cines.exe` en x64 y ARM64, MCP por entrada y salida estándar, rutas, permisos y bloqueos entre procesos. Evaluar DPAPI y el Programador de tareas para credenciales y avisos. Añadir pruebas de actualización, pausa y desinstalación en Windows.
 
-1. Probar en PowerShell la instalación desde Git con uv, el ejecutable `cines.exe` para x64 y ARM64, la búsqueda y el servidor MCP por entrada y salida estándar.
-2. Adaptar las rutas del perfil, los permisos, el bloqueo de archivos entre procesos y la apertura de enlaces. Añadir una prueba automática en Windows.
-3. Evaluar el almacenamiento de credenciales con DPAPI y los avisos locales mediante el Programador de tareas. Verificar actualización, pausa y desinstalación.
+---
 
-## Decisión sobre Letterboxd
-
-La [API de Letterboxd](https://api-docs.letterboxd.com/) incluye OAuth 2.0 y consulta de pendientes. Sin embargo, la [política de acceso](https://letterboxd.com/api-beta/) excluye los proyectos personales y los vinculados a LLM o GPT. Sus [condiciones de uso](https://letterboxd.com/legal/terms-of-use/) también restringen la extracción automatizada de perfiles. El RSS del perfil no garantiza una copia de la lista de pendientes.
-
-La vía disponible es la [exportación oficial desde el navegador de escritorio](https://support.letterboxd.com/hc/en-us/articles/15179196880911-Can-I-get-a-copy-of-my-account-data). Se vincula una carpeta dedicada una sola vez. Cada vez que el usuario guarda allí una exportación, CINES utiliza su watchlist.csv en la siguiente consulta. No extrae el ZIP al disco. El proveedor de cartelera recibe consultas por localidad, sin la lista personal.
-
-Si Letterboxd autorizase este uso, el siguiente paso sería un adaptador de cuenta con autorización en el navegador, lectura de pendientes paginada, credenciales en el llavero y revocación al desconectar. Conservaríamos la importación local para quien prefiera usarla. No se piden contraseñas ni cookies.
-
-## Arquitectura y reglas de producto
-
-- El núcleo recibe una ubicación de referencia, un día local, restricciones y proveedores. El servidor MCP y la CLI comparten ese núcleo. El agente puede pasar intervalos de su calendario sin detalles personales.
-- Se cruzan los identificadores de los cines cercanos con las sesiones de cada municipio. Una localidad representa su centro. Se ofrecen coordenadas voluntarias para mejorar la precisión. Limitar a 50 cines y seis localidades evita multiplicar llamadas sin control.
-- Los horarios se interpretan en Europe/Madrid o Atlantic/Canary. El código postal ayuda a elegir zona. La salida JSON incluye el desfase horario. Si una hora de cambio estacional es ambigua, se omite con aviso.
-- El intervalo reservado va desde el inicio menos la ida hasta el fin estimado más la vuelta. Los extremos que solo se tocan no cuentan como solapamiento. Las rutas de transporte se comprueban según el horario de ida y de vuelta.
-- Los servicios de Google son opcionales. Se accede a [FreeBusy](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query) y [Routes](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes) únicamente al solicitarlos. Se limitan a cinco sesiones con ruta por búsqueda. El límite controla el número de peticiones, no garantiza un coste determinado.
-- Los resultados pueden enlazar a la taquilla. La compra, la disponibilidad de butacas y cualquier escritura en el calendario quedan fuera de la primera versión.
-
-## Validación antes de publicar
-
-1. Ejecutar las pruebas unitarias, del protocolo y de aislamiento de datos. Probar sin red y con fallos simulados del proveedor.
-2. Medir cobertura por zona, proporción de formatos conocidos, duración ausente, latencia y errores de cupo. Evitar almacenar coordenadas, agendas, títulos de la lista o claves en telemetría.
-3. Probar la experiencia completa con una cuenta de ensayo de Google y una exportación propia de Letterboxd. Confirmar que no se filtran rutas locales al agente.
-4. Acordar con el proveedor las condiciones de uso para el volumen esperado antes de anunciar cobertura nacional o distribuir un servicio alojado. Consultar su [política del MCP](https://www.carteleracines.es/mcp-privacy.html).
+**Referencias del proyecto** · [Funciones y pendientes de la versión 0.4.0](docs/estado-0.4.0.md) · [Guía del MCP](docs/mcp.md) · [Estudio de cobertura](docs/ampliacion-cobertura.md) · [Auditoría de Castilla y León](docs/auditoria-castilla-leon.csv)

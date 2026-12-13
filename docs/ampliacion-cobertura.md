@@ -1,10 +1,10 @@
 # Ampliar la cobertura de CINES en España
 
-**Plan de implementación · 13 de diciembre de 2026 · Base analizada 0.4.0**
+**Estudio de cobertura · 13 de diciembre de 2026 · Base analizada 0.4.0**
 
-**Primera entrega propuesta** · Que `cines cinemas "Béjar" --radius 10` y `cines_cerca` identifiquen Multicines Béjar aunque el proveedor principal no devuelva resultados. Después, incorporar su cartelera, sus tarifas y los datos de sus salas. Cada dato debe poder verificarse por separado.
+**Primer objetivo de cobertura tras migrar a Python** · Que `cines cinemas "Béjar" --radius 10` y `cines_cerca` identifiquen Multicines Béjar aunque el proveedor principal no devuelva resultados. Después, incorporar su cartelera, sus tarifas y los datos de sus salas. Cada dato debe poder verificarse por separado.
 
-**Estado** · Diagnóstico y auditoría completados. Las integraciones y las pruebas de aceptación siguen pendientes de desarrollo.
+**Estado** · Diagnóstico y auditoría completados. El [plan de implementación](../PLAN.md) sitúa la migración de Go a Python en la fase 0. Las fases 1 a 5 incorporan los cambios de cobertura estudiados aquí.
 
 [Orden de implementación](#orden-de-implementación) · [Diseño de la CLI y el MCP](#diseño-para-la-cli-y-el-mcp) · [Precios e instalaciones](#ampliar-precios-e-instalaciones) · [Cobertura nacional](#cómo-encontrar-más-cines-en-españa) · [Medición](#cómo-saber-si-mejora)
 
@@ -47,18 +47,16 @@ Datos de partida de la Junta de Castilla y León, [CC BY 4.0](https://creativeco
 
 ## Orden de implementación
 
-Las estimaciones son jornadas de ingeniería para una persona. Excluyen esperas por acuerdos de acceso y los periodos de observación. Cada entrega se puede activar y revertir por separado.
+El [plan de implementación](../PLAN.md) reúne las dependencias, estimaciones, reglas de actualización automática y pruebas de aceptación. Esta guía conserva las fuentes y decisiones técnicas para cada fase.
 
-| Prioridad | Trabajo y dependencia | Criterio para darlo por terminado | Esfuerzo |
-|---|---|---|---:|
-| P0 · Ubicación | Resolver municipio y coordenadas locales antes de consultar por radio. Añadir los seis casos de la auditoría a las pruebas. | Cero ubicaciones lejanas en esos seis casos. Se conservan cines de municipios vecinos realmente dentro del radio. | 2–3 días |
-| P0 · Ficha de Béjar | Incorporar un catálogo mínimo de recintos verificados y combinarlo con el proveedor. Depende de la resolución geográfica. | Béjar, Bejar y las coordenadas devuelven un único recinto correcto en CLI y MCP, incluso si falla el proveedor. | 2–3 días |
-| P1 · Sesiones de Béjar | Integrar la fuente oficial según sus condiciones. Añadir horarios, procedencia, caducidad y control de duplicados. | El caso de referencia conserva los 17 pases y las seis películas. Ningún pase de Guijuelo o Bilbao. | 3–5 días |
-| P1 · Tarifas e instalaciones | Incorporar reglas de precio y características verificadas, con Béjar como primer caso. Requiere la ficha, puede avanzar en paralelo a las sesiones. | Se distinguen tarifa general, descuentos, suplementos, equipamiento del cine y formato del pase. | 2–3 días |
-| P2 · Castilla y León | Revisar las seis ausencias, validar operadores y probar un segundo cine independiente y una cadena. | Decisión documentada para cada ausencia, con fuentes, fecha, estado y próximos pasos. Comparación antes y después por recinto y día. | 4–6 días |
-| P3 · Expansión nacional | Comparar otra fuente de sesiones y desplegar conectores por grupos de cines. | Ampliación demostrable en una muestra independiente, sin duplicados, con costes y condiciones de uso conocidos. | Estimar tras el piloto |
-
-**Primer hito en 4–6 jornadas** para localizar correctamente el cine. **Piloto completo en 9–14 jornadas** si las tareas se hacen en serie y hay acceso a los datos. Si la integración automática se retrasa, la ficha podrá mostrar el enlace oficial y explicar que los horarios aún no están disponibles.
+| Fase | Aplicación del estudio |
+|---|---|
+| [0 · Go a Python](../PLAN.md#fase-0) | Mantener el comportamiento de referencia de la CLI y el MCP y comprobar la reversión. |
+| [1 · Ubicación y catálogo](../PLAN.md#fase-1) | Resolver los errores de localización y añadir la ficha de Multicines Béjar. |
+| [2 · Cartelera automática](../PLAN.md#fase-2) | Actualizar las sesiones de Béjar a demanda y comprobar los pases contra la web oficial. |
+| [3 · Precios e instalaciones](../PLAN.md#fase-3) | Separar tarifas, excepciones, equipamiento y formatos de cada pase. |
+| [4 · Castilla y León](../PLAN.md#fase-4) | Revisar las seis ausencias y probar con Broadway Valladolid y OCINE Río Shopping. |
+| [5 · Resto de España](../PLAN.md#fase-5) | Comparar proveedores e integrar nuevas fuentes por lotes. |
 
 ## Diseño para la CLI y el MCP
 
@@ -66,8 +64,8 @@ Las estimaciones son jornadas de ingeniería para una persona. Excluyen esperas 
 
 - Crear un índice local de nombres, variantes y coordenadas a partir del [nomenclátor del IGN](https://www.ign.es/web/rcc-nomenclator-nacional) y los [códigos municipales del INE](https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177031&idp=1254734710990). Revisar atribución, tamaño y actualización antes de empaquetarlo. Aceptar formas sin tilde y nombres cooficiales. Si hay dos municipios plausibles, devolver opciones con provincia. Respetar coordenadas explícitas.
 - Resolver el origen una vez y consultar por coordenadas. Recalcular distancias cuando haya un punto de destino fiable. Contrastar las demás con municipio, código postal y radio. Los pueblos colindantes siguen siendo válidos. Si la ubicación es dudosa, excluirla de recomendaciones y explicar el motivo. El punto central de un mapa sirve para probar una zona. La navegación a pie requiere comprobar la dirección de entrada.
-- Añadir `internal/recintos` con identificador estable `recinto_id`, nombres anteriores, municipio, provincia, dirección, coordenadas, precisión, zona horaria, operador, estado, fechas y referencias externas por proveedor. Conservar los valores numéricos de `cine_id` ya publicados. Permitir seleccionar por `recinto_id` y omitir el identificador externo cuando no exista. Migrar los mapas de enteros del planificador a claves internas. Evitar agrupar por nombre parecido o por coordenadas únicamente.
-- En [la capa compartida de la aplicación](../internal/app/app.go), combinar el catálogo local y las fuentes remotas antes de aplicar el radio y los límites. Conservar avisos de truncamiento y los límites actuales de 50 resultados del proveedor y seis localidades para sesiones. Reutilizar `cines_cerca`, `get_cinema`, `buscar_sesiones` y `get_prices`. El usuario seguirá usando los mismos comandos y el mismo servidor MCP.
+- Añadir `src/cines/recintos/` en la versión Python con identificador estable `recinto_id`, nombres anteriores, municipio, provincia, dirección, coordenadas, precisión, zona horaria, operador, estado, fechas y referencias externas por proveedor. Conservar los valores numéricos de `cine_id` ya publicados. Permitir seleccionar por `recinto_id` y omitir el identificador externo cuando no exista. Migrar los mapas de enteros del planificador a claves internas. Evitar agrupar por nombre parecido o por coordenadas únicamente.
+- En la capa compartida de Python, equivalente a [la aplicación actual en Go](../internal/app/app.go), combinar el catálogo local y las fuentes remotas antes de aplicar el radio y los límites. Conservar avisos de truncamiento y los límites actuales de 50 resultados del proveedor y seis localidades para sesiones. Reutilizar `cines_cerca`, `get_cinema`, `buscar_sesiones` y `get_prices`. El usuario seguirá usando los mismos comandos y el mismo servidor MCP.
 
 ### Piloto de Multicines Béjar
 
@@ -86,20 +84,20 @@ Antes de activar consultas periódicas, revisar las [condiciones del cine](https
 1. **Elegir la fuente por dato.** Consultar solo las fuentes que cubran los cines seleccionados. Priorizar información vigente del exhibidor para ese recinto y fecha. Guardar origen, URL, hora de consulta y vigencia de cada dato. Si dos fuentes discrepan y no se puede resolver, devolver el campo como desconocido y enlazar la fuente.
 2. **Evitar duplicados.** Unificar por recinto, película identificada, fecha y hora locales, sala y versión compatibles. Conservar dos películas distintas a la misma hora y dos salas distintas para el mismo título. Si falta un dato decisivo, pedir revisión antes de unir. Vincular películas por identificadores comprobados o título y año inequívocos. Mantener estables los avisos de pendientes aunque cambie la fuente.
 3. **Comunicar qué falta.** Distinguir «sin cines verificados», «cartelera aún sin publicar», «sin pases confirmados para la fecha», «ningún pase cumple los filtros» y «fuente no disponible». Una ficha seguirá visible si falla la cartelera. Un pase sin duración podrá mostrarse como informativo, sin calcular la vuelta, recomendarlo entre compromisos ni disparar un aviso que dependa de la duración.
-4. **Controlar peticiones.** Compartir caché entre herramientas del proceso, usar validación HTTP si existe y limitar peticiones por dominio. Probar una vigencia de 30 minutos para pases y 24 horas para tarifas, ajustable por fuente. Respetar `Retry-After`, aplicar espera progresiva y suspender el conector si deja de interpretar la página. Un error de lectura nunca prueba que el cine haya cerrado. Excluir sesiones caducadas de avisos y recomendaciones.
+4. **Controlar peticiones.** Compartir la [caché local entre CLI y MCP](../PLAN.md#cómo-se-actualizan-los-datos), usar validación HTTP si existe y limitar peticiones por dominio. Respetar `Retry-After`, aplicar espera progresiva y suspender el conector si deja de interpretar la página. Un error de lectura nunca prueba que el cine haya cerrado. Excluir sesiones caducadas de avisos y recomendaciones.
 5. **Proteger la privacidad.** Consultar las webs independientes por recinto, sin enviarles origen del usuario, calendario ni pendientes. Procesar la coincidencia localmente y guardar únicamente recuentos agregados para auditoría. Toda URL propuesta pasa por revisión antes de habilitar un conector.
 
 ## Ampliar precios e instalaciones
 
-La base actual cubre tarifas en cuatro Renoir y Verdi Madrid, e instalaciones detalladas en los cuatro Renoir. Separar la ampliación de [precios](../internal/precios/precios.go) de [salas](../internal/cartelera/rooms.go). Un cine con equipamiento general conocido no cuenta como inventario completo de salas.
+La base actual cubre tarifas en cuatro Renoir y Verdi Madrid, e instalaciones detalladas en los cuatro Renoir. Mantener separados los datos de precios e instalaciones al migrar a Python. Las implementaciones de referencia en Go son [precios](../internal/precios/precios.go) y [salas](../internal/cartelera/rooms.go). Un cine con equipamiento general conocido no cuenta como inventario completo de salas.
 
-| Orden propuesto | Fuente de prueba | Primera integración y condición de avance |
+| Grupo de fuentes | Fuente de prueba | Primera integración y condición de avance |
 |---|---|---|
-| 1 · Independientes | Béjar y [Broadway Valladolid](https://cbroadway.net/broadway.html) | Probar tarifas por día, festivos y [promociones](https://cbroadway.net/promos.html). Comparar dos semanas y diferenciar bonos de tarifas individuales. |
-| 2 · mk2 y CineSur | [Nervión Plaza](https://www.mk2cines.es/es/nervion-plaza-sevilla/), [Cine Paz](https://www.cinepazmadrid.es/es/cartelera) y [operador](https://www.mk2cines.es/es/aviso-privacidad) | Probar una familia de conectores con variantes por sede. Validar VOSE, horarios y enlaces por pase. Confirmar tarifas y accesibilidad recinto a recinto antes de generalizar. |
-| 3 · OCINE | [Río Shopping](https://ocinerioshopping.es/precios-y-promociones) y [taquilla](https://tickets.ocinerioshopping.es/?mode=landing&nocap=1) | Verificar tarifas y excepciones de la sede. Separar la integración de la taquilla dinámica. Probar un segundo dominio de la cadena. |
-| 4 · Kinépolis | [Ciudad de la Imagen](https://empresas.kinepolis.es/cines/kinepolis-ciudad-de-la-imagen/) | Empezar por las 24 salas del complejo. La ficha técnica de 2024 devolvió HTTP 404 al consultarla. Verificar los aforos y el equipamiento con una ficha vigente. Dejar el importe pendiente si solo se ofrece al elegir entrada. |
-| 5 · Cinesa y Yelmo | [Precios de Cinesa](https://ayuda.cinesa.es/hc/es/articles/7535845749533--Cu%C3%A1l-es-el-precio-de-las-entradas), [tipos de sala](https://ayuda.cinesa.es/hc/es/articles/7535729761437--Qu%C3%A9-tipos-de-cine-tenemos-Qu%C3%A9-tipos-de-sala-y-butacas-hay), [Yelmo Ideal](https://professional.yelmocines.es/wp-content/uploads/2023/03/Dossier_CineYelmo_Ideal.pdf) y [condiciones de Yelmo](https://eu-static.yelmocines.es/content/pdf/extended-synopsis/Aviso_Legal_Cine_Yelmo.pdf) | Empezar por fichas verificadas y formatos. Evaluar acceso autorizado a datos variables por sesión. Incluir una sede canaria para probar `Atlantic/Canary`. |
+| Independientes | Béjar y [Broadway Valladolid](https://cbroadway.net/broadway.html) | Probar tarifas por día, festivos y [promociones](https://cbroadway.net/promos.html). Comparar dos semanas y diferenciar bonos de tarifas individuales. |
+| mk2 y CineSur | [Nervión Plaza](https://www.mk2cines.es/es/nervion-plaza-sevilla/), [Cine Paz](https://www.cinepazmadrid.es/es/cartelera) y [operador](https://www.mk2cines.es/es/aviso-privacidad) | Probar una familia de conectores con variantes por sede. Validar VOSE, horarios y enlaces por pase. Confirmar tarifas y accesibilidad recinto a recinto antes de generalizar. |
+| OCINE | [Río Shopping](https://ocinerioshopping.es/precios-y-promociones) y [taquilla](https://tickets.ocinerioshopping.es/?mode=landing&nocap=1) | Verificar tarifas y excepciones de la sede. Separar la integración de la taquilla dinámica. Probar un segundo dominio de la cadena. |
+| Kinépolis | [Ciudad de la Imagen](https://empresas.kinepolis.es/cines/kinepolis-ciudad-de-la-imagen/) | Empezar por las 24 salas del complejo. La ficha técnica de 2024 devolvió HTTP 404 al consultarla. Verificar los aforos y el equipamiento con una ficha vigente. Dejar el importe pendiente si solo se ofrece al elegir entrada. |
+| Cinesa y Yelmo | [Precios de Cinesa](https://ayuda.cinesa.es/hc/es/articles/7535845749533--Cu%C3%A1l-es-el-precio-de-las-entradas), [tipos de sala](https://ayuda.cinesa.es/hc/es/articles/7535729761437--Qu%C3%A9-tipos-de-cine-tenemos-Qu%C3%A9-tipos-de-sala-y-butacas-hay), [Yelmo Ideal](https://professional.yelmocines.es/wp-content/uploads/2023/03/Dossier_CineYelmo_Ideal.pdf) y [condiciones de Yelmo](https://eu-static.yelmocines.es/content/pdf/extended-synopsis/Aviso_Legal_Cine_Yelmo.pdf) | Empezar por fichas verificadas y formatos. Evaluar acceso autorizado a datos variables por sesión. Incluir una sede canaria para probar `Atlantic/Canary`. |
 
 Se puede adelantar una cadena si ofrece un suministro estructurado con cobertura adicional comprobada. No hacer compras, simular carritos ni usar interfaces privadas para averiguar un precio.
 
@@ -110,7 +108,7 @@ El [ICAA, tablas 16.6 y 16.7](https://www.cultura.gob.es/dam/jcr%3A4060b6e9-4fa9
 1. **Descubrir candidatos.** Cruzar registros autonómicos, [programas públicos como Cine Sénior](https://www.cultura.gob.es/actualidad/2026/07/260707-arranca-cuarta-edicion-cine-senior.html), directorios de cadenas, ayuntamientos y exhibidores independientes. Admitir propuestas con nombre, municipio y web oficial mediante una plantilla del repositorio. Priorizar municipios con actividad acreditada y cero resultados, como Béjar.
 2. **Verificar actividad.** Registrar evidencia fechada y distinguir cine regular, estacional, recinto de programación ocasional, sin confirmar y cerrado. Revisar cambios de operador y reaperturas sin duplicar la sede. Revalidar mensualmente las altas dudosas y antes del inicio de cada temporada las salas de verano. Las propuestas pendientes no alimentan recomendaciones.
 3. **Comparar proveedores.** Mantener [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) y preparar para su revisión las ausencias documentadas. Evaluar [amodb para España](https://amodb.dev/cinema-api/spain/) como segunda fuente, especialmente para independientes de ReservaEntradas, OCINE y mk2. Su oferta declarada no demuestra cobertura de Béjar. Antes de contratar, cotejar durante dos semanas sesiones nuevas correctas, solapamiento, errores, coste, licencia de redistribución, cuotas y necesidad de claves. Si los resultados coinciden casi por completo, priorizar las webs de los recintos ausentes.
-4. **Escalar por lotes.** Empezar por las nueve provincias de Castilla y León. Después seleccionar 40 recintos activos de distintas comunidades, con 10 de cadenas metropolitanas, 10 independientes urbanos, 10 de municipios pequeños y 10 de programación estacional o municipal en periodo activo. Incluir islas y topónimos cooficiales. Elegir la muestra antes de consultar al proveedor y conservarla para comparar versiones. Es una prueba dirigida, sin representatividad nacional.
+4. **Escalar por lotes.** Tras la fase regional, seleccionar 40 recintos activos de distintas comunidades, con 10 de cadenas metropolitanas, 10 independientes urbanos, 10 de municipios pequeños y 10 de programación estacional o municipal en periodo activo. Incluir islas y topónimos cooficiales. Elegir la muestra antes de consultar al proveedor y conservarla para comparar versiones. Es una prueba dirigida, sin representatividad nacional.
 
 ## Cómo saber si mejora
 

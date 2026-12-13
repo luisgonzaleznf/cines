@@ -1,5 +1,7 @@
 # Compilar y comprobar CINES
 
+Esta guía describe la versión 0.4.0 en Go. La [migración a Python](../PLAN.md#fase-0) está planificada y se mantendrá el comando de instalación con `uv`.
+
 Ejecuta los comandos desde la raíz de CINES. Necesitas GNU Make y Go (el módulo declara Go 1.26.0 y la CI usa Go 1.27.5). Para empaquetar hace falta Python 3 con su biblioteca estándar. En macOS usa una terminal nativa de Apple Silicon con las herramientas de línea de comandos de Xcode.
 
 ## Probar la instalación con uv
