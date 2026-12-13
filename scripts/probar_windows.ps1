@@ -6,6 +6,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 $OutputEncoding = [Console]::OutputEncoding
 $env:PYTHONUTF8 = '1'
 $repo = (Resolve-Path "$PSScriptRoot\..").Path
+if ((git -C $repo rev-parse HEAD) -ne $Revision) { throw 'El checkout no corresponde a la revisión indicada' }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) "CINES pruebas $([guid]::NewGuid())"
 $env:UV_TOOL_DIR = Join-Path $work 'tools'
 $env:UV_TOOL_BIN_DIR = Join-Path $work 'bin'
@@ -20,13 +21,13 @@ $env:GIT_CONFIG_KEY_0 = "url.$git.insteadOf"
 $env:GIT_CONFIG_VALUE_0 = 'https://github.com/mugar123/cines'
 Push-Location $work
 try {
-    $runtime = if ($Arquitectura -eq 'win-arm64') { 'cpython-3.14-windows-aarch64-none' } else { '3.14' }
-    uv tool install --python $runtime "git+https://github.com/mugar123/cines@$Revision"
+    uv tool install git+https://github.com/mugar123/cines
     $exe = (Get-Command cines.exe).Source
     if ($exe -ne (Join-Path $env:UV_TOOL_BIN_DIR 'cines.exe')) { throw 'Lanzador inesperado' }
     $python = Join-Path $env:UV_TOOL_DIR 'cines\Scripts\python.exe'
     & $python -c "import struct,sys; print(sys.version, sys.platform); assert struct.calcsize('P')==8"
-    & $python -c "import sysconfig; assert sysconfig.get_platform().lower()=='$Arquitectura', sysconfig.get_platform()"
+    $runtime = & $python -c "import sysconfig; print(sysconfig.get_platform().lower())"
+    Write-Output "Arquitectura predeterminada de uv en $Arquitectura = $runtime"
     & $python -c "from cines.geografia import resolve; assert resolve('Bejar')['ine']=='37046'"
     cines --version
     cines config set ciudad 'Béjar'
@@ -44,6 +45,16 @@ try {
     uv tool uninstall cines
     if (Test-Path $exe) { throw 'Quedó un ejecutable tras desinstalar' }
     if (-not (Test-Path "$env:CINES_HOME\config.json")) { throw 'Se ha eliminado el perfil' }
+    if ($runtime -ne $Arquitectura) {
+        if ($Arquitectura -ne 'win-arm64') { throw 'Arquitectura inesperada' }
+        # Algunas versiones de uv usan x64 emulado de forma predeterminada.
+        # Comprobar además el lanzador ARM64 nativo con el mismo paquete.
+        uv tool install --python cpython-3.14-windows-aarch64-none git+https://github.com/mugar123/cines
+        & $python -c "import sysconfig; assert sysconfig.get_platform().lower()=='win-arm64'"
+        cines search Madrid --demo --format IMAX --text
+        & $python "$repo\scripts\test_mcp.py"
+        uv tool uninstall cines
+    }
 } finally {
     Pop-Location
 }

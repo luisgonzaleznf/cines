@@ -95,6 +95,25 @@ class TerminalTests(unittest.TestCase):
                 self.assertEqual(self.invoke(*args, status=2)["code"], "usage")
         self.upstream.assert_not_called()
 
+    def test_text_for_venue_and_rates(self):
+        data = json.loads(self.invoke("cinemas", "Madrid", "--demo"))
+        with patch(
+            "cines.catalogo.cinema",
+            return_value={
+                "fuente": "Prueba",
+                "cines": data["cines"][:1],
+                "salas": [
+                    {"numero": 2, "aforo": 120, "movilidad_reducida": "Accesible", "sonido": "Estéreo"}
+                ],
+            },
+        ):
+            output = self.invoke("cinema", "Madrid", "--demo", "--cinema", "Prueba", "--text")
+            self.assertIn("1 cine\n", output)
+            self.assertIn("Sala 2 · 120 plazas", output)
+        output = self.invoke("prices", "Madrid", "--demo", "--text")
+        self.assertIn("No festivo 7,50 € · Festivo 8,50 €", output)
+        self.assertIn("No festivo 8 € · Festivo 9 €", output)
+
     def test_error_codes(self):
         for exc, code, tag in [
             (KeyboardInterrupt(), 130, "cancelled"),

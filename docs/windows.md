@@ -12,11 +12,7 @@ cines search Madrid "La última órbita" --demo --format IMAX --ida 15 --vuelta 
 
 El resultado de la demostración incluye el pase de las 20:30, fin a las 22:33 y vuelta a las 22:53. Para consultas reales hace falta conexión. Si no encuentras `cines.exe`, ejecuta `uv tool update-shell` y abre una terminal nueva. Usa `Get-Command cines.exe` para ver la ruta.
 
-En equipos ARM64, algunas versiones de uv eligen Python x64 emulado. Para una instalación nativa puedes usar esta variante de la primera orden.
-
-```powershell
-uv tool install --python cpython-3.14-windows-aarch64-none git+https://github.com/mugar123/cines
-```
+En Windows x64 y ARM64 se usa la misma orden de instalación. uv gestiona el intérprete y el lanzador `cines.exe`. Se ejecuta escribiendo `cines` en la terminal, igual que en macOS y Linux. Según la versión de uv, en un equipo ARM64 puede utilizarse Python x64 emulado. También se prueba el intérprete ARM64 nativo.
 
 ## Consultar el cine y enlazar un agente
 

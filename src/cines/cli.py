@@ -211,7 +211,8 @@ def clock(stamp, day):
 
 def render(data, alert=False):
     if "cines" in data:
-        print(f"{data['fuente']} · {len(data['cines'])} cines")
+        count = len(data["cines"])
+        print(f"{data['fuente']} · {count} {'cine' if count == 1 else 'cines'}")
         for c in data["cines"]:
             print(
                 f"{c['distancia_km']:5.2f} km  {c['nombre']} · {c['direccion']} · {c['localidad_nombre']}"
@@ -413,13 +414,21 @@ def run(args):
                     "·",
                     ", ".join(info.get("equipamiento", [])),
                 )
+            for room in data.get("salas", []):
+                print(f"Sala {room['numero']} · {room['aforo']} plazas · {room['sonido']}")
+                print("  Movilidad reducida", room["movilidad_reducida"])
+            if data.get("fuente_salas"):
+                print("  Fuente", data["fuente_salas"])
         else:
             for price in data["precios"]:
                 print(price["cine"], "·", price["condiciones"])
                 if "euros_no_festivo" in price:
-                    print(
-                        f"  No festivo {price['euros_no_festivo']:g} € · Festivo {price.get('euros_festivo', 'sin confirmar')} €"
+                    from .exhibidores.util import euros
+
+                    holiday = (
+                        euros(price["euros_festivo"]) if "euros_festivo" in price else "sin confirmar"
                     )
+                    print(f"  No festivo {euros(price['euros_no_festivo'])} · Festivo {holiday}")
                 if price.get("fuente"):
                     print("  Fuente", price["fuente"])
             for note in data["avisos"]:
