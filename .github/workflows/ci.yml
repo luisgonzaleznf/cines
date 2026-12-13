@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # uv fetches this checkout as a Git source, including detached PR commits.
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5"
@@ -39,7 +41,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/uv-env"
           "$RUNNER_TEMP/uv-env/bin/pip" install uv==0.11.3
           export PATH="$RUNNER_TEMP/uv-env/bin:$HOME/.local/bin:$PATH"
-          uv tool install "git+file://$GITHUB_WORKSPACE"
+          uv tool install "git+file://$GITHUB_WORKSPACE@$GITHUB_SHA"
           cd "$RUNNER_TEMP"
           cines --help
           cines search Madrid "La última órbita" -d tomorrow --demo --after 20:00 --limit 1 |
