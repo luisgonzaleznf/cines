@@ -12,7 +12,7 @@ import (
 )
 
 // Bound the fan-out even when the search radius covers an entire province.
-const maxCities = 6
+const MaxCities = 6
 const maxRoutedSessions = 5
 
 var ErrNoRoute = errors.New("no hay una ruta compatible con el horario")
@@ -110,6 +110,9 @@ func (p Planner) Search(ctx context.Context, q Query, watch Watchlist) (Result, 
 	cinemas := map[int]Cinema{}
 	var cities []string
 	for _, c := range nearby.Cinemas {
+		if len(q.CinemaIDs) > 0 && !slices.Contains(q.CinemaIDs, c.ID) {
+			continue
+		}
 		if q.Cinema != "" && !strings.Contains(Key(c.Name), Key(q.Cinema)) {
 			continue
 		}
@@ -118,9 +121,9 @@ func (p Planner) Search(ctx context.Context, q Query, watch Watchlist) (Result, 
 			cities = append(cities, c.City)
 		}
 	}
-	if len(cities) > maxCities {
-		cities = cities[:maxCities]
-		res.Notices = append(res.Notices, fmt.Sprintf("Cobertura parcial. Solo se han consultado las %d localidades más cercanas.", maxCities))
+	if len(cities) > MaxCities {
+		cities = cities[:MaxCities]
+		res.Notices = append(res.Notices, fmt.Sprintf("Cobertura parcial. Solo se han consultado las %d localidades más cercanas.", MaxCities))
 	}
 	if len(cities) == 0 {
 		return res, nil
@@ -155,11 +158,14 @@ func (p Planner) Search(ctx context.Context, q Query, watch Watchlist) (Result, 
 		match = watch.MatchListings(allListings)
 	}
 	for _, show := range allListings {
-		cinema, ok := cinemas[show.CinemaID]
-		if !ok || show.Date != rules.day || !hasTags(show.Version, rules.tags) || (q.Watch && !match(show)) {
+		if len(q.FilmIDs) > 0 && !slices.Contains(q.FilmIDs, show.FilmID) {
 			continue
 		}
-		t, err := parseLocal(show.Date, show.Hour, zone)
+		cinema, ok := cinemas[show.CinemaID]
+		if !ok || show.Date != rules.day || !HasTags(show.Version, rules.tags) || (q.Watch && !match(show)) {
+			continue
+		}
+		t, err := ParseLocal(show.Date, show.Hour, zone)
 		if err != nil || show.Title == "" {
 			invalid++
 			continue
@@ -241,7 +247,7 @@ func (p Planner) Search(ctx context.Context, q Query, watch Watchlist) (Result, 
 			continue
 		}
 		s := o.listing
-		res.Sessions = append(res.Sessions, Session{ID: s.FilmID, Film: s.Title, Cinema: o.cinema.Name, City: o.cinema.City, KM: o.cinema.KM, Version: s.Version, Minutes: s.Minutes, Out: trip.Out, Back: trip.Back, Leave: stamp(leave), Start: stamp(o.start), End: stamp(o.end), Return: stamp(back), URL: s.URL})
+		res.Sessions = append(res.Sessions, Session{ID: s.FilmID, CinemaID: s.CinemaID, Film: s.Title, Cinema: o.cinema.Name, City: o.cinema.City, KM: o.cinema.KM, Version: s.Version, Minutes: s.Minutes, Out: trip.Out, Back: trip.Back, Leave: stamp(leave), Start: stamp(o.start), End: stamp(o.end), Return: stamp(back), URL: s.URL})
 	}
 	if noRoute > 0 {
 		res.Notices = append(res.Notices, fmt.Sprintf("Se han descartado %d sesiones sin ruta confirmada.", noRoute))

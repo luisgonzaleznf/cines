@@ -48,13 +48,19 @@ func TestCLIAndMCP(t *testing.T) {
 	}
 	defer cs.Close()
 	tools, err := cs.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 2 {
+	if err != nil || len(tools.Tools) != 11 {
 		t.Fatal(tools, err)
 	}
+	wantTools := map[string]bool{
+		"cines_cerca": true, "buscar_sesiones": true, "get_movie": true, "get_cinema": true,
+		"get_releases": true, "get_watchlist": true, "plan_movie": true, "compare_sessions": true,
+		"get_ticket_link": true, "get_prices": true, "create_alert": false,
+	}
 	for _, tool := range tools.Tools {
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+		if readOnly, ok := wantTools[tool.Name]; !ok || tool.Annotations == nil || tool.Annotations.ReadOnlyHint != readOnly {
 			t.Fatal(tool)
 		}
+		delete(wantTools, tool.Name)
 	}
 	reply, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "buscar_sesiones", Arguments: map[string]any{"pendientes": true, "formato": "VOSE,IMAX", "margen": 0}})
 	if err != nil || reply.IsError {

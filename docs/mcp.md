@@ -1,0 +1,89 @@
+# CINES MCP · 0.4.0
+
+El programa `cines mcp` habla MCP por entrada y salida estándar. El cliente lo inicia al necesitarlo. Funciona con el mismo perfil que la CLI. No hace falta abrir un puerto ni dejar una terminal abierta.
+
+## Conectar un cliente
+
+Con acceso al repositorio, instala CINES una vez con `uv tool install git+https://github.com/mugar123/cines`. Si ya está instalado, usa `uv tool upgrade cines` y vuelve a iniciar el cliente. Comprueba la versión con `cines --version`. Si ya habías registrado el servidor con la ruta de uv, conserva esa configuración.
+
+Para [Codex](https://developers.openai.com/codex/mcp/), registra el servidor y comprueba la ruta con estas órdenes.
+
+```sh
+codex mcp add cines -- "$(command -v cines)" mcp
+codex mcp get cines
+```
+
+En [Claude Code](https://code.claude.com/docs/en/mcp), este ejemplo lo habilita para tu usuario en todos tus proyectos. Omite `--scope user` para limitarlo al proyecto local.
+
+```sh
+claude mcp add --transport stdio --scope user cines -- "$(command -v cines)" mcp
+claude mcp get cines
+```
+
+Para desvincularlo, usa `codex mcp remove cines` o `claude mcp remove cines --scope user`. Si habías programado una alerta, esta es independiente. Puedes pausarla con `cines avisos pausar`.
+
+### Prueba sin servicios externos
+
+En tu cliente usa el ejecutable que indica `command -v cines` con los argumentos `["mcp", "--demo"]`. El perfil sigue siendo local. La demo simula los cines, las películas y los precios, y bloquea la instalación de avisos. Prueba esta petición.
+
+> Busca «La última órbita» mañana en Madrid. Estoy ocupado de 17:00 a 19:00. Quiero VOSE y prefiero IMAX. Tengo 15 minutos de ida y 20 de vuelta. Quiero volver antes de las 23:30.
+
+El agente puede llamar a `plan_movie` con estos argumentos.
+
+```json
+{
+  "ciudad": "Madrid",
+  "pelicula": "La última órbita",
+  "fecha": "mañana",
+  "ocupado": ["17:00-19:00"],
+  "formato": "VOSE",
+  "formato_preferido": "IMAX",
+  "ida": 15,
+  "vuelta": 20,
+  "antes_de": "23:30",
+  "criterio": "regreso",
+  "limite": 3
+}
+```
+
+Con los datos ficticios solo encaja el pase de Salas Mirador de las **20:30**. Saldrías a las 20:15, la película terminaría sobre las 22:33 y volverías a las 22:53. El cálculo incluye 15 minutos de anuncios y tráileres.
+
+## Las 11 herramientas
+
+Las entradas y las respuestas están en español. Las diez primeras herramientas son de lectura. Solo `create_alert` puede cambiar el perfil operativo del Mac.
+
+| Herramienta | Cuándo usarla | Argumentos de ejemplo |
+|---|---|---|
+| `cines_cerca` | Obtener salas y distancias desde la referencia de una localidad o unas coordenadas. | `{"ciudad":"Sevilla","radio":4}` |
+| `buscar_sesiones` | Consultar pases, filtrar por horarios, formatos y agenda. | `{"ciudad":"Madrid","fecha":"mañana","desde":"20:00","formato":"VOSE"}` |
+| `get_movie` | Consultar sinopsis, dirección, reparto, géneros, país, año, duración y clasificación. Si no coincide el título, año o ID, pide una aclaración. | `{"pelicula":"La odisea","anio":2026}` |
+| `get_cinema` | Identificar un cine. Si hay varias coincidencias, elegir `cine_id`. Devuelve dirección y, si están disponibles, versiones de la fecha e instalaciones por sala. | `{"ciudad":"Madrid","cine":"Renoir Retiro","fecha":"mañana"}` |
+| `get_releases` | Agrupar estrenos por película y distinguir fecha oficial y primera sesión publicada. Admite de 1 a 14 días. | `{"ciudad":"Madrid","dias":7,"solo_proximos":true}` |
+| `get_watchlist` | Leer una página de la exportación local vinculada. Filtra por parte del título. El índice empieza en cero, con 20 resultados por defecto y 100 como máximo. | `{"titulo":"Orbit","inicio":0,"limite":10}` |
+| `plan_movie` | Recomendar y explicar la primera opción. Devuelve tres por defecto. | `{"ciudad":"Madrid","fecha":"mañana","pendientes":true,"formato_preferido":"VOSE","criterio":"cercania"}` |
+| `compare_sessions` | Comparar opciones de una fecha con la primera de la clasificación. Devuelve diez por defecto. | `{"ciudad":"Madrid","fecha":"mañana","vuelta":20,"criterio":"regreso","limite":4}` |
+| `get_prices` | Comparar tarifas orientativas de adulto no socio publicadas por las salas. | `{"ciudad":"Madrid","fecha":"mañana","radio":5}` |
+| `get_ticket_link` | Localizar el enlace de una sesión inequívoca. Nunca abre el navegador ni compra entradas. | `{"ciudad":"Madrid","pelicula":"La odisea","cine":"Yelmo Ideal","fecha":"mañana","hora":"20:10"}` |
+| `create_alert` | Previsualizar o instalar el aviso diario de novedades de la lista en macOS. | `{"hora":"10:00","silencio":"22:00-08:00","estrenos":true}` |
+
+### Cómo comparar sin perder información
+
+- `formato` exige todas las etiquetas. `formato_preferido` sitúa primero las sesiones que cumplen la preferencia. Con `criterio` elige `cercania`, `inicio`, `regreso` o `trayecto`. El último suma ida y vuelta. Los empates se resuelven por hora de inicio y distancia.
+- `cines` y `peliculas` admiten listas de identificadores numéricos devueltos en `cine_id` y `pelicula_id`. Los filtros se aplican antes de pedir rutas. `max_ida_min` y `max_vuelta_min` requieren conocer el trayecto correspondiente. Sin tiempo de regreso solo se puede comprobar el fin de la película.
+- En `compare_sessions`, una diferencia de inicio de +20 representa un pase veinte minutos más tarde. Una diferencia de −1,2 km indica que el cine está 1,2 km más cerca. Los tiempos desconocidos se omiten. Una duración manual de cero minutos se conserva.
+- Para un fin de semana llama una vez por fecha y compara los resultados. Los horarios pertenecen a la zona del cine. Para exigir una vuelta pasada la medianoche utiliza una fecha y hora locales completas.
+- Pasa la disponibilidad como intervalos en `ocupado` sin títulos ni asistentes. Usa `agenda` solo con autorización y Google Calendar configurado. `modo` requiere coordenadas y Google Routes, puede generar costes y tiene un máximo de cinco sesiones con ruta por búsqueda.
+
+### Fuentes y límites
+
+- [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) aporta la cartelera. `get_releases` solo puede descubrir estrenos etiquetados con pases anunciados dentro del radio y las fechas. `solo_proximos` requiere una fecha de estreno posterior al día local de la consulta. Una preventa puede figurar antes del estreno.
+- `get_cinema` consulta aforo, sonido e información de movilidad reducida por sala en [Princesa](https://www.cinesrenoir.com/cine/cines-princesa/salas/), [Renoir Retiro](https://www.cinesrenoir.com/cine/renoir-retiro/salas/), [Renoir Plaza de España](https://www.cinesrenoir.com/cine/renoir-plaza-de-espana/salas/) y [Renoir Floridablanca](https://www.cinesrenoir.com/cine/renoir-floridablanca/salas/). Es necesario confirmar qué sala corresponde a cada pase.
+- `get_prices` consulta las tarifas de [Renoir Madrid](https://www.cinesrenoir.com/precios/madrid/), [Renoir Barcelona](https://www.cinesrenoir.com/precios/barcelona/) y [Verdi Madrid](https://madrid.cines-verdi.com/precios). Ordena por tarifa no festiva. Muestra también la alternativa para festivos y las condiciones. Si no se conoce el precio o cambia el formato de la web, omite el importe. El precio final lo determina la taquilla.
+- `get_ticket_link` devuelve `disponible`, `varias_sesiones`, `sin_enlace` o `sin_sesiones`. Solo incluye `entrada` en el primer caso. Los enlaces pueden ser de afiliación.
+- El servidor reutiliza la conexión a la cartelera. Conserva en memoria hasta doce respuestas de consultas públicas durante 30 segundos, sin escribirlas en disco. No almacena respuestas de Google ni la lista privada en esa caché. Si la fuente limita las solicitudes, deja pasar un tiempo antes de reintentar.
+
+### Pendientes y avisos
+
+Para consultar coincidencias sin transferir toda tu lista al agente, usa `pendientes: true` en la planificación o la búsqueda. `get_watchlist` entrega al agente los títulos y años de la página solicitada. Requiere la [exportación vinculada](pendientes.md), y no inicia sesión en Letterboxd.
+
+`create_alert` usa la ubicación guardada y la exportación actual. Solo tras confirmar el horario con la persona, repite la llamada con los mismos valores y `"confirmar": true`. En macOS instala un único aviso diario. `estrenos: true` restringe los resultados a estrenos de tus pendientes. Si ya hay otro aviso activo lo conserva. Puedes consultar `cines avisos estado` y detenerlo con `cines avisos pausar`. Consulta la [guía de avisos](avisos.md) para conocer el historial y el horario de silencio.

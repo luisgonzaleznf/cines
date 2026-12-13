@@ -5,7 +5,7 @@ backend-path = ["packaging"]
 
 [project]
 name = "cines"
-version = "0.3.0"
+version = "0.4.0"
 requires-python = ">=3.12"
 description = "Cartelera y planes de cine desde la terminal"
 

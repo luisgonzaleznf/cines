@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-func dayOf(s string, now time.Time) (string, error) {
+// DayOf resolves a relative date in the cinema’s time zone.
+func DayOf(s string, now time.Time) (string, error) {
 	switch Key(s) {
 	case "hoy", "today":
 		return now.Format(time.DateOnly), nil
@@ -22,7 +23,7 @@ func dayOf(s string, now time.Time) (string, error) {
 	return s, nil
 }
 
-func parseLocal(day, clock string, zone *time.Location) (time.Time, error) {
+func ParseLocal(day, clock string, zone *time.Location) (time.Time, error) {
 	if len(clock) == 5 {
 		clock += ":00"
 	}
@@ -48,8 +49,8 @@ func occupied(raw, day string, zone *time.Location) (Interval, error) {
 		start, a = time.Parse(time.RFC3339, x)
 		end, b = time.Parse(time.RFC3339, y)
 	} else if x, y, ok := strings.Cut(raw, "-"); ok {
-		start, a = parseLocal(day, x, zone)
-		end, b = parseLocal(day, y, zone)
+		start, a = ParseLocal(day, x, zone)
+		end, b = ParseLocal(day, y, zone)
 		if end.Before(start) {
 			end = end.AddDate(0, 0, 1)
 		}
@@ -79,7 +80,7 @@ func (q Query) constraints(now time.Time) (constraints, error) {
 	c := constraints{extra: 15}
 	loc := now.Location()
 	var err error
-	c.day, err = dayOf(q.Date, now)
+	c.day, err = DayOf(q.Date, now)
 	if err != nil {
 		return c, err
 	}
@@ -107,12 +108,12 @@ func (q Query) constraints(now time.Time) (constraints, error) {
 		return c, err
 	}
 	if q.From != "" {
-		if c.from, err = parseLocal(c.day, q.From, loc); err != nil {
+		if c.from, err = ParseLocal(c.day, q.From, loc); err != nil {
 			return c, err
 		}
 	}
 	if q.To != "" {
-		if c.to, err = parseLocal(c.day, q.To, loc); err != nil {
+		if c.to, err = ParseLocal(c.day, q.To, loc); err != nil {
 			return c, err
 		}
 	}
@@ -124,7 +125,7 @@ func (q Query) constraints(now time.Time) (constraints, error) {
 		if !ok {
 			date, clock = c.day, q.Deadline
 		}
-		if c.deadline, err = parseLocal(date, clock, loc); err != nil {
+		if c.deadline, err = ParseLocal(date, clock, loc); err != nil {
 			return c, err
 		}
 	}

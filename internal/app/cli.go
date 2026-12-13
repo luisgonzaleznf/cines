@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/mugar123/cines/internal/perfil"
 	"github.com/mugar123/cines/internal/planes"
 )
@@ -84,7 +82,7 @@ func Run(ctx context.Context, args []string, w io.Writer) error {
 		} else if len(args) != 0 {
 			return usageErrorf("uso: cines mcp [--demo]")
 		}
-		return a.Server().Run(ctx, &mcp.StdioTransport{})
+		return a.serve(ctx)
 	case "search", "cinemas", "releases", "watchlist", "alerts", "open", "watch",
 		"buscar", "hoy", "cartelera", "estrenos", "pendientes", "cerca", "alertas":
 		return a.query(ctx, w, cmd, args)

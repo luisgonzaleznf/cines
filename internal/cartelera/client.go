@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -138,6 +138,12 @@ type slot struct {
 	URL      string `json:"urlticket"`
 }
 
+// Match the complete provider URL, including its origin. Never pass arbitrary
+// query strings, escaped path segments or fragments to a system opener.
+var ticketLink = regexp.MustCompile(`^https://www\.carteleracines\.es/tickets/click/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*/?$`)
+
+func ValidTicket(link string) bool { return ticketLink.MatchString(link) }
+
 func (f filmData) session(s slot) planes.Listing {
 	minutes, _ := strconv.Atoi(string(f.Duration))
 	year, _ := strconv.Atoi(string(f.Year))
@@ -148,14 +154,23 @@ func (f filmData) session(s slot) planes.Listing {
 		minutes = 0
 	}
 	link := ""
-	if u, err := url.Parse(s.URL); err == nil && u.Scheme == "https" && u.Host == "www.carteleracines.es" && u.User == nil && strings.HasPrefix(u.Path, "/tickets/") {
-		link = u.String()
+	if ValidTicket(s.URL) {
+		link = s.URL
 	}
-	return planes.Listing{FilmID: f.ID, Title: clean(f.Title), Original: clean(f.Original), Year: year, Minutes: minutes, CinemaID: s.CinemaID, Version: clean(s.Version), Date: s.Date, Hour: s.Time, URL: link}
+	return planes.Listing{FilmID: f.ID, Title: clean(f.Title), Release: clean(f.Release), Original: clean(f.Original), Year: year, Minutes: minutes, CinemaID: s.CinemaID, Version: clean(s.Version), Date: s.Date, Hour: s.Time, URL: link}
 }
 
 func (c *Client) Listings(ctx context.Context, city, day, film string, releases bool) ([]planes.Listing, error) {
-	args := map[string]any{"localidad": city, "fecha_inicio": day, "fecha_fin": day}
+	return c.listings(ctx, city, day, day, film, releases)
+}
+
+// Releases fetches a complete window in one request per municipality.
+func (c *Client) Releases(ctx context.Context, city, first, last string) ([]planes.Listing, error) {
+	return c.listings(ctx, city, first, last, "", true)
+}
+
+func (c *Client) listings(ctx context.Context, city, first, last, film string, releases bool) ([]planes.Listing, error) {
+	args := map[string]any{"localidad": city, "fecha_inicio": first, "fecha_fin": last}
 	var out []planes.Listing
 	if film != "" {
 		args["pelicula"] = film

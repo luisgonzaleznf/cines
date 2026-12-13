@@ -6,17 +6,13 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"regexp"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/mugar123/cines/internal/cartelera"
 	"github.com/mugar123/cines/internal/planes"
 )
-
-// Match the complete provider URL, including its origin. Never pass arbitrary
-// query strings, escaped path segments or fragments to a system opener.
-var ticketLink = regexp.MustCompile(`^https://www\.carteleracines\.es/tickets/click/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*/?$`)
 
 type ticketResult struct {
 	planes.Result
@@ -48,7 +44,7 @@ func (a App) openTicket(ctx context.Context, w io.Writer, q planes.Query, at str
 func writeTicket(ctx context.Context, w io.Writer, data planes.Result, browser *bool, launch func(context.Context, string) error) error {
 	out := ticketResult{Result: data}
 	for i, s := range out.Sessions {
-		if !ticketLink.MatchString(s.URL) {
+		if !cartelera.ValidTicket(s.URL) {
 			out.Sessions[i].URL = ""
 		}
 	}

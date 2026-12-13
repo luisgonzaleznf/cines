@@ -46,4 +46,5 @@ jobs:
           cines --help
           cines search Madrid "La última órbita" -d tomorrow --demo --after 20:00 --limit 1 |
             python3 -c 'import json, sys; assert "T20:30" in json.load(sys.stdin)["sesiones"][0]["inicio"]'
+          python3 "$GITHUB_WORKSPACE/scripts/test_mcp.py"
           uv tool uninstall cines

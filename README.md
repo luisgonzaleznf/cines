@@ -1,6 +1,6 @@
 # CINES
 
-**0.3.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
+**0.4.0 · CLI y servidor MCP para encontrar sesiones de cine en España**
 
 Busca por película, zona, horario y formato. Calcula si puedes llegar, ver la película y volver antes de tu siguiente compromiso. La CLI y el agente utilizan el mismo planificador.
 
@@ -129,18 +129,31 @@ Desde la raíz de una copia del repositorio, la siguiente demostración utiliza 
 
 ## Conectar un agente
 
-Para registrar la herramienta instalada en Codex, ejecuta el siguiente comando desde cualquier carpeta. La ruta absoluta debe seguir existiendo. Se puede deshacer con `codex mcp remove cines`. Véase la [configuración MCP de Codex](https://developers.openai.com/codex/mcp/).
+CINES ofrece **11 herramientas MCP**. Puedes elegir un cliente o registrar el servidor en ambos. El ejecutable de uv debe seguir disponible en esa ruta. Si ya lo habías registrado, actualiza con `uv tool upgrade cines` y vuelve a iniciar el cliente.
+
+Para Codex, ejecuta desde cualquier carpeta
 
 ```sh
 codex mcp add cines -- "$(command -v cines)" mcp
 ```
 
-En cualquier otro cliente compatible con MCP sobre entrada y salida estándar, configura la ruta que devuelve `command -v cines` como comando y `["mcp"]` como argumentos. Para probar sin red, utiliza `["mcp","--demo"]`.
+Para Claude Code, si quieres usarlo en todos tus proyectos
 
-| Herramienta de lectura | Parámetros principales |
+```sh
+claude mcp add --transport stdio --scope user cines -- "$(command -v cines)" mcp
+```
+
+En otros clientes MCP por entrada y salida estándar, usa la ruta de `command -v cines` y los argumentos `["mcp"]`. Para probar con datos ficticios usa `["mcp","--demo"]`.
+
+| Objetivo | Herramientas |
 |---|---|
-| `cines_cerca` | `ciudad` o `coords`, `radio` |
-| `buscar_sesiones` | Ubicación, `pelicula`, `cine`, `fecha`, `desde`, `hasta`, `antes_de`, `formato`, `ocupado`, `ida`, `vuelta`, `margen`, `pendientes`, `estrenos`, `limite`, `agenda`, `modo` |
+| Buscar cines y horarios en España | `cines_cerca`, `buscar_sesiones` |
+| Consultar fichas, estrenos y pendientes | `get_movie`, `get_cinema`, `get_releases`, `get_watchlist` |
+| Elegir según disponibilidad, formato y trayectos | `plan_movie`, `compare_sessions` |
+| Consultar tarifas orientativas y obtener el enlace de una sesión | `get_prices`, `get_ticket_link` |
+| Previsualizar o instalar el aviso diario en macOS | `create_alert` |
+
+Consulta la [guía de herramientas y ejemplos MCP](docs/mcp.md). Diez herramientas son de lectura. Solo `create_alert` instala una tarea cuando se confirma expresamente. Los precios se consultan en las páginas oficiales de las salas compatibles. Nunca se compran entradas desde el agente.
 
 Ejemplo de petición al agente
 

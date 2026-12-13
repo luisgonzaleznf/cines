@@ -90,7 +90,7 @@ func TestFilters(t *testing.T) {
 		{"Dolby Atmos", "dolby", true}, {"IMAX 3D", "imax,4dx", false}, {"", "IMAX", false},
 	} {
 		tags, err := CheckFormat(tt.format)
-		if err != nil || hasTags(tt.version, tags) != tt.ok {
+		if err != nil || HasTags(tt.version, tags) != tt.ok {
 			t.Fatal(tt)
 		}
 	}
@@ -144,7 +144,7 @@ func TestInvalidInput(t *testing.T) {
 	}
 	zone, _ := time.LoadLocation("Europe/Madrid")
 	for _, day := range []string{"2026-10-25", "2026-03-29"} {
-		if _, err := parseLocal(day, "02:30", zone); err == nil {
+		if _, err := ParseLocal(day, "02:30", zone); err == nil {
 			t.Fatal(day)
 		}
 	}

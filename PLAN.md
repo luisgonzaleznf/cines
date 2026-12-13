@@ -6,7 +6,7 @@
 
 La respuesta útil incluye la película, el cine, la distancia aproximada, la versión, la hora a la que hay que salir, el inicio, el final previsto, la hora de vuelta y el enlace de entradas cuando exista.
 
-## Estado de la versión 0.3.0 · 13 de diciembre de 2026
+## Estado de la versión 0.4.0 · 13 de diciembre de 2026
 
 | Fase | Entregado y comprobado | Siguiente prueba para la beta |
 |---|---|---|
@@ -16,6 +16,27 @@ La respuesta útil incluye la película, el cine, la distancia aproximada, la ve
 | 3 · Pendientes | [Cruce local por título, año o ID](docs/pendientes.md). Prueba de 35 filas y 42 consultas. | Validar con una exportación real y medir los casos que requieren equivalencia. |
 | 4 · Avisos | [Programación voluntaria para Mac](docs/avisos.md), horario de silencio, pausa y deduplicación entre procesos. Configuración validada sin instalar servicios. | Probar en una cuenta de ensayo la entrega tras reposo y las restricciones del Centro de Notificaciones. |
 | 5 · Distribución | [Compilación y paquetes](docs/compilacion.md) para macOS arm64 y Linux amd64. CI en Ubuntu. | Validar en máquinas limpias, elegir licencia antes de publicar y evaluar firma, notarización y Homebrew. |
+
+## Plan de ampliación del MCP
+
+El objetivo es poder pasar de «¿qué puedo ver?» a una sesión concreta, con motivo de la elección, coste orientativo y enlace de taquilla. Cada paso debe funcionar también de forma independiente. La [guía del MCP](docs/mcp.md) incluye los parámetros y un ejemplo reproducible.
+
+| Paso | Implementación en 0.4.0 | Criterio de aceptación |
+|---|---|---|
+| 1 · Mantener la compatibilidad | Conservar `cines_cerca` y `buscar_sesiones` y añadir `cine_id` a cada pase. | Una búsqueda equivalente en la CLI y en MCP devuelve el mismo pase. |
+| 2 · Consultar el catálogo | `get_movie`, `get_cinema` y `get_releases`. Confirmar títulos, separar cines homónimos y agrupar por película. | No confundir la primera sesión local con la fecha de estreno. Omitir los servicios de sala sin fuente. |
+| 3 · Usar los pendientes | `get_watchlist` consulta títulos y años por páginas. Para buscar coincidencias se sigue cruzando la lista localmente. | No aceptar una ruta desde el agente ni mostrar reseñas, archivos o credenciales. |
+| 4 · Elegir una sesión | `plan_movie` y `compare_sessions` filtran por disponibilidad y ordenan las opciones antes de limitar la respuesta. | Priorizar un formato sin imponerlo, explicar el orden y comparar la vuelta incluso tras medianoche. |
+| 5 · Comprobar el coste y la entrada | `get_prices` consulta tarifas públicas. `get_ticket_link` valida la URL de una sesión única. | Si hay varias sesiones, pedir una elección. Sin una tarifa verificada, no publicar importes. No comprar ni abrir el navegador. |
+| 6 · Configurar avisos | `create_alert` reutiliza el programador de macOS. | Vista previa por defecto, instalación solo con confirmación, sin reemplazar otra tarea. En demo nunca instala. |
+| 7 · Validar y distribuir | Pruebas de Go, cliente MCP por entrada y salida estándar, instalación por uv y comprobaciones en macOS y Linux. | Enumerar 11 herramientas, 10 de lectura. Demostrar una recomendación completa sin conexión y contrastar las fuentes externas por separado. |
+
+### Cobertura inicial y siguientes mejoras
+
+- La primera integración de instalaciones cubre cuatro cines Renoir. Las tarifas cubren esos cines y Verdi Madrid. Ampliar una cadena cada vez y comprobar formatos, días especiales y cambios del sitio antes de darla por cubierta.
+- Los estrenos requieren sesiones publicadas. Una agenda de estrenos sin preventa necesitaría otra fuente. Los planes se calculan por día local.
+- El servidor mantiene una conexión por proceso y reutiliza durante 30 segundos consultas idénticas a la cartelera. Ante un fallo, no debe presentar como completa una búsqueda parcial.
+- Los avisos se limitan a una programación de pendientes en el Mac. Para una versión posterior, evaluar varias reglas por título y gestión de pausa desde el agente.
 
 ## Próxima iteración
 

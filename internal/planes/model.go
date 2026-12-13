@@ -14,7 +14,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-const Version = "0.3.0"
+const Version = "0.4.0"
 const SourceName = "CarteleraCines.es"
 
 type Place struct {
@@ -25,22 +25,25 @@ type Place struct {
 
 type Query struct {
 	Place
-	Film     string   `json:"pelicula,omitempty" jsonschema:"Título de la película. Si se omite se consulta la cartelera."`
-	Cinema   string   `json:"cine,omitempty" jsonschema:"Fragmento del nombre del cine."`
-	Date     string   `json:"fecha,omitempty" jsonschema:"YYYY-MM-DD en el cine, hoy o mañana."`
-	From     string   `json:"desde,omitempty" jsonschema:"Primera hora de inicio (HH:MM)."`
-	To       string   `json:"hasta,omitempty" jsonschema:"Última hora de inicio (HH:MM)."`
-	Deadline string   `json:"antes_de,omitempty" jsonschema:"Hora máxima de vuelta (HH:MM o YYYY-MM-DDTHH:MM)."`
-	Format   string   `json:"formato,omitempty" jsonschema:"Exigir todas las etiquetas separadas por coma. VOSE, IMAX, 4DX, Dolby, doblada o 3D."`
-	Busy     []string `json:"ocupado,omitempty" jsonschema:"Intervalos ocupados HH:MM-HH:MM locales o RFC3339/RFC3339. Nunca títulos ni asistentes."`
-	Out      int      `json:"ida,omitempty" jsonschema:"Minutos de ida previstos por el usuario."`
-	Back     int      `json:"vuelta,omitempty" jsonschema:"Minutos de regreso previstos por el usuario."`
-	Extra    *int     `json:"margen,omitempty" jsonschema:"Minutos de publicidad y tráileres. Por defecto 15."`
-	Mode     string   `json:"modo,omitempty" jsonschema:"Opcional. pie, coche o transporte. Consulta Google Routes con coste potencial, solo si se ha solicitado y hay coordenadas."`
-	Calendar bool     `json:"agenda,omitempty" jsonschema:"Consultar la disponibilidad en Google Calendar si el usuario lo pide y autorizó el acceso."`
-	Releases bool     `json:"estrenos,omitempty" jsonschema:"Limitar a estrenos de la cartelera local."`
-	Watch    bool     `json:"pendientes,omitempty" jsonschema:"Cruzar localmente con la última exportación de Letterboxd vinculada."`
-	Limit    int      `json:"limite,omitempty" jsonschema:"Resultados a devolver, de 1 a 100. Por defecto 10."`
+	// Internal selection for ranking and ticket lookup, before calling Routes.
+	CinemaIDs []int    `json:"-"`
+	FilmIDs   []int    `json:"-"`
+	Film      string   `json:"pelicula,omitempty" jsonschema:"Título de la película. Si se omite se consulta la cartelera."`
+	Cinema    string   `json:"cine,omitempty" jsonschema:"Fragmento del nombre del cine."`
+	Date      string   `json:"fecha,omitempty" jsonschema:"YYYY-MM-DD en el cine, hoy o mañana."`
+	From      string   `json:"desde,omitempty" jsonschema:"Primera hora de inicio (HH:MM)."`
+	To        string   `json:"hasta,omitempty" jsonschema:"Última hora de inicio (HH:MM)."`
+	Deadline  string   `json:"antes_de,omitempty" jsonschema:"Hora máxima de vuelta (HH:MM o YYYY-MM-DDTHH:MM)."`
+	Format    string   `json:"formato,omitempty" jsonschema:"Exigir todas las etiquetas separadas por coma. VOSE, IMAX, 4DX, Dolby, doblada o 3D."`
+	Busy      []string `json:"ocupado,omitempty" jsonschema:"Intervalos ocupados HH:MM-HH:MM locales o RFC3339/RFC3339. Nunca títulos ni asistentes."`
+	Out       int      `json:"ida,omitempty" jsonschema:"Minutos de ida previstos por el usuario."`
+	Back      int      `json:"vuelta,omitempty" jsonschema:"Minutos de regreso previstos por el usuario."`
+	Extra     *int     `json:"margen,omitempty" jsonschema:"Minutos de publicidad y tráileres. Por defecto 15."`
+	Mode      string   `json:"modo,omitempty" jsonschema:"Opcional. pie, coche o transporte. Consulta Google Routes con coste potencial, solo si se ha solicitado y hay coordenadas."`
+	Calendar  bool     `json:"agenda,omitempty" jsonschema:"Consultar la disponibilidad en Google Calendar si el usuario lo pide y autorizó el acceso."`
+	Releases  bool     `json:"estrenos,omitempty" jsonschema:"Limitar a estrenos de la cartelera local."`
+	Watch     bool     `json:"pendientes,omitempty" jsonschema:"Cruzar localmente con la última exportación de Letterboxd vinculada."`
+	Limit     int      `json:"limite,omitempty" jsonschema:"Resultados a devolver, de 1 a 100. Por defecto 10."`
 }
 
 type Cinema struct {
@@ -53,8 +56,8 @@ type Cinema struct {
 }
 
 type Listing struct {
-	FilmID, CinemaID, Year, Minutes           int
-	Title, Original, Date, Hour, Version, URL string
+	FilmID, CinemaID, Year, Minutes                    int
+	Title, Original, Date, Hour, Version, URL, Release string
 }
 
 type Source interface {
@@ -88,20 +91,21 @@ type Services interface {
 }
 
 type Session struct {
-	ID      int     `json:"pelicula_id"`
-	Film    string  `json:"pelicula"`
-	Cinema  string  `json:"cine"`
-	City    string  `json:"ciudad"`
-	KM      float64 `json:"km"`
-	Version string  `json:"version"`
-	Minutes int     `json:"duracion_min,omitempty"`
-	Out     int     `json:"ida_min"`
-	Back    int     `json:"vuelta_min"`
-	Leave   string  `json:"salir"`
-	Start   string  `json:"inicio"`
-	End     string  `json:"fin_estimado,omitempty"`
-	Return  string  `json:"regreso_estimado,omitempty"`
-	URL     string  `json:"entrada,omitempty"`
+	CinemaID int     `json:"cine_id"`
+	ID       int     `json:"pelicula_id"`
+	Film     string  `json:"pelicula"`
+	Cinema   string  `json:"cine"`
+	City     string  `json:"ciudad"`
+	KM       float64 `json:"km"`
+	Version  string  `json:"version"`
+	Minutes  int     `json:"duracion_min,omitempty"`
+	Out      int     `json:"ida_min"`
+	Back     int     `json:"vuelta_min"`
+	Leave    string  `json:"salir"`
+	Start    string  `json:"inicio"`
+	End      string  `json:"fin_estimado,omitempty"`
+	Return   string  `json:"regreso_estimado,omitempty"`
+	URL      string  `json:"entrada,omitempty"`
 }
 
 type Result struct {
@@ -202,7 +206,8 @@ func CheckFormat(input string) ([]string, error) {
 	return tags, nil
 }
 
-func hasTags(version string, tags []string) bool {
+// HasTags matches every normalized format returned by CheckFormat.
+func HasTags(version string, tags []string) bool {
 	label := " " + Key(version) + " "
 	for _, tag := range tags {
 		if strings.Contains(label, " "+tag+" ") {

@@ -1,5 +1,4 @@
 // Package avisos implements opt-in daily screenings checks on macOS.
-// It does not expose a scheduler or write access through MCP.
 package avisos
 
 import (
