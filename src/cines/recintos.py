@@ -1,0 +1,205 @@
+"""Cruce local de los recintos verificados y la cartelera remota."""
+
+from . import cadenas, planes, programacion, registro
+
+
+class Rows(list):
+    def __init__(self, rows=(), notices=()):
+        super().__init__(rows)
+        self.notices = list(notices)
+        self.unconfirmed = set()
+
+
+def site_of(cinema):
+    return registro.venues()[1].get(cinema.get("recinto_id"))
+
+
+def _matches(site, other):
+    if planes.key(site["localidad_nombre"]) != planes.key(other["localidad_nombre"]):
+        return False
+    if site["id"] == other["id"]:
+        # Broadway aún figura con la calle y el código postal antiguos en la fuente general.
+        return planes.key(other["nombre"]) in {
+            planes.key(n) for n in [site["nombre"], *site.get("alias", [])]
+        }
+    if other.get("codigo_postal") and site.get("codigo_postal") != other["codigo_postal"]:
+        return False
+    return planes.key(other["nombre"]) in {
+        planes.key(n) for n in [site["nombre"], *site.get("alias", [])]
+    } and planes.key(site["direccion"]) == planes.key(other.get("direccion", ""))
+
+
+def _public(site, km):
+    return {
+        k: site[k]
+        for k in (
+            "id",
+            "nombre",
+            "direccion",
+            "localidad_nombre",
+            "codigo_postal",
+            "recinto_id",
+            "url_cartelera",
+            "precision",
+            "verificado",
+        )
+        if k in site
+    } | {"distancia_km": km}
+
+
+class Combined:
+    """El único estado compartido es la caché del proveedor. Cada consulta acota sus recintos."""
+
+    def __init__(self, remote, selected=()):
+        self.remote = remote
+        self.selected = tuple(selected)
+
+    def for_cinemas(self, cinemas):
+        return Combined(self.remote, cinemas)
+
+    def nearby(self, q):
+        from . import candidatos, geografia
+
+        origin = None
+        city = q.get("ciudad", "").strip()
+        if q.get("coords"):
+            origin = planes.coords(q["coords"])
+        elif location := geografia.resolve(city):
+            origin = (location["lat"], location["lng"])
+        radius = q.get("radio") or 10
+        query = {"radio": radius}
+        if origin is not None:
+            query["coords"] = f"{origin[0]},{origin[1]}"
+        else:
+            query["ciudad"] = city
+        results = Rows()
+        if warning := candidatos.refresh_if_due():
+            results.notices.append(warning)
+        sites = registro.inventory()
+        inactive = {
+            v["id"] for v in registro.venues()[1].values() if v.get("estado", "activo") != "activo"
+        }
+        if origin is not None:
+            for site in sites:
+                if "lat" not in site:
+                    continue
+                km = geografia.distance(*origin, site["lat"], site["lng"])
+                if km <= radius:
+                    results.append(_public(site, km))
+        try:
+            rows = self.remote.nearby(query)
+        except (RuntimeError, OSError):
+            if not results:
+                raise
+            results.notices.append(
+                "Cobertura parcial. Solo están disponibles los recintos del catálogo local."
+            )
+            rows = []
+        skipped = False
+        for row in rows:
+            if row["id"] in inactive:
+                results.notices.append("Se ha descartado un recinto con cierre documentado.")
+                continue
+            if row["distancia_km"] > radius:
+                continue
+            if origin is None and planes.key(city) != planes.key(row["localidad_nombre"]):
+                skipped = True
+                continue
+            if origin is not None:
+                # El centro de un término municipal puede estar lejos del cine.
+                # Solo se vetan contradicciones geográficas claras.
+                try:
+                    town = geografia.resolve(row["localidad_nombre"])
+                except ValueError:
+                    town = None
+                if town and geografia.distance(*origin, town["lat"], town["lng"]) > radius + 60:
+                    skipped = True
+                    continue
+            site = next((v for v in sites if _matches(v, row)), None)
+            if site is not None:
+                if "lat" in site and origin is not None:
+                    # La ficha local ya se evaluó incluso si la distancia remota no coincide.
+                    for current in results:
+                        if current["recinto_id"] == site["recinto_id"]:
+                            current["id"] = row["id"]
+                    continue
+                results.append(_public(site, row["distancia_km"]))
+            else:
+                if any(v["id"] == row["id"] for v in sites):
+                    skipped = True
+                    continue
+                results.append(cadenas.enriquecer(dict(row, recinto_id=f"cc-{row['id']}")))
+        if origin is None:
+            results.notices.append(
+                "Origen sin referencia geográfica local. Solo se admiten coincidencias exactas de municipio."
+            )
+        if skipped:
+            results.notices.append(
+                "Se descartaron cines de otras localidades sin distancia verificable."
+            )
+        if not results:
+            results.notices.append("Sin cines verificados dentro del radio solicitado.")
+        if any(c.get("precision") for c in results):
+            results.notices.append(
+                "La distancia al recinto es aproximada. Comprueba el acceso en la ficha oficial."
+            )
+        return results
+
+    def movie(self, title):
+        return self.remote.movie(title)
+
+    def releases(self, city, first, last):
+        return self.remote.releases(city, first, last)
+
+    def listings(self, city, day, film="", releases=False):
+        cinemas = [c for c in self.selected if c["localidad_nombre"] == city]
+        result = Rows()
+        failure = None
+        if not cinemas or any(c["id"] < 2_000_000_000 for c in cinemas):
+            try:
+                result.extend(dict(row) for row in self.remote.listings(city, day, film, releases))
+            except (OSError, RuntimeError) as exc:
+                failure = exc
+        official = False
+        for cinema in cinemas:
+            site = site_of(cinema)
+            if not site:
+                continue
+            if releases:
+                if cinema["id"] >= 2_000_000_000:
+                    result.unconfirmed.add(cinema["id"])
+                    result.notices.append(
+                        f"{cinema['nombre']} no permite confirmar estrenos. Consulta la cartelera normal."
+                    )
+                continue
+            try:
+                local = programacion.programmed(site, cinema["id"], day, film, result.notices)
+            except registro.Unavailable as exc:
+                if not any(r["cinema_id"] == cinema["id"] for r in result):
+                    result.unconfirmed.add(cinema["id"])
+                result.notices.append(f"{cinema['nombre']}. {exc}. {site['url_cartelera']}")
+                continue
+            if local is not None:
+                official = True
+                programacion.merge(result, local, cinema["id"], result.notices)
+        if failure and not official:
+            raise failure
+        if failure:
+            result.notices.append(
+                f"Cobertura parcial. No se pudo consultar la fuente general para {city}."
+            )
+        return result
+
+
+def scoped(source, cinemas):
+    return source.for_cinemas(cinemas) if isinstance(source, Combined) else source
+
+
+def selected(q, c):
+    if q.get("recinto_id") and q["recinto_id"] != c.get("recinto_id"):
+        return False
+    name = planes.key(q.get("cine", ""))
+    if not name or name in planes.key(c["nombre"]):
+        return True
+    site = site_of(c)
+    return bool(site and any(name in planes.key(n) for n in site.get("alias", [])))

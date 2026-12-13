@@ -1,0 +1,57 @@
+[
+  {
+    "id": 2000000001,
+    "recinto_id": "es-bejar-multicines",
+    "nombre": "Multicines Béjar",
+    "alias": [
+      "Cines Béjar",
+      "Cine de Béjar"
+    ],
+    "direccion": "Calle Obispo Zarranz 5",
+    "localidad_nombre": "Béjar",
+    "codigo_postal": "37700",
+    "lat": 40.3849157,
+    "lng": -5.75652,
+    "precision": "referencia del mapa del cine",
+    "url_cartelera": "https://www.multicinesbejar.com/",
+    "verificado": "2026-12-13",
+    "adaptador": "bejar"
+  },
+  {
+    "id": 610,
+    "recinto_id": "es-valladolid-broadway",
+    "nombre": "Cines Broadway",
+    "direccion": "Paseo Hospital Militar, 34",
+    "localidad_nombre": "Valladolid",
+    "codigo_postal": "47006",
+    "lat": 41.644665,
+    "lng": -4.735456,
+    "url_cartelera": "https://cbroadway.net/broadway.html",
+    "verificado": "2026-12-13",
+    "adaptador": "broadway"
+  },
+  {
+    "id": 33208,
+    "recinto_id": "es-arroyo-ocine-rio",
+    "nombre": "OCINE Río Shopping",
+    "direccion": "Calle Me Falta un Tornillo, 5",
+    "localidad_nombre": "Arroyo de la Encomienda",
+    "codigo_postal": "47195",
+    "lat": 41.628154,
+    "lng": -4.786579,
+    "url_cartelera": "https://ocinerioshopping.es/",
+    "verificado": "2026-12-13",
+    "adaptador": "ocine"
+  },
+  {
+    "id": 16970702,
+    "recinto_id": "es-santa-maria-del-paramo-parames",
+    "nombre": "Cine Paramés",
+    "direccion": "Calle Cirilo Santos, 19",
+    "localidad_nombre": "Santa María del Páramo",
+    "codigo_postal": "24240",
+    "estado": "cerrado",
+    "url_cartelera": "https://www.santamariadelparamo.com/servicios/cine-parames/",
+    "verificado": "2026-12-13"
+  }
+]

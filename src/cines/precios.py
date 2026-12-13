@@ -96,12 +96,19 @@ def _fetch(url: str, weekday: int) -> tuple[float, float, str] | None:
 
 
 def compare(cinemas: list[dict], day: str, demo: bool = False) -> list[dict]:
+    from . import programacion, recintos, registro
+
     weekday = date.fromisoformat(day).weekday()
     pages = {}
+    timestamps = {}
     result = []
     for cinema in cinemas:
         city, cid = cinema["localidad_nombre"], cinema["id"]
         price = {"cine_id": cid, "cine": cinema["nombre"], "ciudad": city, "km": cinema["distancia_km"]}
+        if "recinto_id" in cinema:
+            price["recinto_id"] = cinema["recinto_id"]
+        site = recintos.site_of(cinema) if not demo else None
+        local = programacion.site_prices(site, day) if site else None
         url = _SOURCES.get((key(city), cid))
         if demo:
             rate = 7.5 if cid == 2 else 8
@@ -110,13 +117,32 @@ def compare(cinemas: list[dict], day: str, demo: bool = False) -> list[dict]:
                 euros_festivo=rate + 1,
                 condiciones="Tarifa ficticia de demostración.",
             )
+        elif local:
+            price.update(local)
         elif not url:
             price["condiciones"] = "Sin dato. No hay una fuente de tarifas verificada para este cine."
+            if cinema.get("url_cartelera"):
+                price["fuente"] = cinema["url_cartelera"]
+                price["condiciones"] += " Consulta la web del exhibidor."
         else:
             price["fuente"] = url
             # Los fallos también se recuerdan, solo durante esta comparación.
             if url not in pages:
-                pages[url] = _fetch(url, weekday)
+                if cinema.get("recinto_id"):
+
+                    def read(url=url):
+                        if rate := _fetch(url, weekday):
+                            return rate
+                        raise ValueError("Tarifa sin confirmar")
+
+                    try:
+                        pages[url], timestamps[url] = registro.cached(f"tarifa:{url}:{day}", 86400, read)
+                    except registro.Unavailable:
+                        pages[url] = None
+                else:
+                    pages[url] = _fetch(url, weekday)
+            if url in timestamps:
+                price["comprobado_en"] = programacion.checked(timestamps[url])
             if pages[url] is None:
                 price["condiciones"] = "Sin dato. No se pudo consultar o validar la tarifa publicada."
             else:

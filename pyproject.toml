@@ -9,6 +9,7 @@ requires-python = ">=3.12"
 description = "Cartelera y planes de cine desde la terminal"
 readme = "README.md"
 dependencies = [
+    "beautifulsoup4>=4.13,<5",
     "mcp>=1.30,<2",
     "tzdata>=2025.2",
     "pyobjc-framework-Cocoa>=10.1; sys_platform == 'darwin'",

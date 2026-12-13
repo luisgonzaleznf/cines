@@ -1,0 +1,41 @@
+id,estrato,municipio,recinto,alias,zona,evidencia,fecha_revision,fuente
+01,cadena,Sevilla,mk2 Nervión Plaza,CineSur Nervión Plaza,Europe/Madrid,cartelera,2026-12-13,https://www.mk2cines.es/nervion-plaza-sevilla/es/nervion-plaza-sevilla/cartelera
+02,cadena,Madrid,mk2 Cine Paz,Cine Paz,Europe/Madrid,cartelera,2026-12-13,https://www.cinepazmadrid.es/es/cartelera
+03,cadena,Arroyo de la Encomienda,OCINE Río Shopping,,Europe/Madrid,cartelera,2026-12-13,https://ocinerioshopping.es/
+04,cadena,Pozuelo de Alarcón,Kinépolis Ciudad de la Imagen,Kinépolis Madrid Ciudad de la Imagen,Europe/Madrid,fuente_secundaria,2026-12-13,https://www.publicine.net/cartelera-cine/madrid/kinepolis-madrid-ciudad-de-la-imagen
+05,cadena,Madrid,Cine Yelmo Ideal,Yelmo Cines Ideal|Yelmo Ideal,Europe/Madrid,cartelera,2026-12-13,https://www.yelmocines.es/cartelera/madrid/yelmo-cines-ideal
+06,cadena,Las Palmas de Gran Canaria,OCINE Premium 7 Palmas,OCINE 7 Palmas,Atlantic/Canary,fuente_secundaria,2026-12-13,https://www.publicine.net/cartelera-cine/las-palmas-de-gran-canaria/cines-ocine-premium-7-palmas
+07,cadena,Barcelona,Cinesa Diagonal,,Europe/Madrid,fuente_secundaria,2026-12-13,https://www.publicine.net/cartelera-cine/barcelona/cinesa-diagonal
+08,cadena,Las Palmas de Gran Canaria,Cine Yelmo Las Arenas,Yelmo Cines Las Arenas|Yelmo Las Arenas,Atlantic/Canary,cartelera,2026-12-13,https://www.yelmocines.es/cartelera/las-palmas/yelmo-cines-las-arenas
+09,cadena,Bilbao,Cinesa Zubiarte,,Europe/Madrid,cartelera,2026-12-13,https://zubiarte.com/cartelera/
+10,cadena,Pulianas,Kinépolis Granada,,Europe/Madrid,fuente_secundaria,2026-12-13,https://www.publicine.net/cartelera-cine/pulianas/kinepolis-granada
+11,independiente,Valladolid,Cines Broadway,Broadway,Europe/Madrid,cartelera,2026-12-13,https://cbroadway.net/broadway.html
+12,independiente,Madrid,Cines Verdi Madrid,Cines Verdi|Verdi Madrid,Europe/Madrid,cartelera,2026-12-13,https://madrid.cines-verdi.com/dune-parte-tres
+13,independiente,Santiago de Compostela,Cinema NUMAX,Numax,Europe/Madrid,ficha,2026-12-13,https://www.numax.org/info/informacion-xeral?locale=es
+14,independiente,València,Cines Babel,Babel,Europe/Madrid,cartelera,2026-12-13,https://cinesbabel.com/cartelera/
+15,independiente,Palma,CineCiutat,Cine Ciutat,Europe/Madrid,cartelera,2026-12-13,https://www.cineciutat.org/ca/cartellera
+16,independiente,Madrid,Cines Embajadores,Cines Embajadores Madrid,Europe/Madrid,cartelera,2026-12-13,https://cinesembajadores.es/madrid/cartelera-del-dia/?ciudad=madrid
+17,independiente,Zaragoza,Cine Palafox,Cines Palafox|Palafox,Europe/Madrid,fuente_secundaria,2026-12-13,https://www.publicine.net/cartelera-cine/zaragoza/cines-palafox
+18,independiente,Salamanca,Cines Van Dyck,Van Dyck,Europe/Madrid,cartelera,2026-12-13,https://salamanca.cinesvandyck.com/cartelera/musical
+19,independiente,Barcelona,Zumzeig Cinecooperativa,Zumzeig|Zumzeig Cinema,Europe/Madrid,cartelera,2026-12-13,https://www.zumzeigcine.coop/cinema/sessions/
+20,independiente,Vigo,Multicines Norte,Cine Norte,Europe/Madrid,cartelera,2026-12-13,https://multicinesnorte.eu/
+21,pequeno,Béjar,Multicines Béjar,Cines Béjar,Europe/Madrid,cartelera,2026-12-13,https://www.multicinesbejar.com/
+22,pequeno,Ciudad Rodrigo,Cine Juventud,Cine Juventud Ciudad Rodrigo,Europe/Madrid,cartelera,2026-12-13,https://cinejuventud.com/
+23,pequeno,Cistierna,Cine Mary,Cine Mary Cistierna,Europe/Madrid,cartelera,2026-12-13,https://www.cistierna.es/noticias/eventos/cartelera/
+24,pequeno,Pedrajas de San Esteban,Cine Avenida,,Europe/Madrid,fuente_secundaria,2026-12-13,https://ticketrona.com/evento/hechizo-en-pedrajas
+25,pequeno,Peñaranda de Bracamonte,Teatro Calderón,Teatro Cine Calderón|Cine Calderón,Europe/Madrid,fuente_secundaria,2026-12-13,https://www.tribunasalamanca.com/noticias/467107/penaranda-recupera-el-cine-este-fin-de-semana-con-sesiones-estables-hasta-mayo-en-el-teatro-calderon
+26,pequeno,Jaca,Palacio de Congresos de Jaca,Palacio de Congresos,Europe/Madrid,cartelera,2026-12-13,https://congresosjaca.es/programas/cine-en-jaca/
+27,pequeno,Navia,Cine Fantasio,Cine Fantasio Navia,Europe/Madrid,fuente_secundaria,2026-12-13,https://www.quehayhoy.es/events/tardes-de-cine-en-el-fantasio-de-navia-2026-12
+28,pequeno,La Bañeza,Teatro Municipal de La Bañeza,Teatro Municipal La Bañeza|Teatro Municipal,Europe/Madrid,cartelera,2026-12-13,https://www.xn--teatrolabaeza-rkb.es/
+29,pequeno,A Estrada,Minicines Central,,Europe/Madrid,fuente_secundaria,2026-12-13,https://www.paxinasgalegas.es/cines/minicines-central-a-estrada-0041.html
+30,pequeno,Viveiro,Cines Viveiro,Multicines Viveiro,Europe/Madrid,fuente_secundaria,2026-12-13,https://www.faroocionorte.com/taxonomy/term/192/all
+31,municipal,Aguilar de Campoo,Cine Amor,Espacio Cultural Cine Amor,Europe/Madrid,ocasional,2026-12-13,https://aguilarfilmfestival.es/wp-content/uploads/2026/11/PROGRAMA-MANO-38AFF_web.pdf#page=4
+32,municipal,Arévalo,Teatro Castilla,Cine Teatro Castilla,Europe/Madrid,ocasional,2026-12-13,https://arevalo.es/evento/lectura-manifiesto-y-proyeccion-pelicula-dia-de-la-discapacidad/
+33,municipal,Málaga,Cine Albéniz,Albéniz,Europe/Madrid,cartelera,2026-12-13,https://cinealbeniz.com/cartelera/
+34,municipal,Donostia / San Sebastián,Teatro Principal,Antzoki Zaharra|Teatro Principal Antzoki Zaharra,Europe/Madrid,ocasional,2026-12-13,https://www.donostiakultura.eus/es/visitanos/teatros-salas/teatro-principal/agenda
+35,municipal,Zaragoza,Filmoteca de Zaragoza,Filmoteca Municipal de Zaragoza,Europe/Madrid,ocasional,2026-12-13,https://www.zaragoza.es/sede/servicio/noticia/367330
+36,municipal,Toledo,Teatro de Rojas,Cineclub Municipal Teatro de Rojas,Europe/Madrid,ocasional,2026-12-13,https://www.toledo.es/toledo-refuerza-su-apuesta-por-el-cine-de-calidad-con-un-nuevo-ciclo-del-cineclub-municipal-que-llegara-a-tres-espacios-de-la-ciudad/
+37,municipal,Madrid,Cineteca Madrid,Cineteca Matadero Madrid,Europe/Madrid,cartelera,2026-12-13,https://www.madrid.es/portales/munimadrid/es/Inicio/Cultura-ocio-y-deporte/Publicaciones/Programacion-Cineteca-del-Matadero-Madrid/?vgnextchannel=f9e2f073808fe410VgnVCM2000000c205a0aRCRD&vgnextfmt=default&vgnextoid=8b41bac198733510VgnVCM1000001d4a900aRCRD
+38,municipal,Avilés,Casa de Cultura de Avilés,Casa de Cultura,Europe/Madrid,ocasional,2026-12-13,https://turismoaviles.com/cine-casa-cultura/
+39,municipal,Guijuelo,Centro Cultural de Guijuelo,Cine Guijuelo|Centro Cultural,Europe/Madrid,ocasional,2026-12-13,https://cultura.guijuelo.es/2026/12/02/
+40,municipal,Cangas de Onís,Casa de Cultura de Cangas de Onís,Casa de Cultura|Casa de Cultura de Cangues d’Onís,Europe/Madrid,ocasional,2026-12-13,https://www.asturiesculturaenrede.es/es/programacion/8899/actualidad.html

@@ -10,7 +10,7 @@ import sys
 import time
 from datetime import UTC, datetime
 
-from . import __version__, cartelera
+from . import __version__, cartelera, catalogo
 from .app import App
 from .catalogo import valid_time
 from .errors import UsageError, status
@@ -18,6 +18,9 @@ from .errors import UsageError, status
 HELP = """CINES · horarios de cine en España
 
   cines cinemas Sevilla --radius 4
+  cines cinema Béjar --cinema Multicines
+  cines prices Béjar -d tomorrow
+  cines catalogo listar
   cines search Madrid "La odisea" -d tomorrow --after 20:00 --limit 5
   cines search Barcelona --format VOSE,IMAX --arrive-by 23:30 --text
   cines open Madrid "La odisea" --cinema Renoir --time 20:30 --no-browser
@@ -111,6 +114,9 @@ def parser(cmd: str) -> Parser:
     p.add_argument("--radio", "--radius", type=float, help="radio en km (10 de forma predeterminada)")
     p.add_argument("--json", action="store_true", help="salida JSON")
     p.add_argument("--demo", action="store_true", help="ejemplo ficticio sin red")
+    p.add_argument(
+        "--recinto", "--venue", dest="recinto_id", help="identificador estable devuelto por cinemas"
+    )
     if cmd not in {"watch", "open"}:
         p.add_argument("--texto", "--text", action="store_true", help="salida legible en la terminal")
     if cmd in {"cerca", "cinemas"}:
@@ -133,6 +139,10 @@ def parser(cmd: str) -> Parser:
     p.add_argument("--cine", "--cinema", help="parte del nombre del cine")
     if cmd != "hoy":
         p.add_argument("--fecha", "-d", "--date", help="today, tomorrow, hoy, mañana o YYYY-MM-DD")
+    if cmd in {"cinema", "ficha", "prices", "precios"}:
+        if cmd in {"cinema", "ficha"}:
+            p.add_argument("--cine-id", "--cinema-id", type=int, help="ID numérico del cine")
+        return p
     p.add_argument("--desde", "--after", help="primer inicio HH:MM")
     p.add_argument("--hasta", "--before", help="último inicio HH:MM")
     p.add_argument("--antes-de", "--arrive-by", help="vuelta máxima HH:MM o YYYY-MM-DDTHH:MM")
@@ -166,7 +176,7 @@ def parse(cmd, args):
     p = parser(cmd)
     q = p.query_args(args)
     pos = q.pop("pos", [])
-    if cmd in ENGLISH and pos and not q.get("ciudad") and not q.get("coords"):
+    if cmd in ENGLISH | {"cinema", "prices"} and pos and not q.get("ciudad") and not q.get("coords"):
         q["ciudad"] = pos.pop(0)
     if cmd in {"search", "watch", "open", "buscar"} and pos and not q.get("pelicula"):
         q["pelicula"] = pos.pop(0)
@@ -227,6 +237,8 @@ def render(data, alert=False):
             print("      " + " · ".join(details))
             if s.get("entrada"):
                 print("      Entradas", s["entrada"])
+            elif s.get("url_cartelera"):
+                print("      Cartelera", s["url_cartelera"])
         if data["sesiones"]:
             print(f"\nMargen de tráileres y anuncios · {data['margen_min']} min")
     for notice in data.get("avisos", []):
@@ -350,6 +362,10 @@ def run(args):
         from . import perfil
 
         return perfil.command(args)
+    if cmd == "catalogo":
+        from . import candidatos
+
+        return candidatos.command(args)
     if cmd == "avisos":
         from . import avisos
 
@@ -358,11 +374,48 @@ def run(args):
         from . import google
 
         return google.command(args)
-    if cmd not in ENGLISH | SPANISH:
+    if cmd not in ENGLISH | SPANISH | {"cinema", "prices", "ficha", "precios"}:
         raise UsageError(f'comando desconocido "{cmd}". Consulta cines --help')
     q = parse(cmd, rest)
     app = App(demo=q.pop("demo", False))
     as_text = q.pop("texto", False)
+    if cmd in {"cinema", "ficha", "prices", "precios"}:
+        detail = cmd in {"cinema", "ficha"}
+        if detail and not any(k in q for k in ("cine", "cine_id", "recinto_id")):
+            found = app.near(q)["cines"]
+            if len(found) == 1:
+                q["cine_id"] = found[0]["id"]
+            else:
+                raise UsageError("Indica --cinema NOMBRE o --venue ID de la lista de cinemas.")
+        data = catalogo.cinema(app, q) if detail else catalogo.prices(app, q)
+        if not as_text:
+            return encode(data)
+        if detail:
+            render(data)
+            for c in data["cines"]:
+                if c.get("url_cartelera"):
+                    print("Cartelera", c["url_cartelera"])
+            if "sesiones_publicadas" in data:
+                print("Sesiones publicadas", data["sesiones_publicadas"])
+            if info := data.get("instalaciones"):
+                print(
+                    "Salas",
+                    info.get("numero_salas", "sin confirmar"),
+                    "·",
+                    ", ".join(info.get("equipamiento", [])),
+                )
+        else:
+            for price in data["precios"]:
+                print(price["cine"], "·", price["condiciones"])
+                if "euros_no_festivo" in price:
+                    print(
+                        f"  No festivo {price['euros_no_festivo']:g} € · Festivo {price.get('euros_festivo', 'sin confirmar')} €"
+                    )
+                if price.get("fuente"):
+                    print("  Fuente", price["fuente"])
+            for note in data["avisos"]:
+                print("·", note)
+        return
     if cmd == "open":
         return ticket(app, q)
     if cmd == "watch":

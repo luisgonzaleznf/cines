@@ -94,6 +94,10 @@
           "limite": {
             "type": "integer",
             "description": "Resultados a devolver, de 1 a 100. Por defecto 10."
+          },
+          "recinto_id": {
+            "type": "string",
+            "description": "Identificador estable de la sede, devuelto por cines_cerca."
           }
         },
         "additionalProperties": false
@@ -172,6 +176,18 @@
                 },
                 "entrada": {
                   "type": "string"
+                },
+                "recinto_id": {
+                  "type": "string"
+                },
+                "url_cartelera": {
+                  "type": "string"
+                },
+                "fuente_sesion": {
+                  "type": "string"
+                },
+                "comprobado_en": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -231,6 +247,10 @@
           "radio": {
             "type": "number",
             "description": "Radio en km. Predeterminado 10. Máximo 200."
+          },
+          "recinto_id": {
+            "type": "string",
+            "description": "Identificador estable de la sede, devuelto por cines_cerca."
           }
         },
         "additionalProperties": false
@@ -267,6 +287,18 @@
                 },
                 "distancia_km": {
                   "type": "number"
+                },
+                "recinto_id": {
+                  "type": "string"
+                },
+                "url_cartelera": {
+                  "type": "string"
+                },
+                "precision": {
+                  "type": "string"
+                },
+                "verificado": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -440,6 +472,10 @@
               "type": "integer"
             },
             "description": "IDs de películas admitidas para la misma fecha."
+          },
+          "recinto_id": {
+            "type": "string",
+            "description": "Identificador estable de la sede, devuelto por cines_cerca."
           }
         },
         "additionalProperties": false
@@ -591,6 +627,18 @@
                     "inicio_min"
                   ],
                   "additionalProperties": false
+                },
+                "recinto_id": {
+                  "type": "string"
+                },
+                "url_cartelera": {
+                  "type": "string"
+                },
+                "fuente_sesion": {
+                  "type": "string"
+                },
+                "comprobado_en": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -722,6 +770,10 @@
           "fecha": {
             "type": "string",
             "description": "Día local de la programación. Por defecto hoy."
+          },
+          "recinto_id": {
+            "type": "string",
+            "description": "Identificador estable de la sede, devuelto por cines_cerca."
           }
         },
         "additionalProperties": false
@@ -764,6 +816,18 @@
                 },
                 "distancia_km": {
                   "type": "number"
+                },
+                "recinto_id": {
+                  "type": "string"
+                },
+                "url_cartelera": {
+                  "type": "string"
+                },
+                "precision": {
+                  "type": "string"
+                },
+                "verificado": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -832,6 +896,30 @@
             "items": {
               "type": "string"
             }
+          },
+          "instalaciones": {
+            "type": "object",
+            "properties": {
+              "numero_salas": {
+                "type": "integer"
+              },
+              "equipamiento": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fuente": {
+                "type": "string"
+              },
+              "comprobado_en": {
+                "type": "string"
+              },
+              "direccion": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": [
@@ -960,6 +1048,10 @@
           "fecha": {
             "type": "string",
             "description": "Hoy (por defecto), mañana o YYYY-MM-DD en el cine."
+          },
+          "recinto_id": {
+            "type": "string",
+            "description": "Identificador estable de la sede, devuelto por cines_cerca."
           }
         },
         "additionalProperties": false
@@ -1023,6 +1115,15 @@
                 },
                 "fuente": {
                   "type": "string"
+                },
+                "recinto_id": {
+                  "type": "string"
+                },
+                "comprobado_en": {
+                  "type": "string"
+                },
+                "suplemento_gafas_3d_euros": {
+                  "type": "number"
                 }
               },
               "required": [
@@ -1229,6 +1330,10 @@
           "formato": {
             "type": "string",
             "description": "Etiquetas requeridas separadas por coma, por ejemplo VOSE,IMAX."
+          },
+          "recinto_id": {
+            "type": "string",
+            "description": "Identificador estable de la sede, devuelto por cines_cerca."
           }
         },
         "required": [
@@ -1303,6 +1408,18 @@
                   "type": "string"
                 },
                 "entrada": {
+                  "type": "string"
+                },
+                "recinto_id": {
+                  "type": "string"
+                },
+                "url_cartelera": {
+                  "type": "string"
+                },
+                "fuente_sesion": {
+                  "type": "string"
+                },
+                "comprobado_en": {
                   "type": "string"
                 }
               },
@@ -1562,6 +1679,10 @@
               "type": "integer"
             },
             "description": "IDs de películas admitidas para la misma fecha."
+          },
+          "recinto_id": {
+            "type": "string",
+            "description": "Identificador estable de la sede, devuelto por cines_cerca."
           }
         },
         "additionalProperties": false
@@ -1713,6 +1834,18 @@
                     "inicio_min"
                   ],
                   "additionalProperties": false
+                },
+                "recinto_id": {
+                  "type": "string"
+                },
+                "url_cartelera": {
+                  "type": "string"
+                },
+                "fuente_sesion": {
+                  "type": "string"
+                },
+                "comprobado_en": {
+                  "type": "string"
                 }
               },
               "required": [

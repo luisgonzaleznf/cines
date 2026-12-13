@@ -7,7 +7,8 @@ from typing import Protocol
 from zoneinfo import ZoneInfo
 
 from .coincidencias import check_format as check_format
-from .coincidencias import has_tags, key, match_listings
+from .coincidencias import has_tags, match_listings
+from .coincidencias import key as key
 from .errors import NoRoute, UsageError
 from .tiempos import (
     Constraints,
@@ -70,6 +71,11 @@ def validate_place(q: dict) -> dict:
 def zone(q: dict, cinemas: list[dict]) -> ZoneInfo:
     if q.get("coords") and coords(q["coords"])[0] < 31:
         return ZoneInfo("Atlantic/Canary")
+    if not cinemas and q.get("ciudad"):
+        from . import geografia
+
+        if (town := geografia.resolve(q["ciudad"])) and town["ine"][:2] in {"35", "38"}:
+            return ZoneInfo("Atlantic/Canary")
     for cinema in cinemas:
         code = cinema.get("codigo_postal", "")
         if len(code) == 5:
@@ -87,12 +93,14 @@ def _place(q: dict) -> dict:
 def nearby(q: dict, source: Source, demo: bool = False) -> dict:
     place = _place(validate_place(q))
     rows = source.nearby(place)
-    notices = []
+    notices = list(getattr(rows, "notices", ()))
     if len(rows) >= 50:
         notices.append("El proveedor devuelve como máximo 50 cines cercanos.")
     seen = set()
     cinemas = []
     for row in rows:
+        if q.get("recinto_id") and row.get("recinto_id") != q["recinto_id"]:
+            continue
         km = row["distancia_km"]
         if km > place["radio"] or row["id"] in seen:
             continue
@@ -106,6 +114,8 @@ def nearby(q: dict, source: Source, demo: bool = False) -> dict:
     if place.get("ciudad"):
         notices.append("Distancias desde la referencia de la localidad, no desde tu posición.")
     result = {"fuente": DEMO_SOURCE if demo else SOURCE_NAME, "cines": cinemas}
+    if not demo and any(c.get("url_cartelera") for c in cinemas):
+        result["fuente"] = "CINES · catálogo local y CarteleraCines.es"
     if notices:
         result["avisos"] = notices
     return result
@@ -140,7 +150,9 @@ def _listings(q: dict, source: Source, cities: list[str], date: str, notices: li
     failures = []
     for city in cities:
         try:
-            rows.extend(source.listings(city, date, q.get("pelicula", ""), q.get("estrenos", False)))
+            batch = source.listings(city, date, q.get("pelicula", ""), q.get("estrenos", False))
+            rows.extend(batch)
+            notices.extend(getattr(batch, "notices", ()))
         except (RuntimeError, OSError) as exc:
             failures.append(exc)
             notices.append(f"Cobertura parcial. No se pudo consultar {city}.")
@@ -179,6 +191,12 @@ class _Candidate:
             "salir": stamp(leave),
             "inicio": stamp(self.start),
         }
+        if self.cinema.get("recinto_id"):
+            row["recinto_id"] = self.cinema["recinto_id"]
+        if self.cinema.get("url_cartelera"):
+            row["url_cartelera"] = self.cinema["url_cartelera"]
+        if self.show.get("source_url"):
+            row.update(fuente_sesion=self.show["source_url"], comprobado_en=self.show["checked"])
         if self.show.get("minutes"):
             row["duracion_min"] = self.show["minutes"]
         if self.end and arrival:
@@ -227,7 +245,14 @@ def _candidates(
             or (rules.latest and start > rules.latest)
         ):
             continue
-        slot = (cinema["id"], show.get("film_id", 0), show["title"], start, version)
+        slot = (
+            cinema["id"],
+            show.get("film_id", 0),
+            show["title"],
+            start,
+            version,
+            show.get("room", ""),
+        )
         if slot in seen:
             continue
         seen.add(slot)
@@ -317,15 +342,14 @@ def search(
     notices = area.get("avisos", [])
     _notices(q, rules, notices)
     watchlist = watchlist or {}
-    name = key(q.get("cine", ""))
+    from .recintos import scoped, selected
+
     ids = set(q.get("cine_ids", []))
-    cinemas = {
-        c["id"]: c for c in area["cines"] if (not ids or c["id"] in ids) and name in key(c["nombre"])
-    }
+    cinemas = {c["id"]: c for c in area["cines"] if (not ids or c["id"] in ids) and selected(q, c)}
     sessions = []
     if cinemas:
         cities = list(dict.fromkeys(c["localidad_nombre"] for c in cinemas.values()))
-        rows = _listings(q, source, cities, rules.date, notices)
+        rows = _listings(q, scoped(source, cinemas.values()), cities, rules.date, notices)
         options = _candidates(q, cinemas, rows, watchlist, rules, now, tz, notices)
         sessions = _sessions(q, options, rules, now, services, notices)
     result = {

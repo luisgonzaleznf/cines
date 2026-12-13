@@ -48,7 +48,11 @@ def plan(app: App, q: dict, *, compare=False) -> dict:
             "Sin tiempo de ida, solo se comprueba el horario desde el inicio."
         )
     options = []
+    omitted = False
     for session in data["sesiones"]:
+        if session.get("fuente_sesion") and not session.get("fin_estimado"):
+            omitted = True
+            continue
         s = session.copy()
         if s["ida_min"] > q.get("max_ida_min", float("inf")) or s["vuelta_min"] > q.get(
             "max_vuelta_min", float("inf")
@@ -65,6 +69,11 @@ def plan(app: App, q: dict, *, compare=False) -> dict:
         if tags:
             s["cumple_preferencia"] = planes.has_tags(s["version"], tags)
         options.append(s)
+
+    if omitted:
+        data.setdefault("avisos", []).append(
+            "Se omiten del plan los pases del exhibidor sin duración confirmada."
+        )
 
     def rank(s):
         # La búsqueda ya ordenó los empates por inicio, distancia y cine.

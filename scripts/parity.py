@@ -210,6 +210,30 @@ def shared_profile(reference, candidate):
         assert not (Path(home) / "alertas.json").exists()
 
 
+def compatible_schema(previous, current):
+    """Only allow additive, optional schema properties. Keep every existing constraint."""
+    if isinstance(previous, list):
+        return (
+            isinstance(current, list)
+            and len(previous) == len(current)
+            and all(compatible_schema(a, b) for a, b in zip(previous, current))
+        )
+    if isinstance(previous, dict):
+        if not isinstance(current, dict) or previous.keys() != current.keys():
+            return False
+        for key, old in previous.items():
+            if key == "properties":
+                if not all(
+                    name in current[key] and compatible_schema(rule, current[key][name])
+                    for name, rule in old.items()
+                ):
+                    return False
+            elif not compatible_schema(old, current[key]):
+                return False
+        return True
+    return previous == current
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference")
@@ -219,6 +243,8 @@ def main():
     new = capture(args.candidate)
     bad = []
     for name, value in base.items():
+        if name == "tools" and compatible_schema(value, new[name]):
+            continue
         if new[name] != value:
             bad.append(name)
 

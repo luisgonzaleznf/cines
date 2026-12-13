@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from . import cartelera, perfil, planes
 from .errors import UsageError
 from .plazo import budget, remaining
+from .recintos import Combined
 
 
 def config() -> dict:
@@ -19,7 +20,9 @@ class App:
     def __init__(self, demo=False, *, source=None, services=None, now=None):
         self.demo = demo
         self.source = (
-            source if source is not None else (cartelera.Demo() if demo else cartelera.Client())
+            source
+            if source is not None
+            else (cartelera.Demo() if demo else Combined(cartelera.Client()))
         )
         self.services = services
         self.now = now

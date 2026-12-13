@@ -114,4 +114,17 @@ def rooms(cinema: dict, demo: bool = False) -> tuple[list[dict], str]:
     if demo or not venue or cinema["localidad_nombre"].strip().casefold() != venue[0].casefold():
         return [], ""
     url = f"https://www.cinesrenoir.com/cine/{venue[2]}/salas/"
+    if cinema.get("recinto_id"):
+        from . import registro
+
+        def read():
+            if details := _parse_rooms(fetch_page(url, timeout=5, limit=128 << 10), venue[1]):
+                return details
+            raise ValueError("No se pudo confirmar la ficha")
+
+        try:
+            rooms, _ = registro.cached(f"salas:{venue[2]}", 30 * 86400, read)
+            return rooms, url
+        except registro.Unavailable:
+            return [], url
     return _parse_rooms(fetch_page(url, timeout=5, limit=128 << 10), venue[1]), url

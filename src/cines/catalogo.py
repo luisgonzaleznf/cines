@@ -3,7 +3,7 @@
 import re
 from datetime import date, datetime, timedelta
 
-from . import cartelera, perfil, planes, precios
+from . import cartelera, perfil, planes, precios, programacion, recintos, registro
 from .app import App, config
 from .errors import UsageError
 
@@ -28,12 +28,10 @@ def movie(app: App, q: dict) -> dict:
 
 def cinema(app: App, q: dict) -> dict:
     name, ident = planes.key(q.get("cine", "")), q.get("cine_id", 0)
-    if ident < 0 or (not name and (not ident or q.get("cine"))):
+    if ident < 0 or (not name and ((not ident and not q.get("recinto_id")) or q.get("cine"))):
         raise UsageError("indica cine o cine_id de la zona solicitada")
     area, now, day = app.area(q)
-    matches = [
-        c for c in area["cines"] if (not ident or c["id"] == ident) and name in planes.key(c["nombre"])
-    ]
+    matches = [c for c in area["cines"] if (not ident or c["id"] == ident) and recintos.selected(q, c)]
     notices = area.get("avisos", []).copy()
     out = dict(fuente=area["fuente"], fecha=day, zona=str(now.tzinfo), cines=matches, avisos=notices)
     if len(matches) != 1:
@@ -45,22 +43,36 @@ def cinema(app: App, q: dict) -> dict:
         return out
     selected = matches[0]
     try:
-        rows = app.source.listings(selected["localidad_nombre"], day, "", False)
+        rows = recintos.scoped(app.source, matches).listings(
+            selected["localidad_nombre"], day, "", False
+        )
+        notices.extend(getattr(rows, "notices", ()))
     except (RuntimeError, ValueError, OSError):
         notices.append("No se pudo confirmar la programación de ese día.")
     else:
         shows = [s for s in rows if s["cinema_id"] == selected["id"] and s["date"] == day]
-        out["sesiones_publicadas"] = len(shows)
+        if selected["id"] not in getattr(rows, "unconfirmed", ()):
+            out["sesiones_publicadas"] = len(shows)
         formats = sorted({s["version"] for s in shows if s.get("version")})
         if formats:
             out["versiones_publicadas"] = formats
     rooms, url = ([], "") if app.demo else cartelera.rooms(selected)
+    if site := recintos.site_of(selected):
+        try:
+            if facilities := programacion.facilities(site):
+                out["instalaciones"] = facilities
+        except registro.Unavailable:
+            notices.append("No se pudo actualizar la información de instalaciones del cine.")
     if url:
         out["fuente_salas"] = url
     if rooms:
         out["salas"] = rooms
         notices.append(
             "La cartelera no identifica la sala de cada pase. Comprueba la accesibilidad de la sesión con el cine."
+        )
+    elif "instalaciones" in out:
+        notices.append(
+            "Equipamiento general del cine. Comprueba el formato y la accesibilidad de cada pase."
         )
     else:
         notices.append(
@@ -77,9 +89,7 @@ def prices(app: App, q: dict) -> dict:
     if any(v <= 0 for v in ids):
         raise UsageError("usa IDs positivos en cines")
     area, now, day = app.area(q, prices=True)
-    selected = [
-        c for c in area["cines"] if name in planes.key(c["nombre"]) and (not ids or c["id"] in ids)
-    ]
+    selected = [c for c in area["cines"] if recintos.selected(q, c) and (not ids or c["id"] in ids)]
     notices = area.get("avisos", []).copy()
     notices.append(
         "Tarifas orientativas de adulto no socio, por importe ascendente si no es festivo. No se comprueba el calendario de festivos. Confirma el precio de la sesión en taquilla o en la web de compra."
@@ -145,8 +155,13 @@ def releases(app: App, q: dict) -> dict:
     if first < today:
         raise UsageError("elige hoy o una fecha posterior para consultar estrenos")
     notices = area.get("avisos", []).copy()
-    ids = {c["id"] for c in area["cines"]}
-    cities = list(dict.fromkeys(c["localidad_nombre"] for c in area["cines"]))
+    eligible = [c for c in area["cines"] if c["id"] < 2_000_000_000]
+    if len(eligible) != len(area["cines"]):
+        notices.append(
+            "Los exhibidores sin fecha de estreno confirmada solo figuran en la cartelera normal."
+        )
+    ids = {c["id"] for c in eligible}
+    cities = list(dict.fromkeys(c["localidad_nombre"] for c in eligible))
     if len(cities) > planes.MAX_CITIES:
         cities = cities[: planes.MAX_CITIES]
         notices.append("Cobertura parcial. Solo se han consultado las seis localidades más cercanas.")
