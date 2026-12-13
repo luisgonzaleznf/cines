@@ -8,11 +8,14 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from functools import lru_cache
 from importlib.resources import files
+from threading import Lock
 from uuid import uuid4
 
 from . import perfil
 from .errors import UpstreamError
 from .plazo import remaining
+
+_LOCAL_LOCK = Lock()
 
 
 @lru_cache(maxsize=1)
@@ -28,6 +31,20 @@ def venues():
 
 @contextmanager
 def connection():
+    # En POSIX, cerrar otro descriptor del mismo proceso puede liberar los
+    # bloqueos de SQLite. No abrir el archivo de nuevo durante la transacción.
+    # Las llamadas de red se realizan con la conexión cerrada.
+    if not _LOCAL_LOCK.acquire(timeout=remaining(4)):
+        raise sqlite3.OperationalError("El catálogo está ocupado")
+    try:
+        with _connection() as db:
+            yield db
+    finally:
+        _LOCAL_LOCK.release()
+
+
+@contextmanager
+def _connection():
     directory = perfil.home()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     file = directory / "recintos.sqlite3"

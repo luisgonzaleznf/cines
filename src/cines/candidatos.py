@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 from pathlib import Path
+from threading import Lock
 from time import monotonic, time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -38,6 +39,7 @@ _PROVINCES = {
     "Zamora",
 }
 _STATES = ("regular", "estacional", "ocasional", "sin_confirmar", "cerrado")
+_LOCAL_LOCK = Lock()
 _USAGE = """cines catalogo proponer NOMBRE MUNICIPIO WEB
 cines catalogo listar
 cines catalogo revisar ID ESTADO URL_EVIDENCIA
@@ -139,10 +141,24 @@ def _path() -> Path:
 
 @contextmanager
 def _transaction(*, automatic=False):
+    # En POSIX, cerrar otro descriptor del mismo archivo puede soltar los
+    # bloqueos de SQLite de todo el proceso. Serializar también la comprobación
+    # de permisos, antes de que otro hilo abra su conexión.
+    timeout = 0.1 if automatic else 10
+    if not _LOCAL_LOCK.acquire(timeout=timeout):
+        raise sqlite3.OperationalError("hay otra actualización de propuestas en curso")
+    try:
+        with _connection(timeout) as db:
+            yield db
+    finally:
+        _LOCAL_LOCK.release()
+
+
+@contextmanager
+def _connection(timeout):
     path = _path()
     with perfil.private_file(path):
-        pass
-    db = sqlite3.connect(path, timeout=0.1 if automatic else 10)
+        db = sqlite3.connect(path, timeout=timeout)
     db.row_factory = sqlite3.Row
     try:
         # Un segundo proceso volverá a comprobar la fecha bajo el mismo bloqueo.

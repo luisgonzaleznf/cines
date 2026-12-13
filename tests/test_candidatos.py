@@ -2,6 +2,8 @@ import csv
 import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -148,6 +150,32 @@ class CandidatesTests(unittest.TestCase):
         with patch.object(candidatos, "_apply", partial_write), self.assertRaises(ValueError):
             candidatos.update()
         self.assertEqual(self.cmd("listar"), before)
+
+    def test_second_check_preserves_lock_against_external_writer(self):
+        code = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], timeout=0.1)
+try:
+    db.execute("BEGIN IMMEDIATE")
+except sqlite3.OperationalError as exc:
+    if exc.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+        raise
+    print("locked")
+else:
+    print("open")
+finally:
+    db.close()
+"""
+
+        def check():
+            return subprocess.check_output(
+                [sys.executable, "-c", code, str(candidatos._path())], timeout=10
+            ).strip()
+
+        with candidatos._transaction():
+            self.assertIsNotNone(candidatos.refresh_if_due())
+            self.assertEqual(check(), b"locked")
+        self.assertEqual(check(), b"open")
 
     def test_hardlinked_db_refused(self):
         target = self.home / "target"

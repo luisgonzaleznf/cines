@@ -20,7 +20,8 @@ $env:GIT_CONFIG_KEY_0 = "url.$git.insteadOf"
 $env:GIT_CONFIG_VALUE_0 = 'https://github.com/mugar123/cines'
 Push-Location $work
 try {
-    uv tool install --python 3.14 "git+https://github.com/mugar123/cines@$Revision"
+    $runtime = if ($Arquitectura -eq 'win-arm64') { 'cpython-3.14-windows-aarch64-none' } else { '3.14' }
+    uv tool install --python $runtime "git+https://github.com/mugar123/cines@$Revision"
     $exe = (Get-Command cines.exe).Source
     if ($exe -ne (Join-Path $env:UV_TOOL_BIN_DIR 'cines.exe')) { throw 'Lanzador inesperado' }
     $python = Join-Path $env:UV_TOOL_DIR 'cines\Scripts\python.exe'
@@ -30,8 +31,12 @@ try {
     cines --version
     cines config set ciudad 'Béjar'
     cines catalogo listar
-    $plan = cines search Madrid 'La última órbita' --demo --format IMAX --ida 15 --vuelta 20 | ConvertFrom-Json
-    if ($plan.sesiones[0].regreso_estimado -notmatch 'T22:53:') { throw 'Hora de regreso incorrecta' }
+    $raw = cines search Madrid 'La última órbita' --demo --format IMAX --ida 15 --vuelta 20 | Out-String
+    # ConvertFrom-Json convierte fechas con zona al horario del equipo.
+    if (($raw | ConvertFrom-Json).total_encontrado -ne 1 -or
+        $raw -notmatch '"regreso_estimado"\s*:\s*"\d{4}-\d\d-\d\dT22:53:00\+0[12]:00"') {
+        throw "Hora de regreso incorrecta en la demo. $raw"
+    }
     cines watch Madrid --once --demo
     & $python "$repo\scripts\test_mcp.py"
     uv tool upgrade cines

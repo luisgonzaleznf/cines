@@ -98,8 +98,9 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install uv==0.11.3
-          uv python install 3.14
-          uv sync --no-editable --python 3.14
+          $runtime = if ($env:RUNNER_ARCH -eq 'ARM64') { 'cpython-3.14-windows-aarch64-none' } else { '3.14' }
+          uv python install $runtime
+          uv sync --no-editable --python $runtime
       - name: CLI, MCP, actualización y desinstalación desde PowerShell
         shell: pwsh
         run: ./scripts/probar_windows.ps1 -Revision $env:GITHUB_SHA -Arquitectura '${{ matrix.arch }}'
