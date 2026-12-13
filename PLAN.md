@@ -1,6 +1,8 @@
 # CINES · Plan de implementación
 
-**13 de diciembre de 2026 · Versión 0.5.0 en Python · [Versión de partida 0.4.0 en Go](docs/estado-0.4.0.md)**
+**14 de diciembre de 2026 · Versión 0.5.2 en Python · [Versión de partida 0.4.0 en Go](docs/estado-0.4.0.md)**
+
+La versión 0.5.2 añade un [servicio público de solo lectura](docs/remoto.md) para agentes y [correcciones del directorio](docs/recintos.md). La CLI y el MCP local mantienen las integraciones personales. Las cifras de las fases siguientes corresponden a sus mediciones originales.
 
 ## Estado de la implementación
 

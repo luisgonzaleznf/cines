@@ -2,13 +2,14 @@
 
 [![CI](https://github.com/mugar123/cines/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mugar123/cines/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
-[![MCP](https://img.shields.io/badge/MCP-11_herramientas-2f6b55.svg)](docs/mcp.md)
+[![MCP local](https://img.shields.io/badge/MCP_local-11_herramientas-2f6b55.svg)](docs/mcp.md)
+[![MCP público](https://img.shields.io/badge/MCP_público-3_herramientas-28618c.svg)](docs/remoto.md)
 
 Busca cines y sesiones en España desde la terminal. Dile a qué hora puedes salir y cuándo tienes que volver. CINES calcula qué películas te da tiempo a ver, incluidos los trayectos y los tráileres.
 
-Las consultas devuelven JSON por defecto. Añade `--text` para leer el horario en pantalla o conecta el [servidor MCP](#codex-y-claude-code) a tu agente. Para consultar la cartelera basta con una conexión a Internet.
+Las consultas devuelven JSON por defecto. Añade `--text` para leer el horario en pantalla. También puedes usar CINES desde [Instinct y otros agentes web](#instinct-y-otros-agentes-web) sin instalar nada o conectar el [MCP local a Codex y Claude Code](#codex-y-claude-code).
 
-> **Proyecto independiente.** Los horarios proceden de [CarteleraCines.es](https://www.carteleracines.es/) y de las webs de los cines. Los exhibidores pueden cambiar la programación. Comprueba el pase y el precio en la taquilla antes de salir.
+> **Proyecto independiente.** Los horarios proceden de [CarteleraCines.es](https://www.carteleracines.es/), de las webs de los cines y de [Tu Cine](https://tucine.app/). Los exhibidores pueden cambiar la programación. Comprueba el pase y el precio en la taquilla antes de salir.
 
 ## Qué puedes hacer
 
@@ -173,6 +174,21 @@ CINES lee la exportación local más reciente en cada consulta. Para actualizar 
 cines watch Madrid "La odisea" -d tomorrow --vose --interval 10m
 ```
 
+## Instinct y otros agentes web
+
+El [servicio público de CINES](https://cines-mcp.papertok-mugar123.workers.dev/) funciona con el ordenador apagado. Para probarlo, envía este mensaje a tu agente.
+
+> Consulta el MCP de CINES en https://cines-mcp.papertok-mugar123.workers.dev/mcp por POST. Usa `buscar_sesiones` para ver qué ponen en Salamanca hoy a partir de las 19:00. Dime el cine, la hora y si hay avisos de cobertura.
+
+Si tu agente solo puede abrir enlaces web, dale la [misma consulta en JSON](https://cines-mcp.papertok-mugar123.workers.dev/v1/sesiones?ciudad=Salamanca&fecha=hoy&desde=19:00). Puedes comprobar que la respuesta identifica `servidor` como `cines` y muestra la versión.
+
+| Conexión | Qué puedes hacer |
+|---|---|
+| [MCP público](docs/remoto.md) | Consultar cines, buscar sesiones y planificar con los minutos de trayecto que indiques. No requiere cuenta ni clave. |
+| [MCP local](docs/mcp.md) | Usar las 11 herramientas y las integraciones que hayas configurado en el equipo que ejecuta CINES. |
+
+El servicio público solo acepta municipios y filtros de cartelera. Tu perfil de Letterboxd, tu calendario y tus avisos permanecen en la instalación local. Los pases publicados no garantizan que queden butacas.
+
 ## Codex y Claude Code
 
 Instala CINES una vez y registra el servidor en el cliente que uses. En macOS y Linux puedes copiar el bloque correspondiente. En [PowerShell](docs/windows.md#consultar-el-cine-y-enlazar-un-agente), usa `(Get-Command cines.exe).Source` para obtener la ruta.
@@ -233,7 +249,9 @@ La fuente general devuelve hasta 50 cines cercanos. Una consulta de horarios aba
 
 En Salamanca, `cinemas` conserva las dos fichas de Van Dyck. Si ambas están en la búsqueda y [el cine](https://salamanca.cinesvandyck.com/cartelera) confirma un único pase compatible, CINES lo cuenta una vez antes de aplicar el límite. Los pases exclusivos se mantienen. Si falta confirmación, las coincidencias dudosas se muestran por separado con un aviso.
 
-Hay tarifas orientativas para siete sedes de Renoir, Verdi, Béjar y Broadway, detalles por sala para cuatro cines Renoir e información del edificio en Béjar. Los [enlaces a 29 sedes de cadenas](docs/cadenas.md) permiten comprobar la programación en la web del exhibidor.
+[OCINE Tormes](https://ocinetormes.es/cartellera), en Santa Marta de Tormes, es un recinto distinto. Puedes encontrarlo también con su nombre anterior, `Van Dyck Tormes`. CINES consulta la programación de [OCINE Tormes](https://tucine.app/cine/1893-ocine-tormes/) y [OCINE Premium Gran Vía de Vigo](https://tucine.app/cine/754-ocine-premium-gran-via/) en Tu Cine. La [guía del catálogo](docs/recintos.md) explica cómo se revisan cambios de nombre, reaperturas y cierres.
+
+Hay tarifas orientativas para siete sedes de Renoir, Verdi, Béjar y Broadway, detalles por sala para cuatro cines Renoir e información del edificio en Béjar. Los [enlaces de las cadenas](docs/cadenas.md) permiten comprobar la programación en la web del exhibidor.
 
 [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) recibe la ubicación de búsqueda, el radio, las localidades, la fecha y, cuando corresponda, el título solicitado. La lista completa de pendientes y tus franjas ocupadas se procesan localmente. El agente recibe los resultados de las herramientas que utiliza.
 

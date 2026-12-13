@@ -1,6 +1,6 @@
 """Cruce local de los recintos verificados y la cartelera remota."""
 
-from . import cadenas, planes, programacion, registro
+from . import identidades, planes, programacion, registro
 
 
 class Rows(list):
@@ -96,7 +96,8 @@ class Combined:
             )
             rows = []
         skipped = False
-        for row in rows:
+        remote_rows = (dict(row, recinto_id=f"cc-{row['id']}") for row in rows)
+        for row in identidades.apply(remote_rows, results.notices):
             if row["id"] in inactive:
                 results.notices.append("Se ha descartado un recinto con cierre documentado.")
                 continue
@@ -128,7 +129,7 @@ class Combined:
                 if any(v["id"] == row["id"] for v in sites):
                     skipped = True
                     continue
-                results.append(cadenas.enriquecer(dict(row, recinto_id=f"cc-{row['id']}")))
+                results.append(row)
         if origin is None:
             results.notices.append(
                 "Origen sin referencia geográfica local. Solo se admiten coincidencias exactas de municipio."
@@ -152,12 +153,17 @@ class Combined:
         return self.remote.releases(city, first, last)
 
     def listings(self, city, day, film="", releases=False):
-        cinemas = [c for c in self.selected if c["localidad_nombre"] == city]
+        cinemas = [c for c in self.selected if query_city(c) == city]
         result = Rows()
         failure = None
-        if not cinemas or any(c["id"] < 2_000_000_000 for c in cinemas):
+        ids = {c["id"] for c in cinemas if general_source(c)}
+        if not self.selected or ids:
             try:
-                result.extend(dict(row) for row in self.remote.listings(city, day, film, releases))
+                result.extend(
+                    dict(row)
+                    for row in self.remote.listings(city, day, film, releases)
+                    if not self.selected or row["cinema_id"] in ids
+                )
             except (OSError, RuntimeError) as exc:
                 failure = exc
         official = False
@@ -166,7 +172,7 @@ class Combined:
             if not site:
                 continue
             if releases:
-                if cinema["id"] >= 2_000_000_000:
+                if not general_source(cinema):
                     result.unconfirmed.add(cinema["id"])
                     result.notices.append(
                         f"{cinema['nombre']} no permite confirmar estrenos. Consulta la cartelera normal."
@@ -200,11 +206,34 @@ def scoped(source, cinemas):
     return source.for_cinemas(cinemas) if isinstance(source, Combined) else source
 
 
+def general_source(cinema):
+    # Una fuente propia de pases evita búsquedas aproximadas por municipio
+    # cuando el proveedor aún utiliza otra localidad u otro operador.
+    return cinema["id"] < 2_000_000_000 and not (site_of(cinema) or {}).get("fuente_pases")
+
+
+def query_city(cinema):
+    """Conservar la clave publicada para consultar horarios al corregir una localidad."""
+    city = cinema["localidad_nombre"]
+    rule = identidades.rules().get(cinema["id"])
+    if (
+        rule
+        and rule.get("municipio") == city
+        and rule["actual"] == cinema["nombre"]
+        and not site_of(cinema)
+        and identidades.verified_address(cinema, rule)
+    ):
+        return rule["localidad"]
+    return city
+
+
 def selected(q, c):
     if q.get("recinto_id") and q["recinto_id"] != c.get("recinto_id"):
         return False
     name = planes.key(q.get("cine", ""))
-    if not name or name in planes.key(c["nombre"]):
+    if name == "o cine" or name.startswith("o cine "):
+        name = name[0] + name[2:]
+    if not name or name in planes.key(c["nombre"]) or identidades.alias(name, c):
         return True
     site = site_of(c)
     return bool(site and any(name in planes.key(n) for n in site.get("alias", [])))

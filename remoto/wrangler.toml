@@ -1,0 +1,20 @@
+name = "cines-mcp"
+main = "worker.mjs"
+compatibility_date = "2026-05-01"
+workers_dev = true
+preview_urls = false
+send_metrics = false
+keep_vars = false
+
+[observability]
+enabled = false
+
+[[ratelimits]]
+name = "LECTURAS"
+namespace_id = "135028241"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "CONSULTAS"
+namespace_id = "135028242"
+simple = { limit = 15, period = 60 }

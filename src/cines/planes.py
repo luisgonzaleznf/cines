@@ -372,13 +372,13 @@ def search(
     notices = area.get("avisos", [])
     _notices(q, rules, notices)
     watchlist = watchlist or {}
-    from .recintos import scoped, selected
+    from .recintos import query_city, scoped, selected
 
     ids = set(q.get("cine_ids", []))
     cinemas = {c["id"]: c for c in area["cines"] if (not ids or c["id"] in ids) and selected(q, c)}
     sessions = []
     if cinemas:
-        cities = list(dict.fromkeys(c["localidad_nombre"] for c in cinemas.values()))
+        cities = list(dict.fromkeys(query_city(c) for c in cinemas.values()))
         rows = _listings(q, scoped(source, cinemas.values()), cities, rules.date, notices)
         options = _candidates(q, cinemas, rows, watchlist, rules, now, tz, notices)
         sessions = _sessions(q, options, rules, now, services, notices)
@@ -386,6 +386,8 @@ def search(
         from .exhibidores import vandyck
 
         area["fuente"] = vandyck.describe(sessions, notices, area["fuente"], bool(q.get("modo")))
+        if any(s.get("fuente_sesion", "").startswith("https://tucine.app/") for s in sessions):
+            area["fuente"] += " y Tu Cine"
     result = {
         "fuente": area["fuente"],
         "zona": str(tz),

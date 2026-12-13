@@ -18,3 +18,7 @@ __pycache__/
 /.venv/
 /uv.lock
 *.whl
+/remoto/.wrangler/
+/remoto/node_modules/
+/remoto/municipios.json
+/remoto/.dev.vars*

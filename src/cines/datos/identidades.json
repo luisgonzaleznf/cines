@@ -1,0 +1,368 @@
+{
+  "80": {
+    "nombre": "Cines Jerez",
+    "localidad": "Jerez de la Frontera",
+    "huella": "9cf2bf37f8920303",
+    "actual": "UCC Cine Jerez",
+    "fuente": "https://cines.facua.org/cadiz/jerez-de-la-frontera/ucc-cine-jerez/"
+  },
+  "161": {
+    "nombre": "mk2 Cinesur Nervión Plaza",
+    "localidad": "Sevilla",
+    "huella": "e1aaa50215809a48",
+    "actual": "mk2 Nervión Plaza",
+    "fuente": "https://www.mk2cines.es/es/"
+  },
+  "162": {
+    "nombre": "mk2 Cinesur El Ingenio",
+    "localidad": "Vélez-Málaga",
+    "huella": "760dbe3a0aad4f4e",
+    "actual": "mk2 El Ingenio",
+    "fuente": "https://www.mk2cines.es/es/"
+  },
+  "163": {
+    "nombre": "mk2 Cinesur Bahía de Cádiz",
+    "localidad": "Cádiz",
+    "huella": "d870029d2036bc12",
+    "actual": "mk2 Bahía de Cádiz Premium",
+    "fuente": "https://www.mk2cines.es/es/"
+  },
+  "171": {
+    "nombre": "Cine Yelmo Icaria",
+    "localidad": "Barcelona",
+    "huella": "e227517d42790b51",
+    "retirada": true,
+    "fuente": "https://elpais.com/espana/catalunya/2023-07-22/cierran-los-cines-yelmo-icaria-de-barcelona-tras-27-anos.html"
+  },
+  "182": {
+    "nombre": "mk2 Cinesur Los Alcores",
+    "localidad": "Alcalá de Guadaíra",
+    "huella": "a6d2366a53bbe90b",
+    "actual": "mk2 Los Alcores",
+    "fuente": "https://www.mk2cines.es/es/"
+  },
+  "183": {
+    "nombre": "mk2 Cinesur Miramar",
+    "localidad": "Fuengirola",
+    "huella": "80e56a524f0e199a",
+    "actual": "mk2 Miramar",
+    "fuente": "https://www.mk2cines.es/es/"
+  },
+  "185": {
+    "nombre": "mk2 Cinesur Luz Del Tajo",
+    "localidad": "Toledo",
+    "huella": "7f49af141e4b3825",
+    "actual": "mk2 Luz del Tajo",
+    "fuente": "https://www.mk2cines.es/es/"
+  },
+  "186": {
+    "nombre": "mk2 Cinesur El Tablero",
+    "localidad": "Córdoba",
+    "huella": "1f6da5a8440323ba",
+    "actual": "mk2 El Tablero",
+    "fuente": "https://www.mk2cines.es/es/"
+  },
+  "187": {
+    "nombre": "mk2 Cinesur Málaga Nostrum",
+    "localidad": "Málaga",
+    "huella": "ba70744e597f1d1d",
+    "actual": "mk2 Málaga Nostrum Premium",
+    "fuente": "https://www.mk2cines.es/es/"
+  },
+  "206": {
+    "nombre": "Cine Yelmo Comedia",
+    "localidad": "Barcelona",
+    "huella": "09f4a91c79f1bae6",
+    "retirada": true,
+    "fuente": "https://www.3cat.cat/3catinfo/tanca-el-cinema-comedia-ultim-supervivent-duna-especie-desapareguda-al-passeig-de-gracia/noticia/3270802/"
+  },
+  "591": {
+    "nombre": "Gran Vía Cines",
+    "localidad": "Vigo",
+    "huella": "645b4c446607c2a5",
+    "actual": "OCINE Premium Gran Vía",
+    "fuente": "https://ocinepremiumgranvia.es/",
+    "url_cartelera": "https://ocinepremiumgranvia.es/"
+  },
+  "601": {
+    "nombre": "Cines Plaza Elíptica",
+    "localidad": "Vigo",
+    "huella": "6f2df9a9ce67a2a9",
+    "sucesor": 39114009,
+    "fuente": "https://www.lavozdegalicia.es/noticia/vigo/vigo/2023/06/06/cines-plaza-eliptica-reabren-bajo-nombre-tamberlick/0003_202306V6C6998.htm"
+  },
+  "605": {
+    "nombre": "Cines Valderaduey",
+    "localidad": "Zamora",
+    "huella": "ae8054e5a2ec58ce",
+    "retirada": true,
+    "fuente": "https://www.za49.es/texto-diario/mostrar/2877414/adios-cines-valderaduey-zamora"
+  },
+  "614": {
+    "nombre": "Cine Luz De Castilla",
+    "localidad": "Segovia",
+    "huella": "b28c6069f9f12d06",
+    "retirada": true,
+    "fuente": "https://eladelantado.com/segovia/2022/05/31/la-pandemia-obliga-al-cierre-de-los-cines-del-centro-luz-de-castilla/"
+  },
+  "620": {
+    "nombre": "Cines Panoramis",
+    "localidad": "Alicante / Alacant",
+    "huella": "85ae16af96436fbd",
+    "retirada": true,
+    "fuente": "https://valenciaplaza.com/valenciaplaza/comunitat-valenciana1/alicante-concede-licencia-a-digital-corner-para-que-restaure-la-legalidad-en-los-antiguos-cines-de-panoramis-donde-esta-la-sede-de-la-camara-de-comercio"
+  },
+  "628": {
+    "nombre": "Cine Zona Este",
+    "localidad": "Sevilla",
+    "huella": "41860fc51a02dd78",
+    "retirada": true,
+    "fuente": "https://www.diariodesevilla.es/sevilla/sevilla-pierde-cine-barato-cierre_0_2005066806.html"
+  },
+  "630": {
+    "nombre": "Cine Victoria",
+    "localidad": "Madrid",
+    "huella": "cb4f17c8b5c38b6e",
+    "retirada": true,
+    "fuente": "https://decide.madrid.es/proposals/22810-mas-cines-en-el-barrio"
+  },
+  "641": {
+    "nombre": "Conde Duque Alberto Aguilera",
+    "localidad": "Madrid",
+    "huella": "96e8787c6bef2a7b",
+    "retirada": true,
+    "fuente": "https://www.eldiario.es/madrid/somos/chamberi/cierran-cines-chamberi-adios-conde-duque_1_9165471.html"
+  },
+  "642": {
+    "nombre": "Conde Duque Goya",
+    "localidad": "Madrid",
+    "huella": "c60d2cdc66891c17",
+    "retirada": true,
+    "fuente": "https://www.soydemadrid.com/amp/noticia-madrid/adios-a-los-cines-conde-duque-goya-22115.aspx"
+  },
+  "643": {
+    "nombre": "Conde Duque Santa Engracia",
+    "localidad": "Madrid",
+    "huella": "34c2be66346a0c41",
+    "retirada": true,
+    "fuente": "https://www.eldiario.es/madrid/somos/chamberi/cierran-cines-chamberi-adios-conde-duque_1_9165471.html"
+  },
+  "655": {
+    "nombre": "Aragó Cinema",
+    "localidad": "Valencia",
+    "huella": "c3938795d94d2407",
+    "retirada": true,
+    "fuente": "https://www.filmaffinity.com/es/theaters.php?state=ES-V"
+  },
+  "663": {
+    "nombre": "Cines Acteon",
+    "localidad": "Madrid",
+    "huella": "8df2f0b7b7360065",
+    "retirada": true,
+    "fuente": "https://www.telemadrid.es/noticias/cultura/cines-Acteon-echan-cierre-despues-2-1956424354--20171109050115.html"
+  },
+  "696": {
+    "nombre": "La Vaguada Cines",
+    "localidad": "Madrid",
+    "huella": "fb92b2025d9ee2c2",
+    "sucesor": 73512429,
+    "fuente": "https://www.europapress.es/cultura/cine-00128/noticia-yelmo-reabre-iconicos-cines-vaguada-primera-reforma-integral-40-anos-20251031120123.html"
+  },
+  "4593": {
+    "nombre": "Neocine Myrtea HD Digital (El Tiro)",
+    "localidad": "Murcia",
+    "huella": "cc6bfe6cb6fa20fd",
+    "actual": "Neocine Premium Myrtea",
+    "fuente": "https://www.neocine.es/cine/5/hd-digital-myrtea--el-tiro---murcia-/lang/es",
+    "url_cartelera": "https://www.neocine.es/cine/5/hd-digital-myrtea--el-tiro---murcia-/lang/es"
+  },
+  "33193": {
+    "nombre": "Ocine El Vendrell 3D",
+    "localidad": "El Vendrell",
+    "huella": "fa4d96de8d37f3c8",
+    "actual": "OCINE El Vendrell",
+    "fuente": "https://www.ocine.es/",
+    "url_cartelera": "https://www.ocinevendrell.es/"
+  },
+  "33194": {
+    "nombre": "Ocine Girona 3D",
+    "localidad": "Girona",
+    "huella": "6394c96cddf91c49",
+    "actual": "OCINE Girona",
+    "fuente": "https://www.ocine.es/",
+    "url_cartelera": "https://www.ocinegirona.es/"
+  },
+  "33195": {
+    "nombre": "Ocine Granollers 3D",
+    "localidad": "Granollers",
+    "huella": "a1941e5e9c122c15",
+    "actual": "OCINE Granollers",
+    "fuente": "https://www.ocine.es/",
+    "url_cartelera": "https://www.ocinegranollers.es/"
+  },
+  "33196": {
+    "nombre": "Ocine Les Gavarres 3D",
+    "localidad": "Tarragona",
+    "huella": "fb7e0e9acbae7b4f",
+    "actual": "OCINE Les Gavarres",
+    "fuente": "https://www.ocine.es/",
+    "url_cartelera": "https://www.ocinegavarres.es/"
+  },
+  "33198": {
+    "nombre": "Ocine Roquetes 3D",
+    "localidad": "Roquetes",
+    "huella": "4ed6246cfb4656ff",
+    "actual": "OCINE Premium Roquetes",
+    "fuente": "https://ocineroquetes.es/",
+    "url_cartelera": "https://ocineroquetes.es/"
+  },
+  "33203": {
+    "nombre": "Ocine Aqua",
+    "localidad": "Valencia",
+    "huella": "db9a1c3e12f7dc4c",
+    "actual": "OCINE Premium Aqua",
+    "fuente": "https://ocinepremiumaqua.es/"
+  },
+  "33205": {
+    "nombre": "Ocine Vila-seca 3D",
+    "localidad": "Vila-seca",
+    "huella": "d5bcf3891f1d5fe2",
+    "actual": "OCINE Vila-seca",
+    "fuente": "https://www.ocine.es/",
+    "url_cartelera": "https://www.ocinevilaseca.es/"
+  },
+  "33210": {
+    "nombre": "Ocine Estepark",
+    "localidad": "Castellón de la Plana",
+    "huella": "66b1cc7f238ca7b1",
+    "actual": "OCINE Premium Estepark",
+    "fuente": "https://ocinepremiumestepark.es/",
+    "url_cartelera": "https://ocinepremiumestepark.es/"
+  },
+  "33212": {
+    "nombre": "Ocine Premium Bahía Real",
+    "localidad": "Santander",
+    "huella": "79dabeaba06f7f33",
+    "actual": "OCINE Premium Bahía Real",
+    "municipio": "Maliaño",
+    "fuente": "https://ocinepremiumbahiareal.es/",
+    "url_cartelera": "https://ocinepremiumbahiareal.es/"
+  },
+  "33228": {
+    "nombre": "Ocine 7 Palmas Premium",
+    "localidad": "Las Palmas de Gran Canaria",
+    "huella": "a5535a734a99069a",
+    "actual": "OCINE Premium 7 Palmas",
+    "fuente": "https://ocinepremium7palmas.es/"
+  },
+  "2617728": {
+    "nombre": "Cinesa La Maquinista",
+    "localidad": "Barcelona",
+    "huella": "0910df5dd9f5eab8",
+    "sucesor": 40771368,
+    "fuente": "https://www.westfield.com/es/spain/lamaquinista/ocio/cine-yelmo/79034"
+  },
+  "2622337": {
+    "nombre": "Cinesa El Muelle",
+    "localidad": "Las Palmas de Gran Canaria",
+    "huella": "a5d0c18d54770f62",
+    "retirada": true,
+    "fuente": "https://rtvc.es/el-cine-de-el-muelle-en-gran-canaria-cerrara-sus-puertas-el-1-de-mayo/"
+  },
+  "16675317": {
+    "nombre": "Aribau Multicines",
+    "localidad": "Barcelona",
+    "huella": "6751f74b29139d02",
+    "actual": "Mooby Aribau",
+    "fuente": "https://www.moobycinemas.com/aribau",
+    "url_cartelera": "https://www.moobycinemas.com/aribau"
+  },
+  "16748089": {
+    "nombre": "Bosque Multicines",
+    "localidad": "Barcelona",
+    "huella": "6bb0e6d9d1df32f8",
+    "actual": "Mooby Bosque",
+    "fuente": "https://www.moobycinemas.com/cines",
+    "url_cartelera": "https://www.moobycinemas.com/bosque"
+  },
+  "16750112": {
+    "nombre": "Glòries Multicines",
+    "localidad": "Barcelona",
+    "huella": "6b307629873c9db8",
+    "actual": "Mooby Glòries",
+    "fuente": "https://www.moobycinemas.com/cines",
+    "url_cartelera": "https://www.moobycinemas.com/glories"
+  },
+  "16750113": {
+    "nombre": "Gran Sarrià Multicines",
+    "localidad": "Barcelona",
+    "huella": "8b2ff9d1bd672362",
+    "actual": "Mooby Gran Sarrià Club",
+    "fuente": "https://www.moobycinemas.com/cines",
+    "url_cartelera": "https://www.moobycinemas.com/sarria"
+  },
+  "16750130": {
+    "nombre": "Arenas de Barcelona Multicines",
+    "localidad": "Barcelona",
+    "huella": "bdcf4287df7dceba",
+    "actual": "Mooby Arenas",
+    "fuente": "https://www.moobycinemas.com/cines",
+    "url_cartelera": "https://www.moobycinemas.com/arenas"
+  },
+  "16750134": {
+    "nombre": "Balmes Multicines",
+    "localidad": "Barcelona",
+    "huella": "5458d5149ff97601",
+    "actual": "Mooby Balmes",
+    "fuente": "https://www.moobycinemas.com/cines",
+    "url_cartelera": "https://www.moobycinemas.com/balmes"
+  },
+  "16970699": {
+    "nombre": "JCA Cinemes Lleida-Alpicat",
+    "localidad": "Aplicat",
+    "huella": "e2bada90562ba13e",
+    "actual": "JCA Cinemes Lleida-Alpicat",
+    "municipio": "Alpicat",
+    "fuente": "https://jcacinemes.com/contacte/",
+    "url_cartelera": "https://jcacinemes.com/lleida-alpicat/"
+  },
+  "17103632": {
+    "nombre": "Van Dyck Tormes",
+    "localidad": "Tormes",
+    "huella": "17394647d2451de1",
+    "actual": "OCINE Tormes",
+    "municipio": "Santa Marta de Tormes",
+    "fuente": "https://ocinetormes.es/cartellera"
+  },
+  "17425335": {
+    "nombre": "Aribau Cinema",
+    "localidad": "Barcelona",
+    "huella": "91b4aafecd9456ee",
+    "actual": "Mooby Aribau Cinema",
+    "fuente": "https://www.moobycinemas.com/aribau",
+    "url_cartelera": "https://www.moobycinemas.com/aribau"
+  },
+  "39114009": {
+    "nombre": "Cines Tamberlick",
+    "localidad": "Vigo",
+    "huella": "9a23fcf0ef1c2add",
+    "actual": "Cines Tamberlick",
+    "fuente": "https://www.cinestamberlick.com/",
+    "url_cartelera": "https://www.cinestamberlick.com/"
+  },
+  "40771368": {
+    "nombre": "Cine Yelmo Westfield La Maquinista",
+    "localidad": "Barcelona",
+    "huella": "0910df5dd9f5eab8",
+    "actual": "Cine Yelmo Westfield La Maquinista",
+    "fuente": "https://www.westfield.com/es/spain/lamaquinista/ocio/cine-yelmo/79034",
+    "url_cartelera": "https://www.yelmocines.es/cartelera/barcelona/westfield-la-maquinista"
+  },
+  "73512429": {
+    "nombre": "Cine Yelmo La Vaguada",
+    "localidad": "Madrid",
+    "huella": "ffba6b5045be9503",
+    "actual": "Cine Yelmo La Vaguada",
+    "fuente": "https://www.europapress.es/cultura/cine-00128/noticia-yelmo-reabre-iconicos-cines-vaguada-primera-reforma-integral-40-anos-20251031120123.html"
+  }
+}

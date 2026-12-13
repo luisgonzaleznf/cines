@@ -1,5 +1,7 @@
 # Enlaces a las carteleras de las cadenas
 
+Este documento describe los enlaces iniciales. La [guía del catálogo](recintos.md) explica las correcciones posteriores y cómo conservar los nombres anteriores para búsquedas.
+
 El 13 de diciembre de 2026 se contrastaron las identidades de un lote de **29 sedes** entre 231 identificadores distintos de CarteleraCines.es recogidos en 19 consultas geográficas. Hay 21 destinos de sede y una portada compartida por ocho cines. Esta cifra mide la incorporación de enlaces. Los horarios de estas fichas siguen dependiendo del proveedor de la cartelera.
 
 El campo `url_cartelera` permite consultar al exhibidor. No acredita que se vendan entradas para un pase, ni tarifas, equipamiento, formatos o apertura en una fecha. CINES no descarga estas páginas al buscar. Los enlaces de venta de una sesión conservan su propia validación.

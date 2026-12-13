@@ -39,7 +39,7 @@ class RetryLater(UpstreamError):
 
 
 def fetch(url: str) -> str:
-    """Solo para URLs oficiales definidas por los conectores, sin redirecciones."""
+    """Solo para URLs públicas definidas por los conectores, sin redirecciones."""
     headers = {
         "User-Agent": f"CINES/{__version__} (+https://github.com/mugar123/cines)",
         "Accept": "text/html",

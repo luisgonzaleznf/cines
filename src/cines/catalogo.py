@@ -44,7 +44,7 @@ def cinema(app: App, q: dict) -> dict:
     selected = matches[0]
     try:
         rows = recintos.scoped(app.source, matches).listings(
-            selected["localidad_nombre"], day, "", False
+            recintos.query_city(selected), day, "", False
         )
         notices.extend(getattr(rows, "notices", ()))
     except (RuntimeError, ValueError, OSError):
@@ -155,13 +155,12 @@ def releases(app: App, q: dict) -> dict:
     if first < today:
         raise UsageError("elige hoy o una fecha posterior para consultar estrenos")
     notices = area.get("avisos", []).copy()
-    eligible = [c for c in area["cines"] if c["id"] < 2_000_000_000]
+    eligible = [c for c in area["cines"] if recintos.general_source(c)]
     if len(eligible) != len(area["cines"]):
         notices.append(
             "Los exhibidores sin fecha de estreno confirmada solo figuran en la cartelera normal."
         )
-    ids = {c["id"] for c in eligible}
-    cities = list(dict.fromkeys(c["localidad_nombre"] for c in eligible))
+    cities = list(dict.fromkeys(recintos.query_city(c) for c in eligible))
     if len(cities) > planes.MAX_CITIES:
         cities = cities[: planes.MAX_CITIES]
         notices.append("Cobertura parcial. Solo se han consultado las seis localidades más cercanas.")
@@ -169,6 +168,7 @@ def releases(app: App, q: dict) -> dict:
     failures = []
     films = {}
     for city in cities:
+        ids = {c["id"] for c in eligible if recintos.query_city(c) == city}
         try:
             rows = app.source.releases(city, first, last)
         except (RuntimeError, OSError, ValueError) as exc:

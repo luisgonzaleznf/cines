@@ -1,6 +1,8 @@
-# CINES MCP · 0.5.1
+# CINES MCP · 0.5.2
 
 El programa `cines mcp` habla MCP por entrada y salida estándar. El cliente lo inicia al necesitarlo. Funciona con el mismo perfil que la CLI. No hace falta abrir un puerto ni dejar una terminal abierta.
+
+Para agentes que consultan servicios web, incluido Instinct, está disponible el [MCP remoto de lectura](remoto.md). Sus tres herramientas funcionan sin ejecutar CINES en tu ordenador. Las instrucciones y las once herramientas de esta página corresponden al servidor local.
 
 ## Conectar un cliente
 

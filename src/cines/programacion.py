@@ -9,12 +9,16 @@ from . import planes, registro
 
 
 def _read(site, key, ttl, fetch):
-    domain = urlsplit(site["url_cartelera"]).hostname
+    domain = urlsplit(site.get("fuente_pases", site["url_cartelera"])).hostname
     return registro.cached(key, ttl, fetch, domain=domain)
 
 
 def source_for(site):
     name = site.get("adaptador")
+    if name == "tucine":
+        from .exhibidores import tucine
+
+        return tucine.Guide(site)
     if name == "bejar":
         from .exhibidores import bejar
 
@@ -75,12 +79,33 @@ def programmed(site, venue_id, day, film, notices):
     details = {}
     if getattr(connector, "NOTICE", None):
         notices.append(connector.NOTICE)
-    for raw in rows:
-        if raw["date"] != day:
-            continue
-        row = dict(raw, cinema_id=venue_id, checked=checked(when), source_url=site["url_cartelera"])
+    matches = [dict(raw) for raw in rows if raw["date"] == day]
+    if hasattr(connector, "normalize"):
+        for raw in matches:
+            connector.normalize(raw)
+        if target:
+            # Reservar el presupuesto de fichas para la película solicitada.
+            exact = [
+                r
+                for r in matches
+                if target in {planes.key(r["title"]), planes.key(r.get("original", ""))}
+            ]
+            if exact:
+                matches = exact
+    for raw in matches:
+        row = dict(
+            raw,
+            cinema_id=venue_id,
+            checked=checked(when),
+            source_url=site.get("fuente_pases", site["url_cartelera"]),
+        )
         slug = row.get("slug")
-        if slug and hasattr(connector, "details") and (slug in details or len(details) < 6):
+        if (
+            slug
+            and not row.get("minutes")
+            and hasattr(connector, "details")
+            and (slug in details or len(details) < 6)
+        ):
             if slug not in details:
                 try:
                     details[slug], _ = _read(

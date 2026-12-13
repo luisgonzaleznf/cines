@@ -99,6 +99,9 @@ class VanDyck(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, CINES_HOME=home))
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError))
         self.enterContext(patch("time.sleep"))
+        self.tormes = self.enterContext(
+            patch("cines.exhibidores.tucine.Guide.schedule", return_value=[])
+        )
         self.info = page()
         self.pages = self.enterContext(patch.object(vd, "fetch", side_effect=self.read))
         self.raw = Mock()
@@ -134,7 +137,7 @@ class VanDyck(unittest.TestCase):
         self.assertNotIn("entrada", extra)
         self.assertNotIn("fichas_origen", extra)
         self.assertEqual(self.pages.call_count, 2)
-        self.assertEqual(len(self.app.near(PLACE)["cines"]), 2)
+        self.assertEqual({c["id"] for c in self.app.near(PLACE)["cines"]}, {*vd.NAMES, 17103632})
         self.assertFalse(any("references" in x for x in self.raw.listings.return_value))
 
     def test_only_second_listing_kept_and_completed(self):
@@ -247,9 +250,17 @@ class VanDyck(unittest.TestCase):
         self.pages.assert_called_once_with(vd.INDEX)
 
     def test_third_venue_single_filter_and_releases(self):
-        third = dict(venue(vd.SECOND), id=17103632, nombre="Van Dyck Tormes")
+        third = dict(
+            venue(vd.SECOND),
+            id=17103632,
+            nombre="Van Dyck Tormes",
+            localidad_nombre="Tormes",
+            codigo_postal="37900",
+            direccion="C.C. El Tormes",
+        )
         self.raw.nearby.return_value.append(third)
         self.raw.listings.return_value.append(entry(third["id"]))
+        self.tormes.return_value = [entry(third["id"], film_id=67)]
         data = self.app.find(dict(PLACE, cine="7_10"))
         self.assertEqual(data["total_encontrado"], 1)
         self.assertEqual(data["sesiones"][0]["cine_id"], vd.SECOND)
@@ -257,6 +268,8 @@ class VanDyck(unittest.TestCase):
         self.pages.assert_not_called()
         result = self.app.find(PLACE)
         self.assertEqual({s["cine_id"] for s in result["sesiones"]}, {vd.PRIMARY, third["id"]})
+        local = [s for s in result["sesiones"] if s["cine_id"] == third["id"]]
+        self.assertEqual([(s["cine"], s["pelicula_id"]) for s in local], [("OCINE Tormes", 67)])
         self.assertTrue(all("sin_confirmar" not in s for s in result["sesiones"]))
         self.assertFalse(vd.applies([venue(vd.PRIMARY), dict(venue(vd.SECOND), nombre="Otro cine")]))
 
