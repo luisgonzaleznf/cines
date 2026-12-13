@@ -88,6 +88,7 @@ class Constraints:
     latest: datetime | None
     deadline: datetime | None
     busy: list[tuple[datetime, datetime]]
+    early: int = 0
 
     def fits(self, now: datetime, leave: datetime, back: datetime | None) -> bool:
         # Dos horas con el mismo tzinfo se compararían por reloj de pared.
@@ -110,6 +111,9 @@ def constraints(q: dict, tz: tzinfo, now: datetime | None = None) -> Constraints
     out, back = q.get("ida", 0), q.get("vuelta", 0)
     if not (0 <= extra <= 180 and 0 <= out <= 600 and 0 <= back <= 600):
         raise UsageError("margen de 0 a 180 min y trayectos de 0 a 600 min")
+    early = q.get("antelacion", 0)
+    if type(early) is not int or not 0 <= early <= 180:
+        raise UsageError("antelación de 0 a 180 min")
     if not 0 <= q.get("limite", 0) <= 100:
         raise UsageError("límite de 1 a 100")
     if mode := q.get("modo"):
@@ -129,7 +133,7 @@ def constraints(q: dict, tz: tzinfo, now: datetime | None = None) -> Constraints
         date_part, sep, clock = value.partition("T")
         deadline = parse_local(date_part, clock, tz) if sep else parse_local(date_str, value, tz)
     busy = [_occupied(raw, date_str, tz) for raw in q.get("ocupado", [])]
-    return Constraints(date_str, extra, tags, earliest, latest, deadline, busy)
+    return Constraints(date_str, extra, tags, earliest, latest, deadline, busy, early)
 
 
 def validate_filters(q: dict) -> None:

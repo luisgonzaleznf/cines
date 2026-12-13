@@ -197,6 +197,12 @@ class _Candidate:
             row["url_cartelera"] = self.cinema["url_cartelera"]
         if self.show.get("source_url"):
             row.update(fuente_sesion=self.show["source_url"], comprobado_en=self.show["checked"])
+        if self.show.get("references"):
+            row["fichas_origen"] = self.show["references"]
+        if self.show.get("possible_duplicate"):
+            row["posible_duplicado"] = True
+        if self.show.get("unverified"):
+            row["sin_confirmar"] = True
         if self.show.get("minutes"):
             row["duracion_min"] = self.show["minutes"]
         if self.end and arrival:
@@ -288,14 +294,20 @@ def _sessions(
         # Una única consulta incluye los dos trayectos y las vueltas tras medianoche.
         first = options[0].start
         last = max((o.end for o in options if o.end), key=datetime.timestamp)
-        rules.busy.extend(services.free_busy(shift(first, -600), shift(last, 600)))
+        rules.busy.extend(services.free_busy(shift(first, -600 - rules.early), shift(last, 600)))
 
     sessions = []
     routed = no_route = 0
+    missed = late = overlap = 0
     for option in options:
         out, back = q.get("ida", 0), q.get("vuelta", 0)
+        target = shift(option.start, -rules.early)
         if mode:
-            if not rules.fits(now, option.start, option.end):
+            if not rules.fits(now, target, option.end):
+                if target < now:
+                    missed += 1
+                else:
+                    overlap += 1
                 continue
             if routed >= _MAX_ROUTED_SESSIONS:
                 notices.append(
@@ -305,16 +317,34 @@ def _sessions(
                 break
             routed += 1
             try:
-                out, back = services.travel(_place(q), option.cinema, mode, option.start, option.end)
+                out, back = services.travel(_place(q), option.cinema, mode, target, option.end)
             except NoRoute:
                 no_route += 1
                 continue
-        leave = shift(option.start, -out)
+        leave = shift(target, -out)
         arrival = shift(option.end, back) if option.end else None
         if rules.fits(now, leave, arrival):
-            sessions.append(option.session(out, back, leave, arrival))
+            session = option.session(out, back, leave, arrival)
+            if rules.early:
+                session["llegar_antes_de"] = stamp(target)
+            sessions.append(session)
+        elif mode or rules.early:
+            if leave < now:
+                missed += 1
+            elif rules.deadline and arrival and arrival.astimezone(UTC) > rules.deadline:
+                late += 1
+            else:
+                overlap += 1
     if no_route:
         notices.append(f"Se han descartado {no_route} sesiones sin ruta confirmada.")
+    for count, reason in (
+        (missed, "porque ya tendrías que haber salido"),
+        (late, "por volver después de la hora límite"),
+        (overlap, "por coincidir con una franja ocupada"),
+    ):
+        if count:
+            subject = "Se ha descartado un pase" if count == 1 else f"Se han descartado {count} pases"
+            notices.append(f"{subject} {reason}.")
     return sessions
 
 
@@ -352,6 +382,10 @@ def search(
         rows = _listings(q, scoped(source, cinemas.values()), cities, rules.date, notices)
         options = _candidates(q, cinemas, rows, watchlist, rules, now, tz, notices)
         sessions = _sessions(q, options, rules, now, services, notices)
+    if any(s.get("fuente_sesion") or s.get("sin_confirmar") for s in sessions):
+        from .exhibidores import vandyck
+
+        area["fuente"] = vandyck.describe(sessions, notices, area["fuente"], bool(q.get("modo")))
     result = {
         "fuente": area["fuente"],
         "zona": str(tz),

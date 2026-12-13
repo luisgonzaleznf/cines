@@ -80,6 +80,30 @@ class TerminalTests(unittest.TestCase):
         self.assertFalse(list(Path(self.home).iterdir()))
         self.upstream.assert_not_called()
 
+    def test_arrive_early(self):
+        scenario = [
+            "Madrid",
+            "La última órbita",
+            "--demo",
+            "--format",
+            "IMAX",
+            "--outbound",
+            "15",
+            "--return",
+            "20",
+        ]
+        params = ["search", *scenario, "--arrive-early", "10"]
+        english = json.loads(self.invoke(*params))
+        spanish = json.loads(self.invoke("search", *scenario, "--antelacion", "10"))
+        self.assertEqual(english, spanish)
+        text = self.invoke(*params, "--text")
+        self.assertIn("Salir 20:05", text)
+        self.assertIn("Estar en el cine a las 20:20", text)
+        self.assertIn("Vuelta 22:53", text)
+        self.assertEqual(
+            self.invoke("search", *scenario, "--arrive-early", "181", status=2)["code"], "usage"
+        )
+
     def test_search_help_explains_positional_arguments_and_planning(self):
         text = self.invoke("search", "--help")
         self.assertIn('cines search [CIUDAD] ["PELÍCULA"]', text)

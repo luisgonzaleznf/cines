@@ -23,7 +23,11 @@ _TRANSIT_MASK = (
 
 def _post(host: str, path: str, headers: dict, body: dict) -> dict:
     status, raw = oauth.post(
-        host, path, json.dumps(body).encode(), {"Content-Type": "application/json", **headers}
+        host,
+        path,
+        json.dumps(body).encode(),
+        {"Content-Type": "application/json", **headers},
+        use_proxy=host == _ROUTES,
     )
     if status != 200:
         raise RuntimeError(f"{host} devolvió HTTP {status}. Comprueba permisos y cuota")

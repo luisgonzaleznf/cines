@@ -118,6 +118,7 @@ cines search --movie "La odisea" -d tomorrow
 | `--format VOSE,IMAX` | Exige las dos etiquetas. Se admiten también `4DX`, `Dolby`, `3D` y `doblada`. |
 | `--busy 17:00-19:00` | Evita solapamientos con el plan completo. Admite varios intervalos y pares de instantes RFC 3339 separados por `/`. |
 | `--outbound 15 --return 20` | Minutos de viaje en cada sentido. El valor inicial es cero. |
+| `--arrive-early 10` | Llegar al cine diez minutos antes del pase. Admite de 0 a 180 minutos, con 0 por defecto. |
 | `--buffer 10` | Minutos para anuncios y tráileres. El valor inicial es 15. |
 | `--arrive-by 23:30` | Hora máxima de regreso. Si vuelves al día siguiente, usa `YYYY-MM-DDTHH:MM`. |
 
@@ -132,7 +133,13 @@ cines calendario estado
 cines search Madrid -d tomorrow --calendar --outbound 15 --return 20
 ```
 
-Para estimar los trayectos con [Google Routes](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes), configura `CINES_MAPS_KEY`, indica el origen con `--coords` y elige `--mode walk`, `--mode drive` o `--mode transit`. Google recibe el origen y el destino y puede generar costes. Se calculan hasta cinco opciones, con una petición por trayecto. En coche se excluyen el aparcamiento y el tráfico en tiempo real.
+Para estimar los trayectos con [Google Maps](docs/rutas.md), configura `CINES_MAPS_KEY`, indica el origen con `--coords` y elige `--mode walk`, `--mode drive` o `--mode transit`. Por ejemplo, para llegar andando diez minutos antes de la película y volver al punto de partida como tarde a las 23:30, usa
+
+```sh
+cines search --coords 40.4168,-3.7038 -d tomorrow --after 19:00 --mode walk --arrive-early 10 --arrive-by 23:30 --text
+```
+
+Google recibe el origen y el destino. Se calculan hasta cinco opciones, con una petición por trayecto y posibles costes. En coche se excluyen el aparcamiento y el tráfico en tiempo real. También puedes combinar `--arrive-early` con tiempos de ida y vuelta manuales.
 
 ## Entradas
 
@@ -223,6 +230,8 @@ Una consulta sin coincidencias puede terminar correctamente. Revisa `avisos` par
 La disponibilidad depende de los cines y de cuándo publican su programación. Puede haber una ficha sin horarios para la fecha elegida. Para comprobar un recinto, usa `cines cinemas` y consulta su enlace oficial con `cines cinema`. La [guía de cobertura](docs/cobertura.md) detalla las fuentes y sus limitaciones.
 
 La fuente general devuelve hasta 50 cines cercanos. Una consulta de horarios abarca hasta seis localidades. En [Multicines Béjar](https://www.multicinesbejar.com/) y [Broadway Valladolid](https://cbroadway.net/broadway.html) se vuelve a consultar la web del cine cuando han pasado 30 minutos desde la última lectura. Las tarifas se revisan a las 24 horas y las instalaciones a los 30 días.
+
+En Salamanca, `cinemas` conserva las dos fichas de Van Dyck. Si ambas están en la búsqueda y [el cine](https://salamanca.cinesvandyck.com/cartelera) confirma un único pase compatible, CINES lo cuenta una vez antes de aplicar el límite. Los pases exclusivos se mantienen. Si falta confirmación, las coincidencias dudosas se muestran por separado con un aviso.
 
 Hay tarifas orientativas para siete sedes de Renoir, Verdi, Béjar y Broadway, detalles por sala para cuatro cines Renoir e información del edificio en Béjar. Los [enlaces a 29 sedes de cadenas](docs/cadenas.md) permiten comprobar la programación en la web del exhibidor.
 

@@ -14,7 +14,8 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from cines import google, oauth
+from cines import google, oauth, ranking
+from cines.app import App
 from cines.errors import NoRoute
 
 
@@ -38,6 +39,7 @@ class ServicesTests(unittest.TestCase):
         busy = self.services.free_busy(self.start, self.end)
         self.assertEqual(busy, [(self.end, self.end + timedelta(minutes=55))])
         host, path, body, headers = self.post.call_args.args
+        self.assertFalse(self.post.call_args.kwargs["use_proxy"])
         self.assertEqual((host, path), ("www.googleapis.com", "/calendar/v3/freeBusy"))
         self.assertEqual(headers, {"Authorization": "Bearer token", "Content-Type": "application/json"})
         self.assertEqual(
@@ -69,6 +71,7 @@ class ServicesTests(unittest.TestCase):
             self.assertEqual(self.post.call_count, 2)
             for i, request in enumerate(self.post.call_args_list):
                 host, path, data, headers = request.args
+                self.assertTrue(request.kwargs["use_proxy"])
                 self.assertEqual((host, path), ("routes.googleapis.com", "/directions/v2:computeRoutes"))
                 self.assertEqual(headers["X-Goog-Api-Key"], "maps")
                 self.assertNotIn("Authorization", headers)
@@ -81,29 +84,62 @@ class ServicesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.trip("pie")
 
-    def test_transit_includes_wait_and_walk(self):
-        def leg(start, end):
-            steps = [
-                {"staticDuration": "180s"},
-                {
-                    "transitDetails": {
-                        "stopDetails": {
-                            "departureTime": f"2026-12-13T{start}:00Z",
-                            "arrivalTime": f"2026-12-13T{end}:00Z",
-                        }
+    @staticmethod
+    def leg(start, end):
+        steps = [
+            {"staticDuration": "180s"},
+            {
+                "transitDetails": {
+                    "stopDetails": {
+                        "departureTime": f"2026-12-13T{start}:00Z",
+                        "arrivalTime": f"2026-12-13T{end}:00Z",
                     }
-                },
-                {"staticDuration": "120s"},
-            ]
-            return 200, json.dumps({"routes": [{"legs": [{"steps": steps}]}]}).encode()
+                }
+            },
+            {"staticDuration": "120s"},
+        ]
+        return 200, json.dumps({"routes": [{"legs": [{"steps": steps}]}]}).encode()
 
-        self.post.side_effect = [leg("18:40", "18:55"), leg("21:10", "21:25"), leg("18:40", "18:59")]
+    def test_transit_includes_wait_and_walk(self):
+        self.post.side_effect = [
+            self.leg("18:40", "18:55"),
+            self.leg("21:10", "21:25"),
+            self.leg("18:40", "18:59"),
+        ]
         self.assertEqual(self.trip("transporte"), (23, 27))
         out, back = (json.loads(request.args[2]) for request in self.post.call_args_list)
         self.assertEqual(out["arrivalTime"], "2026-12-13T19:00:00Z")
         self.assertEqual(back["departureTime"], "2026-12-13T21:00:00Z")
         with self.assertRaises(NoRoute):
             self.trip("transporte")
+
+    def test_planner_with_transit_early_arrival_and_return_deadline(self):
+        home = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, CINES_HOME=home, CINES_MAPS_KEY="fake-private-key"))
+        source = Mock()
+        source.nearby.return_value = [dict(self.cinema, id=1, distancia_km=1.5)]
+        source.listings.return_value = [
+            {"cinema_id": 1, "date": "2026-12-13", "hour": "20:30", "minutes": 108, "title": "Órbita"}
+        ]
+        app = App(source=source, now=self.start)
+        q = dict(self.place, fecha="2026-12-13", modo="transporte", antelacion=10, antes_de="22:53")
+        self.post.side_effect = [self.leg("19:08", "19:18"), self.leg("21:40", "21:51")] * 2
+        result = ranking.plan(app, q)
+        (option,) = result["sesiones"]
+        keys = ("salir", "llegar_antes_de", "inicio", "fin_estimado", "regreso_estimado")
+        self.assertEqual([option[k][11:16] for k in keys], ["20:05", "20:20", "20:30", "22:33", "22:53"])
+        self.assertEqual(option["trayecto_min"], 35)
+        self.assertIn("Sal a las 20:05 para estar en el cine a las 20:20", result["recomendacion"])
+        self.assertIn("de vuelta hacia las 22:53", result["recomendacion"])
+        self.assertNotIn("fake-private-key", json.dumps(result))
+        outbound, back = (json.loads(request.args[2]) for request in self.post.call_args_list)
+        self.assertEqual(outbound["arrivalTime"], "2026-12-13T19:20:00Z")
+        self.assertEqual(back["departureTime"], "2026-12-13T21:33:00Z")
+        self.assertEqual(outbound["destination"], back["origin"])
+        self.assertNotIn("Órbita", str(outbound) + str(back))
+        too_late = ranking.plan(app, dict(q, antes_de="22:52"))
+        self.assertEqual(too_late["total_encontrado"], 0)
+        self.assertTrue(any("volver después" in s for s in too_late["avisos"]))
 
     def test_demo_missing_keys_and_http_failures(self):
         with patch.dict(os.environ, CINES_GOOGLE_TOKEN="", CINES_MAPS_KEY=""):
@@ -119,6 +155,50 @@ class ServicesTests(unittest.TestCase):
             with self.assertRaises(RuntimeError) as err:
                 self.services.free_busy(self.start, self.end)
             self.assertNotIn("secret", str(err.exception))
+
+
+class ProxyTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(
+            patch.dict(os.environ, {"HTTPS_PROXY": "http://proxy.example:8080"}, clear=True)
+        )
+        self.connection = self.enterContext(patch.object(oauth, "HTTPSConnection"))
+        self.client = self.connection.return_value
+        self.response = self.client.getresponse.return_value.__enter__.return_value
+        self.response.status = 200
+        self.response.read1.side_effect = [b"{}", b""]
+        self.headers = {"X-Goog-Api-Key": "placeholder"}
+
+    def test_https_proxy_keeps_destination_and_key_out_of_connect(self):
+        result = oauth.post("routes.googleapis.com", "/route", b"{}", self.headers, use_proxy=True)
+        self.assertEqual(result, (200, b"{}"))
+        self.connection.assert_called_once_with("proxy.example", 8080, timeout=10)
+        self.client.set_tunnel.assert_called_once_with("routes.googleapis.com", 443)
+        self.client.request.assert_called_once_with("POST", "/route", b"{}", self.headers)
+        self.client.close.assert_called_once()
+
+    def test_direct_oauth_and_no_proxy(self):
+        oauth.post("oauth2.googleapis.com", "/token", b"", {})
+        self.connection.assert_called_once_with("oauth2.googleapis.com", timeout=10)
+        self.connection.reset_mock()
+        self.response.read1.side_effect = [b""]
+        with patch.dict(os.environ, NO_PROXY="routes.googleapis.com"):
+            oauth.post("routes.googleapis.com", "/route", b"", self.headers, use_proxy=True)
+        self.connection.assert_called_once_with("routes.googleapis.com", timeout=10)
+        self.client.set_tunnel.assert_not_called()
+
+    def test_invalid_proxy_does_not_send_requests_or_expose_secrets(self):
+        for value in (
+            "http://user:private@host",
+            "http://host:xyz",
+            "http://host/private",
+            "ftp://host",
+        ):
+            with patch.dict(os.environ, HTTPS_PROXY=value), self.assertRaises(RuntimeError) as err:
+                oauth.post("routes.googleapis.com", "/route", b"", self.headers, use_proxy=True)
+            self.assertNotIn("private", str(err.exception))
+            self.assertNotIn("placeholder", str(err.exception))
+        self.connection.assert_not_called()
 
 
 class MemoryStore:

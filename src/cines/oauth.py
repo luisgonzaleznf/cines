@@ -13,6 +13,7 @@ from http.client import HTTPException, HTTPSConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from time import monotonic
 from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.request import getproxies_environment, proxy_bypass_environment
 
 from .plazo import remaining
 from .salas import read_limited
@@ -86,11 +87,36 @@ def system_store():
     return Keychain() if sys.platform == "darwin" else None
 
 
-def post(host: str, path: str, data: bytes, headers: dict) -> tuple[int, bytes]:
+def _connection(host: str, timeout: float, use_proxy: bool) -> HTTPSConnection:
+    # Los agentes en la nube pueden necesitar el proxy del entorno para
+    # inyectar una clave restringida al destino. OAuth conserva su ruta directa.
+    proxies = getproxies_environment() if use_proxy else {}
+    if "https" not in proxies or proxy_bypass_environment(host, proxies):
+        return HTTPSConnection(host, timeout=timeout)
+    try:
+        proxy = urlsplit(proxies["https"])
+        if (
+            proxy.scheme != "http"
+            or not proxy.hostname
+            or proxy.port == 0
+            or proxy.username is not None
+            or proxy.path not in ("", "/")
+            or proxy.query
+            or proxy.fragment
+        ):
+            raise ValueError
+        connection = HTTPSConnection(proxy.hostname, proxy.port or 80, timeout=timeout)
+        connection.set_tunnel(host, 443)
+        return connection
+    except (ValueError, HTTPException):
+        raise RuntimeError("HTTPS_PROXY debe indicar un proxy HTTP CONNECT sin credenciales") from None
+
+
+def post(host: str, path: str, data: bytes, headers: dict, *, use_proxy=False) -> tuple[int, bytes]:
     """Una única petición HTTPS. Nunca reenviar credenciales a una redirección."""
     timeout = remaining(10)
     deadline = monotonic() + timeout
-    connection = HTTPSConnection(host, timeout=timeout)
+    connection = _connection(host, timeout, use_proxy)
     try:
         remaining()
         connection.request("POST", path, data, headers)

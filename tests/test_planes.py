@@ -88,6 +88,9 @@ class Inputs(unittest.TestCase):
             {"ida": -1},
             {"vuelta": 601},
             {"margen": 181},
+            {"antelacion": -1},
+            {"antelacion": 181},
+            {"antelacion": True},
             {"limite": 101},
             {"pelicula": "Orbit", "pendientes": True},
             {"pelicula": "Orbit", "estrenos": True},
@@ -260,6 +263,49 @@ class Search(unittest.TestCase):
         with self.assertRaises(UsageError):
             planes.search(dict(self.q, agenda=True), self.source, demo=True)
         self.source.nearby.assert_not_called()
+
+    def test_early_arrival_does_not_change_return(self):
+        baseline = self.find()["sesiones"][0]
+        self.assertNotIn("llegar_antes_de", baseline)
+        early = self.find(antelacion=10)["sesiones"][0]
+        self.assertEqual(early["llegar_antes_de"], "2026-12-13T20:20:00+01:00")
+        self.assertEqual(early["salir"], "2026-12-13T20:05:00+01:00")
+        for field in ("ida_min", "inicio", "fin_estimado", "regreso_estimado"):
+            self.assertEqual(early[field], baseline[field])
+        self.assertEqual(self.find(antelacion=10, ocupado=["20:00-20:06"])["sesiones"], [])
+        self.assertEqual(self.find(antelacion=10, ocupado=["20:00-20:05"])["sesiones"], [early])
+        q = dict(self.q, antelacion=10)
+        exact = NOW.replace(hour=19, minute=5)
+        self.assertEqual(planes.search(q, self.source, now=exact)["sesiones"], [early])
+        missed = planes.search(q, self.source, now=exact + timedelta(seconds=1))
+        self.assertEqual(missed["sesiones"], [])
+        self.assertTrue(any("tendrías que haber salido" in msg for msg in missed["avisos"]))
+
+    def test_early_arrival_travel_and_busy_before_start(self):
+        services = Mock()
+        services.travel.return_value = (12, 15)
+        services.free_busy.return_value = []
+        q = dict(PLACE, antelacion=10, modo="transporte", agenda=True)
+        result = planes.search(q, self.source, services=services, now=NOW)
+        (option,) = result["sesiones"]
+        self.assertEqual(option["salir"][11:16], "20:08")
+        self.assertEqual(option["regreso_estimado"][11:16], "22:48")
+        self.assertEqual(services.travel.call_args.args[3], planes.parse_local(DATE, "20:20", MADRID))
+        self.assertEqual(services.free_busy.call_args.args[0], planes.parse_local(DATE, "10:20", MADRID))
+        services.travel.reset_mock()
+        services.free_busy.return_value = [
+            (planes.parse_local(DATE, "20:18", MADRID), planes.parse_local(DATE, "20:23", MADRID))
+        ]
+        result = planes.search(q, self.source, services=services, now=NOW)
+        self.assertEqual(result["sesiones"], [])
+        self.assertTrue(any("franja ocupada" in msg for msg in result["avisos"]))
+        services.travel.assert_not_called()
+
+    def test_early_crosses_midnight(self):
+        self.source.listings.return_value = [dict(SHOW, date="2026-12-14", hour="00:08")]
+        option = self.find(fecha="mañana", antelacion=10)["sesiones"][0]
+        self.assertEqual(option["llegar_antes_de"], "2026-12-13T23:58:00+01:00")
+        self.assertEqual(option["salir"], "2026-12-13T23:43:00+01:00")
 
     def test_calendar_and_route_limit(self):
         self.source.listings.return_value += [dict(SHOW, hour=f"21:{n:02d}") for n in range(1, 8)]

@@ -127,6 +127,12 @@ def parser(cmd: str) -> Parser:
     p.add_argument("--ida", "--outbound", type=int, help="minutos para llegar al cine")
     p.add_argument("--vuelta", "--return", type=int, help="minutos para volver")
     p.add_argument(
+        "--antelacion",
+        "--arrive-early",
+        type=int,
+        help="minutos para estar en el cine antes del pase, de 0 a 180",
+    )
+    p.add_argument(
         "--margen", "--buffer", type=int, help="minutos de anuncios y tráileres (15 por defecto)"
     )
     p.add_argument(
@@ -200,13 +206,22 @@ def render(data, alert=False):
         if data.get("fecha_exportacion_local"):
             print("Exportación local de Letterboxd ·", data["fecha_exportacion_local"])
         for s in data["sesiones"]:
+            note = ""
+            if s.get("fichas_origen"):
+                note = " · 2 fichas, 1 pase confirmado"
+            elif s.get("posible_duplicado"):
+                note = " · posible duplicado"
+            elif s.get("sin_confirmar"):
+                note = " · pase sin confirmar"
             print(
-                f"\n{clock(s['inicio'], day)}  {s['pelicula']} · {s['version'] or 'versión sin confirmar'}"
+                f"\n{clock(s['inicio'], day)}  {s['pelicula']} · {s['version'] or 'versión sin confirmar'}{note}"
             )
             print(f"      {s['cine']} · {s['ciudad']} · {s['km']:.2f} km")
             details = []
             if s["ida_min"] > 0:
                 details.append(f"Salir {clock(s['salir'], day)} ({s['ida_min']} min)")
+            if s.get("llegar_antes_de"):
+                details.append(f"Estar en el cine a las {clock(s['llegar_antes_de'], day)}")
             details.append(f"Fin previsto {clock(s.get('fin_estimado'), day)}")
             if s["vuelta_min"] > 0:
                 details.append(f"Vuelta {clock(s.get('regreso_estimado'), day)} ({s['vuelta_min']} min)")
@@ -215,6 +230,8 @@ def render(data, alert=False):
                 print("      Entradas", s["entrada"])
             elif s.get("url_cartelera"):
                 print("      Cartelera", s["url_cartelera"])
+            elif s.get("fuente_sesion"):
+                print("      Cartelera", s["fuente_sesion"])
         if data["sesiones"]:
             print(f"\nMargen de tráileres y anuncios · {data['margen_min']} min")
     for notice in data.get("avisos", []):

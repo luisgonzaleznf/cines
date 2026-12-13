@@ -188,6 +188,11 @@ class Combined:
             result.notices.append(
                 f"Cobertura parcial. No se pudo consultar la fuente general para {city}."
             )
+        if not releases and planes.key(city) == "salamanca":
+            from .exhibidores import vandyck
+
+            if vandyck.applies(cinemas):
+                vandyck.reconcile(result, day)
         return result
 
 

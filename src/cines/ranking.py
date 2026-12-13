@@ -120,6 +120,18 @@ def difference(session, first):
 def explain(s, criterion):
     hour = datetime.fromisoformat(s["inicio"]).strftime("%H:%M")
     prefix = f"{s['pelicula']} en {s['cine']} a las {hour}. "
+    if s.get("sin_confirmar"):
+        prefix += "Confirma el pase con el cine antes de desplazarte. "
+    if s.get("llegar_antes_de") and s.get("salir"):
+        start = datetime.fromisoformat(s["inicio"])
+
+        def clock(field):
+            when = datetime.fromisoformat(s[field])
+            return when.strftime("%H:%M" if when.date() == start.date() else "%H:%M del %d/%m")
+
+        prefix += f"Sal a las {clock('salir')} para estar en el cine a las {clock('llegar_antes_de')}. "
+        if s.get("regreso_estimado") and criterion != "regreso":
+            prefix += f"Estarías de vuelta hacia las {clock('regreso_estimado')}. "
     group = "las sesiones compatibles"
     if s.get("cumple_preferencia"):
         group = "las sesiones con el formato preferido"

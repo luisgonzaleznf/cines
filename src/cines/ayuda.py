@@ -35,10 +35,12 @@ Cartelera y entradas
   cines watch Madrid "La odisea" --interval 10m
 
 Planifica la salida
-  --busy       Evita una franja ocupada. Puedes repetir la opción.
-  --outbound   Minutos para llegar al cine. Usa --return para la vuelta.
-  --buffer     Minutos de anuncios y tráileres. El valor inicial es 15.
-  --arrive-by  Hora límite para estar de vuelta, incluido el viaje.
+  --busy          Evita una franja ocupada. Puedes repetir la opción.
+  --outbound      Minutos para llegar al cine. Usa --return para la vuelta.
+  --arrive-early  Minutos de antelación para estar ya en el cine.
+  --buffer        Minutos de anuncios y tráileres. El valor inicial es 15.
+  --arrive-by     Hora límite para estar de vuelta, incluido el viaje.
+  --mode          walk, drive o transit con --coords y Google Routes.
 
   cines search Madrid --busy 17:00-19:00 --vose --text
   cines search Bilbao --outbound 15 --return 20 --arrive-by 23:30
@@ -274,7 +276,10 @@ _GROUPS = (
         "Película y horario",
         ("pelicula", "fecha", "desde", "hasta", "time", "vose", "formato", "limite", "estrenos"),
     ),
-    ("Disponibilidad y trayectos", ("ocupado", "ida", "vuelta", "margen", "antes_de", "agenda", "modo")),
+    (
+        "Disponibilidad y trayectos",
+        ("ocupado", "ida", "vuelta", "antelacion", "margen", "antes_de", "agenda", "modo"),
+    ),
     ("Seguimiento", ("interval", "once", "pendientes")),
     ("Taquilla", ("browser", "no_browser")),
     ("Salida y ayuda", ("texto", "json", "demo", "help")),
@@ -297,6 +302,7 @@ _VALUES = {
     "limite": "N",
     "ida": "MIN",
     "vuelta": "MIN",
+    "antelacion": "MIN",
     "margen": "MIN",
     "ocupado": "FRANJA",
     "modo": "MODO",

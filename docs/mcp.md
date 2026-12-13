@@ -1,4 +1,4 @@
-# CINES MCP · 0.5.0
+# CINES MCP · 0.5.1
 
 El programa `cines mcp` habla MCP por entrada y salida estándar. El cliente lo inicia al necesitarlo. Funciona con el mismo perfil que la CLI. No hace falta abrir un puerto ni dejar una terminal abierta.
 
@@ -75,6 +75,7 @@ Las entradas y las respuestas están en español. Las diez primeras herramientas
 - En `compare_sessions`, una diferencia de inicio de +20 representa un pase veinte minutos más tarde. Una diferencia de −1,2 km indica que el cine está 1,2 km más cerca. Los tiempos desconocidos se omiten. Una duración manual de cero minutos se conserva.
 - Para un fin de semana llama una vez por fecha y compara los resultados. Los horarios pertenecen a la zona del cine. Para exigir una vuelta pasada la medianoche utiliza una fecha y hora locales completas.
 - Pasa la disponibilidad como intervalos en `ocupado` sin títulos ni asistentes. Usa `agenda` solo con autorización y Google Calendar configurado. `modo` requiere coordenadas y Google Routes, puede generar costes y tiene un máximo de cinco sesiones con ruta por búsqueda.
+- Para [planificar el viaje con Google Maps](rutas.md), pide a `plan_movie`, `compare_sessions` o `buscar_sesiones` que use `antelacion` en minutos. Por ejemplo, con `{"coords":"40.4168,-3.7038","fecha":"mañana","desde":"19:00","modo":"transporte","antelacion":10,"antes_de":"23:30"}` comprueba `salir`, `llegar_antes_de`, `inicio`, `fin_estimado` y `regreso_estimado`. La antelación adelanta la salida. El margen de anuncios se suma al final.
 
 ### Fichas y tarifas locales
 
@@ -83,6 +84,14 @@ Para Béjar, empieza por `cines_cerca` con `{"ciudad":"Béjar","radio":10}`. Usa
 La [cartelera de Béjar](https://www.multicinesbejar.com/) y [Broadway](https://cbroadway.net/broadway.html) aportan horarios y tarifas. Cuando están disponibles, `fuente_sesion` y `comprobado_en` identifican la verificación. Si no hay `entrada` puedes compartir `url_cartelera` como referencia. Las instalaciones generales de Béjar describen el edificio. Las gafas 3D se desglosan aparte de la tarifa. Consulta [las condiciones](https://www.multicinesbejar.com/precios) de los martes y festivos.
 
 ### Fuentes y límites
+
+Cuando la consulta incluye las dos fichas de Van Dyck en Salamanca, CINES contrasta las sesiones con la [cartelera del cine](https://salamanca.cinesvandyck.com/cartelera). Para autorizar ese contraste en un agente con acceso a red restringido, permite GET por HTTPS a `salamanca.cinesvandyck.com`. La primera consulta puede tardar varios segundos. Se reutilizan las comprobaciones durante 30 minutos.
+
+- Si hay un único pase compatible, `fichas_origen` identifica las dos fichas que lo anunciaban. Ya está contado una sola vez en `total_encontrado`. No vuelvas a sumar las fichas.
+- CINES conserva los pases exclusivos y puede completar horarios de películas identificadas ese día. `fuente_sesion` enlaza la página consultada. Un nuevo horario nunca hereda el enlace de venta de otro pase.
+- Si no se confirma la coincidencia, se conservan los resultados del proveedor. `sin_confirmar` y `posible_duplicado` indican qué debe comprobarse antes de recomendar el pase. Con un filtro que selecciona una sola ficha, se respeta esa selección. Van Dyck Tormes se trata por separado.
+
+### Otros proveedores y condiciones
 
 - [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) aporta la cartelera. `get_releases` solo puede descubrir estrenos etiquetados con pases anunciados dentro del radio y las fechas. `solo_proximos` requiere una fecha de estreno posterior al día local de la consulta. Una preventa puede figurar antes del estreno.
 - `get_cinema` consulta aforo, sonido e información de movilidad reducida por sala en [Princesa](https://www.cinesrenoir.com/cine/cines-princesa/salas/), [Renoir Retiro](https://www.cinesrenoir.com/cine/renoir-retiro/salas/), [Renoir Plaza de España](https://www.cinesrenoir.com/cine/renoir-plaza-de-espana/salas/) y [Renoir Floridablanca](https://www.cinesrenoir.com/cine/renoir-floridablanca/salas/). Es necesario confirmar qué sala corresponde a cada pase.

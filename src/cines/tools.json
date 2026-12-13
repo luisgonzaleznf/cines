@@ -98,6 +98,12 @@
           "recinto_id": {
             "type": "string",
             "description": "Identificador estable de la sede, devuelto por cines_cerca."
+          },
+          "antelacion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180,
+            "description": "Minutos para estar en el cine antes del pase. Por defecto 0. No modifica el fin ni el margen de anuncios."
           }
         },
         "additionalProperties": false
@@ -188,6 +194,40 @@
                 },
                 "comprobado_en": {
                   "type": "string"
+                },
+                "fichas_origen": {
+                  "type": "array",
+                  "description": "Fichas agrupadas en un único pase confirmado por el exhibidor. Cuenta esta opción una vez.",
+                  "minItems": 2,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "cine_id": {
+                        "type": "integer"
+                      },
+                      "cine": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cine_id",
+                      "cine"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "posible_duplicado": {
+                  "type": "boolean",
+                  "description": "Puede aparecer en otra ficha. Conserva las alternativas si no se ha confirmado que sea el mismo pase."
+                },
+                "sin_confirmar": {
+                  "type": "boolean",
+                  "description": "El cine no ha confirmado el horario o la versión del proveedor. Avisa al usuario antes de recomendarlo."
+                },
+                "llegar_antes_de": {
+                  "type": "string",
+                  "description": "Hora límite para estar en el cine con la antelación solicitada. Es un objetivo de llegada, no una garantía de puntualidad."
                 }
               },
               "required": [
@@ -476,6 +516,12 @@
           "recinto_id": {
             "type": "string",
             "description": "Identificador estable de la sede, devuelto por cines_cerca."
+          },
+          "antelacion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180,
+            "description": "Minutos para estar en el cine antes del pase. Por defecto 0. No modifica el fin ni el margen de anuncios."
           }
         },
         "additionalProperties": false
@@ -639,6 +685,40 @@
                 },
                 "comprobado_en": {
                   "type": "string"
+                },
+                "fichas_origen": {
+                  "type": "array",
+                  "description": "Fichas agrupadas en un único pase confirmado por el exhibidor. Cuenta esta opción una vez.",
+                  "minItems": 2,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "cine_id": {
+                        "type": "integer"
+                      },
+                      "cine": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cine_id",
+                      "cine"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "posible_duplicado": {
+                  "type": "boolean",
+                  "description": "Puede aparecer en otra ficha. Conserva las alternativas si no se ha confirmado que sea el mismo pase."
+                },
+                "sin_confirmar": {
+                  "type": "boolean",
+                  "description": "El cine no ha confirmado el horario o la versión del proveedor. Avisa al usuario antes de recomendarlo."
+                },
+                "llegar_antes_de": {
+                  "type": "string",
+                  "description": "Hora límite para estar en el cine con la antelación solicitada. Es un objetivo de llegada, no una garantía de puntualidad."
                 }
               },
               "required": [
@@ -1421,6 +1501,36 @@
                 },
                 "comprobado_en": {
                   "type": "string"
+                },
+                "fichas_origen": {
+                  "type": "array",
+                  "description": "Fichas agrupadas en un único pase confirmado por el exhibidor. Cuenta esta opción una vez.",
+                  "minItems": 2,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "cine_id": {
+                        "type": "integer"
+                      },
+                      "cine": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cine_id",
+                      "cine"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "posible_duplicado": {
+                  "type": "boolean",
+                  "description": "Puede aparecer en otra ficha. Conserva las alternativas si no se ha confirmado que sea el mismo pase."
+                },
+                "sin_confirmar": {
+                  "type": "boolean",
+                  "description": "El cine no ha confirmado el horario o la versión del proveedor. Avisa al usuario antes de recomendarlo."
                 }
               },
               "required": [
@@ -1683,6 +1793,12 @@
           "recinto_id": {
             "type": "string",
             "description": "Identificador estable de la sede, devuelto por cines_cerca."
+          },
+          "antelacion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180,
+            "description": "Minutos para estar en el cine antes del pase. Por defecto 0. No modifica el fin ni el margen de anuncios."
           }
         },
         "additionalProperties": false
@@ -1846,6 +1962,40 @@
                 },
                 "comprobado_en": {
                   "type": "string"
+                },
+                "fichas_origen": {
+                  "type": "array",
+                  "description": "Fichas agrupadas en un único pase confirmado por el exhibidor. Cuenta esta opción una vez.",
+                  "minItems": 2,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "cine_id": {
+                        "type": "integer"
+                      },
+                      "cine": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cine_id",
+                      "cine"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "posible_duplicado": {
+                  "type": "boolean",
+                  "description": "Puede aparecer en otra ficha. Conserva las alternativas si no se ha confirmado que sea el mismo pase."
+                },
+                "sin_confirmar": {
+                  "type": "boolean",
+                  "description": "El cine no ha confirmado el horario o la versión del proveedor. Avisa al usuario antes de recomendarlo."
+                },
+                "llegar_antes_de": {
+                  "type": "string",
+                  "description": "Hora límite para estar en el cine con la antelación solicitada. Es un objetivo de llegada, no una garantía de puntualidad."
                 }
               },
               "required": [

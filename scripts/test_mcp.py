@@ -50,6 +50,7 @@ def check(proc):
             "ocupado": ["17:00-19:00"],
             "ida": 15,
             "vuelta": 20,
+            "antelacion": 10,
             "antes_de": "23:30",
             "criterio": "regreso",
         },
@@ -66,6 +67,7 @@ def check(proc):
         results[name] = data["structuredContent"]
     plans = results["plan_movie"]["sesiones"]
     assert len(plans) == 1 and "T22:53:" in plans[0]["regreso_estimado"], plans
+    assert "T20:05:" in plans[0]["salir"] and "T20:20:" in plans[0]["llegar_antes_de"], plans
     assert results["create_alert"]["instalada"] is False
     assert results["get_ticket_link"]["estado"] == "sin_enlace"
     assert results["get_watchlist"]["hay_mas"] is True
