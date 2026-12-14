@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "./worker.mjs";
 import { calendar, data, Invalid, matchesCinema, sessions, townFor, validate } from "./consulta.mjs";
-import { normalize, page, parseShows } from "./fuentes.mjs";
+import { cacheFor, directory, normalize, page, parseShows } from "./fuentes.mjs";
 import { parseBejar, parseGuide, siteShows } from "./exhibidores.mjs";
 import { reconcile } from "./vandyck.mjs";
 
@@ -262,4 +262,69 @@ test("no traslada al lunes los pases del martes", () => {
   assert.equal(parseBejar(html, site, query()).length, 0);
   assert.equal(parseBejar(html, site, query({ fecha: "mañana" }))[0].hour, "20:30");
   assert.throws(() => parseBejar(html.replace("mar |", "lun |"), site, query()));
+});
+
+test("la caché de cartelera comparte la lectura y aísla los resultados concurrentes", async (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "caches", previous);
+    else delete globalThis.caches;
+  });
+  let stored;
+  const cache = {
+    match: async () => stored?.clone(),
+    put: async (_, response) => {
+      stored = response;
+    },
+  };
+  Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: cache } });
+  const writes = [];
+  const read = cacheFor(origin, { waitUntil: (p) => writes.push(p) });
+  let calls = 0;
+  const readOnce = () =>
+    read("salas-prueba", 900, async () => {
+      calls++;
+      return [{ id: 8, nombre: "Mirador" }];
+    });
+  const [a, b] = await Promise.all([readOnce(), readOnce()]);
+  a[0].nombre = "A";
+  assert.equal(b[0].nombre, "Mirador");
+  b[0].nombre = "B";
+  await Promise.all(writes);
+  assert.equal((await readOnce())[0].nombre, "Mirador");
+  assert.equal(calls, 1);
+});
+
+test("cines_cerca conserva homónimos y distingue la dirección y el radio", async () => {
+  const target = data.venues.find((v) => v.adaptador === "bejar");
+  const near = { ...target, id: 81, distancia_km: 1.5 };
+  const rows = [
+    near,
+    { ...near, id: 82, direccion: "Calle de las Flores, 1" },
+    { ...near, id: 83, codigo_postal: "37001" },
+    { ...near, id: 84, codigo_postal: "37001", distancia_km: 4.1 },
+    { ...near, id: 85, localidad_nombre: "Barcelona" },
+  ];
+  const q = validate("cines_cerca", { ciudad: "Béjar", radio: 4 }, false, now);
+  const area = await directory(q, async () => rows, []);
+  assert.deepEqual(area.map((x) => x.id).sort(), [target.id, 82, 83].sort());
+});
+
+test("las consultas sucesivas no comparten fecha, zona, título ni filtro", () => {
+  const winter = Date.parse("2026-12-13T23:30Z");
+  const summer = Date.parse("2027-06-02T22:30Z");
+  const show = { id: site.id, title: "El faro", original: "Lighthouse", film: 1, hour: "20:00" };
+  for (const [ciudad, t, pelicula, n, expected] of [
+    ["Madrid", winter, "faro", 1, "2026-12-14T20:00:00+01:00"],
+    ["Las Palmas", summer, "light", 1, "2027-06-03T20:00:00+01:00"],
+    ["Madrid", summer, "Niño", 0, null],
+    ["Las Palmas", winter, "El faro", 1, "2026-12-14T20:00:00Z"],
+    ["Madrid", summer, "faro", 1, "2027-06-03T20:00:00+02:00"],
+  ]) {
+    const fecha = ciudad === "Las Palmas" ? "mañana" : "hoy";
+    const q = validate("buscar_sesiones", { ciudad, fecha, pelicula }, false, t);
+    const result = sessions(q, [show], [site], []);
+    assert.equal(result.total_encontrado, n);
+    assert.equal(result.sesiones[0]?.inicio ?? null, expected);
+  }
 });

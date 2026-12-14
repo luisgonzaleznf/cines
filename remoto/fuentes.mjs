@@ -62,7 +62,9 @@ export function cacheFor(origin, ctx) {
       const result = await task;
       const response = Response.json(result, { headers: { "Cache-Control": "public, max-age=" + ttl } });
       ctx.waitUntil(cache.put(request, response).catch(() => {}));
-      return structuredClone(result);
+      // Response.json ya ha serializado el resultado. Solo los lectores concurrentes
+      // necesitan una copia independiente del objeto que acaba de devolver load().
+      return result;
     } catch (error) {
       // Reducir reintentos ante un fallo o límite del origen.
       const ttl = error.retryAfter || 30;
@@ -178,10 +180,18 @@ function allowedTown(town, city, radius) {
 }
 
 const km = (d) => Math.round(d * 1000) / 1000;
+const local = new Map(data.venues.map((v) => [v.id, v]));
+const localNames = new Map();
+for (const v of data.venues) {
+  if (v.estado === "cerrado") continue;
+  const label = key(v.nombre);
+  if (!localNames.has(label)) localNames.set(label, []);
+  localNames.get(label).push(v);
+}
 export async function directory(q, cached, notices) {
   const { town, radio } = q;
   const nearby = new Map();
-  const local = new Map(data.venues.map((v) => [v.id, v]));
+  const places = new Map();
   for (const v of data.venues) {
     if (v.estado === "cerrado" || !Number.isFinite(v.lat)) continue;
     const d = distance(town, v);
@@ -247,23 +257,19 @@ export async function directory(q, cached, notices) {
     notices.push("Se han omitido fichas antiguas por cierre o cambio de operador confirmado.");
   if (rows.length === 50) notices.push("El directorio general devuelve como máximo 50 cines cercanos.");
   for (const row of rows) {
+    if (!row || row.distancia_km > radio || local.has(row.id) || nearby.has(row.id)) continue;
+    const city = row.localidad_nombre;
+    if (!places.has(city)) places.set(city, allowedTown(town, city, radio));
+    if (!places.get(city)) continue;
     if (
-      !row ||
-      row.distancia_km > radio ||
-      local.has(row.id) ||
-      nearby.has(row.id) ||
-      !allowedTown(town, row.localidad_nombre, radio)
-    )
-      continue;
-    if (
-      data.venues.some(
-        (v) =>
-          v.estado !== "cerrado" &&
-          key(v.nombre) === key(row.nombre) &&
-          key(v.localidad_nombre) === key(row.localidad_nombre) &&
-          key(v.direccion) === key(row.direccion) &&
-          v.codigo_postal === row.codigo_postal,
-      )
+      localNames
+        .get(key(row.nombre))
+        ?.some(
+          (v) =>
+            key(v.localidad_nombre) === key(row.localidad_nombre) &&
+            key(v.direccion) === key(row.direccion) &&
+            v.codigo_postal === row.codigo_postal,
+        )
     )
       continue;
     nearby.set(row.id, { ...row, distancia_km: km(row.distancia_km) });

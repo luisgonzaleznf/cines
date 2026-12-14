@@ -106,11 +106,21 @@ const minute = 60000;
 const day = 86400000;
 export const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+// Solo se comparten formateadores de las dos zonas y el orden alfabético.
+// Las fechas y los filtros se calculan de nuevo en cada petición.
+const formats = new Map(
+  ["Europe/Madrid", "Atlantic/Canary"].map((timeZone) => [
+    timeZone,
+    new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "shortOffset" }),
+  ]),
+);
+const alphabet = new Intl.Collator("es");
 export function calendar(ine, now) {
   const island = /^(35|38)/.test(ine);
   const zone = island ? "Atlantic/Canary" : "Europe/Madrid";
-  const fmt = new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "shortOffset" });
+  const fmt = formats.get(zone);
   const memo = new Map();
+  const stamps = new Map();
   function offset(ms) {
     const h = Math.floor(ms / 3600000);
     if (!memo.has(h)) {
@@ -122,8 +132,11 @@ export function calendar(ine, now) {
     return memo.get(h);
   }
   function stamp(ms) {
+    if (stamps.has(ms)) return stamps.get(ms);
     const n = offset(ms);
-    return new Date(ms + n * 3600000).toISOString().slice(0, 19) + (n ? `+0${n}:00` : "Z");
+    const iso = new Date(ms + n * 3600000).toISOString().slice(0, 19) + (n ? `+0${n}:00` : "Z");
+    stamps.set(ms, iso);
+    return iso;
   }
   function local(date, time) {
     if (!clock.test(time) || !/^\d{4}-\d\d-\d\d$/.test(date)) return null;
@@ -170,6 +183,7 @@ export function validate(name, args, isGet = false, now = Date.now()) {
   }
   if (!q.ciudad) throw new Invalid("Indica la ciudad.");
   const town = townFor(q.ciudad);
+  if (name === "cines_cerca") return { ...q, name, town };
   const cal = calendar(town.ine, now);
   const value = key(q.fecha ?? "hoy");
   const date = value === "hoy" ? cal.today : value === "manana" ? cal.plus(1) : q.fecha;
@@ -190,7 +204,7 @@ export function validate(name, args, isGet = false, now = Date.now()) {
   const tags = q.formato ? q.formato.split(",").map(key) : [];
   if (tags.some((t) => !["vose", "imax", "4dx", "dolby", "doblada", "3d"].includes(t)))
     throw new Invalid("Formato desconocido. Usa VOSE, IMAX, 4DX, Dolby, 3D o doblada.");
-  return { ...q, name, town, cal, date, now, tags };
+  return { ...q, name, town, cal, date, now, tags, titleKey: key(q.pelicula) };
 }
 
 export function matchesCinema(row, filter) {
@@ -214,7 +228,10 @@ export function matchesCinema(row, filter) {
 
 export function passes(q, x) {
   if ((q.desde && x.hour < q.desde) || (q.hasta && x.hour > q.hasta)) return false;
-  if (q.pelicula && ![x.title, x.original].some((t) => key(t).includes(key(q.pelicula)))) return false;
+  if (q.pelicula) {
+    const wanted = q.titleKey ?? key(q.pelicula);
+    if (!key(x.title).includes(wanted) && !key(x.original).includes(wanted)) return false;
+  }
   if (q.tags.length) {
     const labels = key(x.version)
       .replace(/\bv o s e\b/g, "vose")
@@ -263,7 +280,7 @@ export function sessions(q, rows, cinemas, notices) {
       a.start - b.start ||
       a.site.distancia_km - b.site.distancia_km ||
       a.site.id - b.site.id ||
-      a.x.title.localeCompare(b.x.title, "es"),
+      alphabet.compare(a.x.title, b.x.title),
   );
   const stamp = q.cal.stamp;
   const items = valid.slice(q.inicio, q.inicio + q.limite).map(({ x, site, start, depart, end }) => {
