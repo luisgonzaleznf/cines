@@ -1,5 +1,14 @@
 // Adaptador público de lectura. Sin perfiles, OAuth, discos o credenciales.
-import { data, Invalid, Unavailable, tools, validate, isObject, sessions } from "./consulta.mjs";
+import {
+  data,
+  Invalid,
+  Unavailable,
+  tools,
+  validate,
+  isObject,
+  sessions,
+  screeningKey,
+} from "./consulta.mjs";
 import { postOnly } from "./contrato.mjs";
 import { movie, releases, selected, through, ticket } from "./catalogo.mjs";
 import { facilities, prices } from "./salas.mjs";
@@ -136,7 +145,7 @@ export async function consult(q, cached) {
   if (detail) {
     const versions = [...new Set(available.map((s) => s.version).filter(Boolean))].sort();
     if (versions.length) out.versiones_publicadas = versions;
-    if (confirmed) out.sesiones_publicadas = available.length;
+    if (confirmed) out.sesiones_publicadas = new Set(available.map((x) => screeningKey(x, x.hour))).size;
     return { ...out, ...(await facilities(cinemas[0], cached, notices)) };
   }
   if (!q.ida && !q.vuelta && !q.modo && q.name !== "get_ticket_link")

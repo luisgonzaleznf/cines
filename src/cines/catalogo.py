@@ -52,7 +52,7 @@ def cinema(app: App, q: dict) -> dict:
     else:
         shows = [s for s in rows if s["cinema_id"] == selected["id"] and s["date"] == day]
         if selected["id"] not in getattr(rows, "unconfirmed", ()):
-            out["sesiones_publicadas"] = len(shows)
+            out["sesiones_publicadas"] = len({planes.show_key(s) for s in shows})
         formats = sorted({s["version"] for s in shows if s.get("version")})
         if formats:
             out["versiones_publicadas"] = formats
@@ -188,7 +188,7 @@ def releases(app: App, q: dict) -> dict:
                 start = planes.parse_local(row["date"], row["hour"], now.tzinfo)
             except ValueError:
                 continue
-            key = (mid, cid, start, row.get("version", ""))
+            key = planes.show_key(row)
             if start.timestamp() < now.timestamp() or key in seen:
                 continue
             seen.add(key)

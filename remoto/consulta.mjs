@@ -302,6 +302,12 @@ function explain(s, q) {
   return msg + "Entre " + options + ", es la del cine más cercano, a " + s.km + " km.";
 }
 
+// Separar los pases simultáneos antes de paginar o recomendar una entrada.
+// Únicamente se utilizan URL previamente validadas por el adaptador de origen.
+export function screeningKey(x, start) {
+  return JSON.stringify([x.id, x.film, x.title, start, x.version || "", x.room || "", x.ticket || ""]);
+}
+
 export function sessions(q, rows, cinemas, notices) {
   const byId = new Map(cinemas.map((c) => [c.id, c]));
   const times = new Map(),
@@ -345,7 +351,7 @@ export function sessions(q, rows, cinemas, notices) {
       overlap++;
       continue;
     }
-    const ident = JSON.stringify([x.id, x.film, x.title, start, x.version, x.room || ""]);
+    const ident = screeningKey(x, start);
     if (seen.has(ident)) continue;
     seen.add(ident);
     const preferred = planning && q.preferred.length > 0 && hasTags(x.version, q.preferred);
@@ -365,6 +371,10 @@ export function sessions(q, rows, cinemas, notices) {
   if (overlap) notices.push("Se han omitido " + overlap + " pases por coincidir con una franja ocupada.");
   if (missingRoute)
     notices.push("Se han omitido " + missingRoute + " pases sin trayecto facilitado por el agente.");
+  if (valid.some((v) => v.x.durationConflict))
+    notices.push(
+      "La duración de la ficha del cine difiere de la del proveedor. El fin estimado usa la del cine.",
+    );
   if (valid.some((v) => v.x.refs))
     notices.push("Los pases confirmados por Van Dyck Salamanca en ambas fichas se cuentan una vez.");
   if (valid.some((v) => v.x.unverified && v.x.id !== 16988770))
@@ -383,7 +393,9 @@ export function sessions(q, rows, cinemas, notices) {
       a.site.distancia_km - b.site.distancia_km ||
       a.site.id - b.site.id ||
       alphabet.compare(a.x.title, b.x.title) ||
-      alphabet.compare(a.x.version ?? "", b.x.version ?? ""),
+      alphabet.compare(a.x.version ?? "", b.x.version ?? "") ||
+      alphabet.compare(a.x.room ?? "", b.x.room ?? "") ||
+      (a.x.ticket || "").localeCompare(b.x.ticket || "", "en"),
   );
   const stamp = q.cal.stamp;
   const items = valid
@@ -404,6 +416,7 @@ export function sessions(q, rows, cinemas, notices) {
       if (planning && q.knownOut && q.knownBack) out.trayecto_min = ida + vuelta;
       if (planning && q.preferred.length) out.cumple_preferencia = preferred;
       if (x.film) out.pelicula_id = x.film;
+      if (x.room) out.sala = x.room;
       if (q.antelacion) out.llegar_antes_de = stamp(start - q.antelacion * minute);
       if (end) {
         out.duracion_min = x.minutes;

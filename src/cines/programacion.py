@@ -154,6 +154,21 @@ def _alternate(provider, official):
     )
 
 
+def _agreement(left, right, fields=("version", "room", "url")):
+    """Cuenta coincidencias explícitas. Una contradicción impide atribuir una entrada."""
+    score = 0
+    for field in fields:
+        a, b = left.get(field), right.get(field)
+        if not a or not b:
+            continue
+        if field == "version":
+            a, b = (planes.key(x).replace("v o s e", "vose") for x in (a, b))
+        if str(a) != str(b):
+            return -1
+        score += 1
+    return score
+
+
 def merge(rows, local, cinema_id, notices):
     """Solo enriquecer si hay un pase único, mismo cine, fecha, título y hora."""
 
@@ -162,12 +177,26 @@ def merge(rows, local, cinema_id, notices):
 
     existing = {}
     slots = {}
+    seen = set()
+    distinct = []
     for row in rows:
         if row["cinema_id"] == cinema_id:
+            # Una fila repetida del proveedor no representa dos candidatas
+            # para el cruce con las versiones que distingue el exhibidor.
+            slot = planes.show_key(row)
+            if slot in seen:
+                continue
+            seen.add(slot)
             existing.setdefault(identity(row), []).append(row)
             slots.setdefault(identity(row)[:2], []).append(row)
+        distinct.append(row)
+    if len(distinct) != len(rows):
+        rows[:] = distinct
     matched = set()
-    local_titles = {identity(r) for r in local}
+    local = list({planes.show_key(r): r for r in local}.values())
+    local_titles = {}
+    for row in local:
+        local_titles.setdefault(identity(row), []).append(row)
     for official in local:
         matches = existing.get(identity(official), [])
         if not matches:
@@ -181,14 +210,42 @@ def merge(rows, local, cinema_id, notices):
         if not matches:
             rows.append(official)
             continue
-        if len(matches) > 1:
+        variants = local_titles[identity(official)]
+        pairs = [(_agreement(r, official), r) for r in matches]
+        best = max(score for score, _ in pairs)
+        compatible = [r for score, r in pairs if score == best]
+        conflict = (
+            best < 0
+            and len(matches) == len(variants) == 1
+            and _agreement(matches[0], official, ("room", "url")) >= 0
+        )
+        if best < 0 and not conflict:
+            rows.append(official)
+            continue
+        if len(compatible) > 1:
             notices.append(
                 "Se mantienen las distintas versiones o salas del proveedor para un mismo horario."
             )
             continue
-        old = matches[0]
+        old = compatible[0]
         if id(old) in matched:
             rows.append(official)
+            continue
+        scores = [_agreement(old, r) for r in variants]
+        if best < max(scores):
+            rows.append(official)
+            continue
+        if scores.count(best) > 1:
+            # Un pase genérico no permite atribuir su entrada a la primera
+            # variante que aparezca en la ficha del cine.
+            if old in rows:
+                rows.remove(old)
+            rows.append(official)
+            if (
+                warning
+                := "Hay varios pases del cine para un horario sin identificar. Comprueba las entradas con el cine."
+            ) not in notices:
+                notices.append(warning)
             continue
         matched.add(id(old))
         if old.get("year") and official.get("year") and old["year"] != official["year"]:
@@ -200,15 +257,11 @@ def merge(rows, local, cinema_id, notices):
             old.clear()
             old.update(official)
             continue
-        if (
-            old.get("version")
-            and official.get("version")
-            and planes.key(old["version"]) != planes.key(official["version"])
-        ):
+        if conflict:
             notices.append("Versiones contradictorias para una sesión. Consulta la web del cine.")
             old.update(version="", url="")
         else:
             old["version"] = official.get("version") or old.get("version", "")
-        for field in ("minutes", "original", "year", "source_url", "checked"):
+        for field in ("minutes", "original", "year", "room", "source_url", "checked"):
             if official.get(field):
                 old[field] = official[field]

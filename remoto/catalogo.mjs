@@ -1,5 +1,5 @@
 // Herramientas de lectura que no requieren identidad ni recursos del usuario.
-import { Invalid, isObject, isoDay, key, matchesCinema } from "./consulta.mjs";
+import { Invalid, isObject, isoDay, key, matchesCinema, screeningKey } from "./consulta.mjs";
 import { check, movieDetails, text } from "./fuentes.mjs";
 import { visible } from "./exhibidores.mjs";
 
@@ -72,7 +72,7 @@ export function releases(q, rows, notices) {
     if (!horas.has(k)) horas.set(k, q.cal.local(date, r.hour));
     const start = horas.get(k);
     if (start === null || start < q.now) continue;
-    const token = [r.film, r.id, start, r.version].join("|");
+    const token = screeningKey(r, start);
     if (seen.has(token)) continue;
     seen.add(token);
     const film = films.get(r.film) ?? {

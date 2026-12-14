@@ -216,7 +216,8 @@ def render(data, alert=False):
             print(
                 f"\n{clock(s['inicio'], day)}  {s['pelicula']} · {s['version'] or 'versión sin confirmar'}{note}"
             )
-            print(f"      {s['cine']} · {s['ciudad']} · {s['km']:.2f} km")
+            room = f" · Sala {s['sala']}" if s.get("sala") else ""
+            print(f"      {s['cine']}{room} · {s['ciudad']} · {s['km']:.2f} km")
             details = []
             if s["ida_min"] > 0:
                 details.append(f"Salir {clock(s['salir'], day)} ({s['ida_min']} min)")

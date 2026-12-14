@@ -161,6 +161,21 @@ def _listings(q: dict, source: Source, cities: list[str], date: str, notices: li
     return rows
 
 
+def show_key(show: dict) -> tuple:
+    """Un horario puede tener varias versiones, salas o entradas distintas."""
+    hour = show.get("hour", "")
+    return (
+        show["cinema_id"],
+        show.get("film_id", 0),
+        show.get("title", ""),
+        show["date"],
+        hour + ":00" if len(hour) == 5 else hour,
+        show.get("version", ""),
+        str(show.get("room") or ""),
+        show.get("url") or "",
+    )
+
+
 @dataclass
 class _Candidate:
     show: dict
@@ -175,6 +190,8 @@ class _Candidate:
             self.cinema["id"],
             self.show["title"],
             self.show.get("version", ""),
+            str(self.show.get("room") or ""),
+            self.show.get("url") or "",
         )
 
     def session(self, out: int, back: int, leave: datetime, arrival: datetime | None) -> dict:
@@ -193,6 +210,8 @@ class _Candidate:
         }
         if self.cinema.get("recinto_id"):
             row["recinto_id"] = self.cinema["recinto_id"]
+        if self.show.get("room"):
+            row["sala"] = str(self.show["room"])
         if self.cinema.get("url_cartelera"):
             row["url_cartelera"] = self.cinema["url_cartelera"]
         if self.show.get("source_url"):
@@ -251,14 +270,7 @@ def _candidates(
             or (rules.latest and start > rules.latest)
         ):
             continue
-        slot = (
-            cinema["id"],
-            show.get("film_id", 0),
-            show["title"],
-            start,
-            version,
-            show.get("room", ""),
-        )
+        slot = show_key(show)
         if slot in seen:
             continue
         seen.add(slot)

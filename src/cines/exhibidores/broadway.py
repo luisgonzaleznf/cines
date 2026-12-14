@@ -82,7 +82,7 @@ def _film(cell, week: list[date], year: int, minutes: int) -> list[dict]:
         release = next((d for d in week if d.day == int(m[1]) and MONTHS[d.month - 1] == m[2]), None)
         if not release:
             raise SchemaError("Estreno sin fecha verificable en la semana de Broadway.")
-    default = None
+    default = []
     exceptions = {}
     excluded = set()
     for line in lines:
@@ -97,14 +97,10 @@ def _film(cell, week: list[date], year: int, minutes: int) -> list[dict]:
         label = label.removesuffix(" vose")
         showtimes = [(t.strip(), version) for t in m[2].split("-")]
         if label == "sesiones":
-            if default is not None:
-                raise SchemaError("Bloques horarios incompatibles en Broadway.")
-            default = showtimes
+            default.extend(showtimes)
         else:
             for weekday in _weekdays(label):
-                if weekday in exceptions:
-                    raise SchemaError("Horarios específicos solapados en Broadway.")
-                exceptions[weekday] = showtimes
+                exceptions.setdefault(weekday, []).extend(showtimes)
     if not default and not exceptions:
         raise SchemaError("Película sin horarios en Broadway.")
     # Los horarios de un día concreto sustituyen al general, incluso si hay menos pases.
@@ -122,7 +118,7 @@ def _film(cell, week: list[date], year: int, minutes: int) -> list[dict]:
         )
         for day in week
         if day.weekday() not in excluded and (not release or day >= release)
-        for hour, version in exceptions.get(day.weekday(), default or [])
+        for hour, version in exceptions.get(day.weekday(), default)
     ]
 
 

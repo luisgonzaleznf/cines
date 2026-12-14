@@ -68,12 +68,10 @@ function filmLines(cell, first, last, date) {
     const times = match[2].split(/\s*-\s*/).map((hour) => ({ title, hour, version, release }));
     const dayLabel = label.replace(/ vose$/, "");
     if (dayLabel === "sesiones") {
-      check(!common);
-      common = times;
+      common = (common ?? []).concat(times);
     } else
       for (const wd of weekdays(dayLabel)) {
-        check(!custom.has(wd));
-        custom.set(wd, times);
+        custom.set(wd, (custom.get(wd) ?? []).concat(times));
       }
   }
   check(common || custom.size);
@@ -135,12 +133,32 @@ export function mergeSchedule(rows, web, notices) {
   const matches = new Set(),
     local = rows.filter((x) => x.id === 610);
   const keys = new Set(web.map((x) => x.hour + " " + key(x.title)));
-  for (const ref of web) {
+  const ver = (x) =>
+    key(x.version)
+      .replace(/^v o s e$/, "vose")
+      .replace(/^doblado$/, "doblada");
+  const byVersion = (ref) =>
+    local.some(
+      (x) => x.hour === ref.hour && key(x.title) === key(ref.title) && ref.version && ver(x) === ver(ref),
+    );
+  for (const ref of [...web].sort((a, b) => Number(byVersion(b)) - Number(byVersion(a)))) {
     const same = local.filter((x) => x.hour === ref.hour && !matches.has(x));
     let candidates = same.filter((x) => key(x.title) === key(ref.title));
     if (!candidates.length) {
       const other = same.filter((x) => !keys.has(x.hour + " " + key(x.title)) && alternate(x, ref));
       if (other.length === 1) candidates = other;
+    }
+    for (const field of ["version", "room"]) {
+      if (!ref[field]) continue;
+      const value = (x) => (field === "version" ? ver(x) : x.room);
+      const exact = candidates.filter((x) => value(x) === value(ref));
+      if (exact.length) candidates = exact;
+      else if (
+        candidates.length > 1 ||
+        web.some((r) => r !== ref && r.hour === ref.hour && key(r.title) === key(ref.title))
+      ) {
+        candidates = candidates.filter((x) => !value(x));
+      }
     }
     if (!candidates.length) {
       rows.push(ref);
@@ -153,13 +171,19 @@ export function mergeSchedule(rows, web, notices) {
     const orig = candidates[0];
     matches.add(orig);
     const idx = rows.indexOf(orig);
+    const variants = web.filter((r) => r.hour === ref.hour && key(r.title) === key(ref.title));
+    if (!orig.version && variants.length > 1 && new Set(variants.map(ver)).size > 1) {
+      rows[idx] = ref;
+      notices.push("Un horario tiene varias versiones. Comprueba la entrada con el cine.");
+      continue;
+    }
     if (orig.year && orig.year !== ref.year) {
       notices.push("Años distintos entre fuentes. Se conserva el pase del cine sin mezclar entradas.");
       rows[idx] = ref;
       continue;
     }
     const item = { ...orig, minutes: ref.minutes, year: ref.year, source, checked: ref.checked };
-    if (orig.version && ref.version && key(orig.version) !== key(ref.version)) {
+    if (orig.version && ref.version && ver(orig) !== ver(ref)) {
       notices.push("Versiones contradictorias para una sesión. Consulta la web del cine.");
       item.version = "";
       delete item.ticket;

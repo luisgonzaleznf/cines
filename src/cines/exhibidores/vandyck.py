@@ -132,15 +132,22 @@ def parse_film(html, slug, title):
             token = start.date().isoformat(), start.strftime("%H:%M")
             counts[token] += 1
             _require(token in visible)
-            # Dos sesiones del mismo título a la misma hora no autorizan la fusión.
-            if len(visible[token]) != 1:
-                continue
-            version, active = visible[token][0]
+            candidates = visible[token]
+            if len(candidates) != 1:
+                # El orden del JSON puede diferir del orden en pantalla.
+                sub = key(item.get("subtitleLanguage", ""))
+                dubbed = key(item.get("inLanguage", "")) == "castellano" and not sub
+                label = "VOSE" if sub == "castellano" else "Doblada" if dubbed else ""
+                candidates = [pair for pair in candidates if label and pair[0] == label]
+                if len(candidates) != 1:
+                    continue
+            version, active = candidates[0]
             if version == "VOSE":
                 _require(key(item.get("subtitleLanguage", "")) == "castellano")
             if active and item.get("offers", {}).get("availability") == "https://schema.org/InStock":
                 events.append(dict(date=token[0], hour=token[1], version=version))
         _require(counts == {k: len(v) for k, v in visible.items()})
+        _require(len({(e["date"], e["hour"], e["version"]) for e in events}) == len(events))
         return dict(
             title=title,
             original=original,
@@ -220,14 +227,27 @@ def _can_group(rows, event):
 def _merge(rows, day, verified):
     groups = defaultdict(list)
     output = []
+    events = {}
+    versions = defaultdict(set)
+    if verified:
+        for event in verified["events"]:
+            if event["date"] == day:
+                hour, version = event["hour"], _version(event["version"])
+                events[hour, version] = event
+                versions[hour].add(version)
     for row in rows:
         if not _HOUR.fullmatch(row["hour"]):
             output.append(dict(row, unverified=True))
             continue
-        groups[row["hour"][:5]].append(row)
-    events = {e["hour"]: e for e in verified["events"] if e["date"] == day} if verified else {}
-    for hour, group in groups.items():
-        event = events.pop(hour, None)
+        hour = row["hour"][:5]
+        options = versions[hour]
+        version = _version(row.get("version", ""))
+        if len(options) > 1 and not version:
+            # Sin versión no se puede atribuir una entrada a un pase simultáneo.
+            continue
+        groups[hour, version if len(options) > 1 else next(iter(options), "")].append(row)
+    for slot, group in groups.items():
+        event = events.pop(slot, None)
         if event and len(group) == 1 and _compatible(group[0], event):
             output.append(_confirmed(group[0], verified, event))
         elif event and _can_group(group, event):
@@ -320,8 +340,20 @@ def reconcile(rows, day):
     for row in selected:
         groups[_title(row, index)].append(row)
     others = [r for r in rows if r["cinema_id"] not in NAMES or r["date"] != day]
+    duration_differs = False
     for name, batch in groups.items():
-        others.extend(_merge(batch, day, verified.get(name)))
+        film = verified.get(name)
+        merged = _merge(batch, day, film)
+        others.extend(merged)
+        if film and any(r.get("source_url") == film["url"] for r in merged):
+            duration_differs |= any(
+                bool(r.get("minutes")) and r["minutes"] != film["minutes"] for r in batch
+            )
+    if duration_differs and hasattr(rows, "notices"):
+        rows.notices.append(
+            "La duración de alguna película de Van Dyck Salamanca difiere de la cartelera general. "
+            "La hora de fin se estima con la duración publicada en la ficha del cine."
+        )
     rows[:] = others
 
 

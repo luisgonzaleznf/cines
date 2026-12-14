@@ -155,6 +155,25 @@ def broadway_page(*films):
 
 
 class BroadwayTest(unittest.TestCase):
+    def test_simultaneous_versions_on_regular_and_exception_days(self):
+        page = broadway_page(
+            (
+                "Primera",
+                "Sesiones: 18:00",
+                "Sesiones VOSE: 18:00",
+                "Martes: 22:00",
+                "Martes VOSE: 22:00",
+                "Martes VOSE: 22:00",
+            )
+        )
+        rows = broadway.parse_schedule(page, TODAY)
+        self.assertEqual(len(rows), 14)
+        for day, hour in (("2026-12-14", "18:00:00"), ("2026-12-15", "22:00:00")):
+            self.assertCountEqual(
+                [(r["hour"], r["version"]) for r in rows if r["date"] == day],
+                [(hour, ""), (hour, "VOSE")],
+            )
+
     def test_day_overrides_and_release(self):
         html = broadway_page(
             (

@@ -170,6 +170,15 @@ class VanDyck(unittest.TestCase):
         self.raw.listings.return_value[0]["version"] = "V.O.S.E."
         self.assertEqual(self.app.find(dict(PLACE, formato="VOSE"))["total_encontrado"], 1)
 
+    def test_duration_warning_only_when_confirmed_values_differ(self):
+        for minutes, expected in ((92, 1), (94, 0), (0, 0)):
+            with self.subTest(minutes=minutes):
+                for row in self.raw.listings.return_value:
+                    row["minutes"] = minutes
+                result = self.app.find(PLACE)
+                self.assertEqual(result["sesiones"][0]["duracion_min"], 94)
+                self.assertEqual(sum("difiere de la cartelera" in x for x in result["avisos"]), expected)
+
     def test_only_one_route_per_confirmed_pair(self):
         self.app.services = Mock()
         self.app.services.travel.return_value = (15, 20)
@@ -184,6 +193,20 @@ class VanDyck(unittest.TestCase):
     def test_more_than_one_official_showing(self):
         self.info = page(("20:10", "20:10"))
         self.assertEqual(self.app.find(PLACE)["total_encontrado"], 2)
+
+    def test_simultaneous_versions_are_distinct_and_keep_only_exact_tickets(self):
+        self.info = (
+            page(("20:10", "20:10"))
+            .replace('"subtitleLanguage": "Castellano"', '"inLanguage": "Castellano"', 1)
+            .replace("<small>VOSE</small>", "<small>Doblada</small>", 1)
+        )
+        self.raw.listings.return_value[0]["url"] = TICKET.replace("fake", "unspecified")
+        items = self.app.find(PLACE)["sesiones"]
+        self.assertEqual(len(items), 2)
+        self.assertEqual(
+            {x["version"]: x.get("entrada") for x in items}, {"Doblada": None, "VOSE": TICKET}
+        )
+        self.assertFalse(any(x.get("fichas_origen") or x.get("sin_confirmar") for x in items))
 
     def test_other_date_or_stale_session(self):
         self.info = page(("19:00",))

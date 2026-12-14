@@ -23,10 +23,9 @@ export function parseIndex(html) {
   check(area);
   const links = new Map();
   for (const article of area.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)) {
-    const link =
-      /<a href="\/([a-z0-9-]{1,120})" class="group">[\s\S]*?<figcaption>\s*<h2>([^<]+)<\/h2>/.exec(
-        article[1],
-      );
+    const link = /<a href="\/([a-z0-9-]{1,120})" class="group">[\s\S]*?<figcaption>\s*<h2>([^<]+)<\/h2>/.exec(
+      article[1],
+    );
     check(link);
     const title = key(visible(link[2]));
     check(title);
@@ -83,11 +82,23 @@ export function parseFilm(html, slug, name, q) {
       ms = q.cal.local(q.date, hour);
     check(ms !== null && Date.parse(e.startDate) === ms && found.has(hour));
     counts.set(hour, (counts.get(hour) ?? 0) + 1);
-    const entries = found.get(hour);
-    if (entries.length !== 1) continue;
+    let entries = found.get(hour);
+    if (entries.length > 1) {
+      // La web y JSON-LD pueden ordenar de forma distinta las versiones simultáneas.
+      const sub = key(e.subtitleLanguage);
+      const label =
+        sub === "castellano" ? "VOSE" : !sub && key(e.inLanguage) === "castellano" ? "Doblada" : "";
+      entries = entries.filter((entry) => label && entry.version === label);
+      if (entries.length !== 1) continue;
+    }
     const { version, active } = entries[0];
     check(version !== "VOSE" || key(e.subtitleLanguage) === "castellano");
-    if (active && e.offers?.availability === "https://schema.org/InStock") events[hour] = version;
+    if (active && e.offers?.availability === "https://schema.org/InStock") {
+      const versions = events[hour] ?? [];
+      check(!versions.includes(version));
+      versions.push(version);
+      events[hour] = versions;
+    }
   }
   for (const [hour, group] of found) check(counts.get(hour) === group.length);
   return {
@@ -134,15 +145,26 @@ export function reconcile(rows, checked) {
   for (const [name, group] of groups(rows, index)) {
     const info = index.get(name);
     const confirmed = info && sameTitle(group, info);
-    const events = new Map(confirmed ? Object.entries(info.events) : []);
+    const events = new Map(),
+      versions = new Map();
+    if (confirmed) {
+      for (const [hour, group] of Object.entries(info.events)) {
+        const options = Array.isArray(group) ? group : [group];
+        versions.set(hour, options);
+        for (const version of options) events.set(hour + "|" + words(version), { hour, version });
+      }
+    }
     const times = new Map();
     for (const row of group) {
-      if (!times.has(row.hour)) times.set(row.hour, []);
-      times.get(row.hour).push(row);
+      const options = versions.get(row.hour) || [];
+      if (options.length > 1 && !words(row.version)) continue;
+      const slot = row.hour + "|" + words(options.length > 1 ? row.version : options[0]);
+      if (!times.has(slot)) times.set(slot, []);
+      times.get(slot).push(row);
     }
-    for (const [hour, matches] of times) {
+    for (const [slot, matches] of times) {
       const both = pair(matches),
-        version = events.get(hour);
+        version = events.get(slot)?.version;
       const unique =
         matches.length === 1 ||
         (both &&
@@ -151,12 +173,13 @@ export function reconcile(rows, checked) {
           new Set(matches.map((r) => r.room || "")).size === 1);
       const compatible =
         version !== undefined && matches.every((x) => !x.version || words(x.version) === words(version));
-      events.delete(hour);
+      events.delete(slot);
       if (unique && compatible) {
         const base = matches.find((x) => x.ticket) ?? matches.find((x) => x.id === primary) ?? matches[0];
         result.push({
           ...base,
           minutes: info.minutes,
+          durationConflict: !!base.minutes && base.minutes !== info.minutes,
           version,
           source: info.url,
           refs: both ? refs : undefined,
@@ -165,7 +188,7 @@ export function reconcile(rows, checked) {
         for (const x of matches) result.push({ ...x, unverified: true, duplicate: both });
       }
     }
-    for (const [hour, version] of events) {
+    for (const { hour, version } of events.values()) {
       const { film, title, original, year } = group[0];
       result.push({
         id: primary,
@@ -201,7 +224,7 @@ export async function vanDyck(rows, area, q, cached) {
   if (!target.length) return rows;
   let verified = [];
   try {
-    verified = await cached("vandyck-" + q.date, 1800, async () => {
+    verified = await cached("vandyck-por-version-" + q.date, 1800, async () => {
       const limit = Date.now() + 21500;
       let next = Date.now() + 1000;
       const index = parseIndex(await page(ROOT + "/cartelera"));

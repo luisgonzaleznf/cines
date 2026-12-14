@@ -108,8 +108,16 @@ def _listing(film: dict, slot: dict, cinema_id: int | None = None) -> dict:
     if cinema_id <= 0 or sid not in (0, cinema_id):
         raise SchemaError("identificadores de cine incoherentes en la cartelera")
     url = _text(slot.get("urlticket"))
+    room = slot.get("sala")
+    if type(room) is int and 0 < room <= 2**53 - 1:
+        room = str(room)
+    elif isinstance(room, str) and len(room) <= 32:
+        room = _clean(room)
+    else:
+        room = ""
     return {
         **film,
+        **({"room": room} if room else {}),
         "cinema_id": cinema_id,
         "date": _text(slot.get("fecha")),
         "hour": _text(slot.get("hora")),
