@@ -178,7 +178,9 @@ def poster_list(*pairs):
     return f'<title>Cartelera - Cinemes Verdi Madrid</title><main><ul class="collection">{cards}</ul></main>'
 
 
-def profile(pair, hour="18:00", version="V.O. SUB. CASTELLANO"):
+def profile(
+    pair, hour="18:00", version="V.O. SUB. CASTELLANO", *, year=2026, minutes=107, release="2026-11-20"
+):
     import json
 
     name, slug = pair
@@ -208,14 +210,15 @@ def profile(pair, hour="18:00", version="V.O. SUB. CASTELLANO"):
         "@id": url,
         "url": url,
         "name": name,
-        "duration": "PT107M",
-        "datePublished": "2026-11-20",
+        "duration": f"PT{minutes}M",
+        "datePublished": release,
         "event": [event],
     }
     graph = json.dumps({"@graph": [theater, movie]})
     return f"""<script type="application/ld+json">{graph}</script>
     <meta property="og:url" content="{url}"><h1>{name}</h1>
-    <dl><dt>Año</dt><dd>2026</dd><dt>Duración</dt><dd>107 min.</dd></dl>
+    <dl><dt>Año</dt><dd>{year}</dd><dt>Duración</dt><dd>{minutes} min.</dd>
+    <dt>Título original</dt><dd>{name}</dd></dl>
     <section class="performances-vert"><div><time>jueves 17 DIC 2026</time></div>
     <div><a href="{ticket}" x-show="!isPast('20261217{hour.replace(":", "")}00')">
     <time>{hour}</time><small>{version}</small></a></div></section>"""
@@ -282,13 +285,95 @@ class VerdiIndex(unittest.TestCase):
             cached = str(db.execute("SELECT clave,datos FROM cache").fetchall())
         self.assertNotIn("admit-one", cached)
 
-    def test_incomplete_bill_only_loads_missing_films(self):
+    def test_missing_titles_first_then_other_times_for_an_advertised_film(self):
         rows = recintos.Rows([dict(ROW, film_id=3, title=self.first[0], date=self.day)])
         self.assertTrue(verdi.reconcile(rows, self.day, "", [SITE]))
-        self.assertEqual([r["title"] for r in rows], [self.first[0], self.second[0]])
+        self.assertEqual([r["title"] for r in rows], [self.first[0], self.second[0], self.first[0]])
         self.assertEqual(rows[0]["url"], TICKET)
+        self.assertEqual(rows[2]["film_id"], 3)
+        self.assertEqual(rows[2]["hour"], "18:00:00")
+        self.assertFalse(rows[2]["url"])
+        self.assertEqual(
+            [call.args[0] for call in self.fetch.call_args_list],
+            [verdi.INDEX, ROOT + self.second[1], ROOT + self.first[1]],
+        )
+
+    def test_existing_title_duration_source_and_deadline(self):
+        film = ("Ahora los suegros son ellos", "ahora-los-suegros-son-ellos")
+        self.pages[verdi.INDEX] = poster_list(film, self.second)
+        url = ROOT + film[1]
+        self.pages[url] = profile(film, "16:00", minutes=106)
+        raw = dict(DUNE, film_id=11662, title=film[0], minutes=90, hour="16:00:00", date=self.day)
+        venues = [SITE, dict(SITE, id=1)]
+        rows = recintos.Rows([dict(raw)])
+        self.assertFalse(verdi.reconcile(rows, self.day, "", venues))
+        self.fetch.assert_not_called()
+        self.assertTrue(verdi.reconcile(rows, self.day, "suegros", venues))
+        self.assertEqual(rows[0]["minutes"], 106)
+        self.assertEqual(rows[0]["duration_source"], url)
         self.assertEqual(self.fetch.call_count, 2)
-        self.fetch.assert_called_with(ROOT + self.second[1])
+
+        remote = Mock()
+        remote.nearby.return_value = [SITE]
+        remote.listings.return_value = [raw]
+        app = App(source=recintos.Combined(remote), now=datetime(2026, 12, 14, 12, tzinfo=UTC))
+        query = dict(QUERY, fecha=self.day, pelicula="suegros", vuelta=0)
+        (show,) = app.find(query)["sesiones"]
+        self.assertEqual(show["fin_estimado"], self.day + "T18:01:00+01:00")
+        self.assertEqual(show["fuente_duracion"], url)
+        self.assertEqual(show["entrada"], TICKET)
+        self.assertFalse(app.find(dict(query, antes_de="18:00"))["sesiones"])
+        self.assertEqual(self.fetch.call_count, 2)
+
+    def test_release_year_is_not_production_year_for_the_two_verified_identities(self):
+        meditar, primavera = ("Meditar", "meditar"), ("Primavera", "primavera")
+        self.pages[verdi.INDEX] = poster_list(meditar, primavera)
+        self.pages[ROOT + "meditar"] = profile(
+            meditar, "11:30", "CASTELLANO", year=2025, minutes=83, release="2026-12-11"
+        )
+        self.pages[ROOT + "primavera"] = profile(
+            primavera, "11:30", year=2025, minutes=110, release="2026-12-04"
+        )
+        first = dict(
+            ROW,
+            date=self.day,
+            title="Meditar",
+            film_id=11861,
+            version="",
+            minutes=83,
+            hour="11:30:00",
+            release="2026-12-11",
+        )
+        second = dict(
+            first,
+            film_id=11672,
+            title="Primavera",
+            release="2026-06-25",
+            minutes=111,
+            version="V.O.S.E.",
+            url="",
+        )
+        rows = recintos.Rows([dict(first), second])
+        self.assertTrue(verdi.reconcile(rows, self.day, "", [SITE]))
+        self.assertEqual(
+            [(r["film_id"], r["year"], r["minutes"], r["version"]) for r in rows],
+            [(11861, 2025, 83, "Castellano"), (11672, 2025, 110, "V.O.S.E.")],
+        )
+        self.assertEqual(rows[0]["url"], TICKET)
+        self.assertEqual(rows[1]["duration_source"], ROOT + "primavera")
+        self.assertFalse(any("Años distintos" in s for s in rows.notices))
+        for diff in (
+            dict(film_id=2),
+            dict(release="2026-06-01"),
+            dict(original="Otro"),
+            dict(year=1986),
+        ):
+            with self.subTest(diff=diff):
+                other = recintos.Rows([dict(first, **diff)])
+                verdi.reconcile(other, self.day, "meditar", [SITE])
+                self.assertFalse(other[0]["url"])
+                self.assertNotEqual(other[0]["film_id"], diff.get("film_id", 11861))
+                self.assertTrue(any("Años distintos" in s for s in other.notices))
 
     def test_general_search_does_not_read_full_bill(self):
         elsewhere = dict(SITE, id=123)

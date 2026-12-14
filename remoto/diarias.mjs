@@ -189,18 +189,64 @@ function numax(html, q, add) {
   check(!versions.size);
 }
 
-function cristalMovies(raw) {
+const cristalRoot = "https://www.cristalcines.com/";
+function cristalMetadata(raw) {
+  const events = new Map();
   const scripts = [...raw.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(
     (m) => attr(m[1], "type") === "application/ld+json",
   );
-  if (scripts.length !== 1) return [];
+  if (scripts.length !== 1) return { movies: [], events };
+  let schema;
   try {
-    const graph = JSON.parse(scripts[0][2])?.["@graph"];
-    return Array.isArray(graph) ? graph.filter((x) => x?.["@type"] === "Movie") : [];
+    schema = JSON.parse(scripts[0][2]);
   } catch {
-    // Los horarios visibles siguen disponibles si fallan los metadatos de la ficha.
-    return [];
+    return { movies: [], events };
   }
+  // Los metadatos enriquecen la cartelera. Nunca generan horarios o entradas.
+  const graph = schema?.["@graph"];
+  if (!Array.isArray(graph)) return { movies: [], events };
+  const movies = graph.filter((x) => x?.["@type"] === "Movie");
+  const theaters = graph.filter((x) => x?.["@type"] === "MovieTheater");
+  const site = theaters[0],
+    address = site?.address;
+  if (
+    schema["@context"] !== "https://schema.org" ||
+    theaters.length !== 1 ||
+    site["@id"] !== cristalRoot + "#movietheater" ||
+    site.url !== cristalRoot ||
+    site.name !== "Cristal Cines" ||
+    address?.addressLocality !== "Lugo" ||
+    address.postalCode !== "27002" ||
+    address.addressCountry !== "ES"
+  )
+    return { movies, events };
+  for (const event of graph) {
+    if (event?.["@type"] !== "ScreeningEvent") continue;
+    const url = event.offers?.url;
+    if (typeof url === "string") events.set(url, events.has(url) ? null : event);
+  }
+  return { movies, events };
+}
+
+function cristalCast(event, movieId, title, date, hour, cal) {
+  // CAST y el idioma del pase acreditan castellano, sin precisar si hay doblaje.
+  if (!event || !movieId) return "";
+  const start = cal.local(date, hour);
+  if (
+    event.name === title &&
+    event.workPresented?.["@id"] === movieId &&
+    Object.keys(event.workPresented).length === 1 &&
+    event.location?.["@id"] === cristalRoot + "#movietheater" &&
+    Object.keys(event.location).length === 1 &&
+    event.eventStatus === "https://schema.org/EventScheduled" &&
+    event.eventAttendanceMode === "https://schema.org/OfflineEventAttendanceMode" &&
+    start !== null &&
+    event.startDate === cal.stamp(start) &&
+    event.offers["@type"] === "Offer" &&
+    event.inLanguage === "es-ES"
+  )
+    return "Castellano (CAST)";
+  return "";
 }
 
 function cristalDuration(card, link, raw, movies) {
@@ -223,7 +269,7 @@ function cristalDuration(card, link, raw, movies) {
   return minutes && minutes <= 1440 ? { minutes, duration_source: sites.get(CRISTAL)[4] } : {};
 }
 
-function cristal(html, q, add, movies) {
+function cristal(html, q, add, { movies, events }) {
   check(key(part(html, "title")) === "cartelera cristal cines lugo");
   check(key(part(html, "h1")) === "cartelera de cristal cines lugo");
   const canonical = one(
@@ -258,7 +304,17 @@ function cristal(html, q, add, movies) {
     const raw = part(link.body, "h3", "tmb-movie-title");
     check(key(movie[2]) === key(raw) && raw === attr(link.tag, "data-movie-title"));
     const timing = cristalDuration(card, link, raw, movies);
-    const title = raw.replace(/\s*\(\s*Versión Galego\s*\)$/i, "");
+    const title = raw.replace(/\s*\(\s*Versi[oó]n (?:en )?gall?eg[oa]\s*\)$/i, "");
+    let movieId = cristalRoot + "#movie-" + code + "-" + movie[2];
+    const url = attr(link.tag, "href");
+    const matches = movies.filter((x) => x["@id"] === movieId || x.url === url);
+    if (
+      matches.length !== 1 ||
+      matches[0].name !== raw ||
+      matches[0]["@id"] !== movieId ||
+      matches[0].url !== url
+    )
+      movieId = null;
     let count = 0;
     for (const group of elements(card.body, "div", "tmb-type-row")) {
       const tag = attr(group.tag, "data-day");
@@ -277,16 +333,16 @@ function cristal(html, q, add, movies) {
           tagText = part(button.body, "span");
         check((format === "normal" && tagText === "CAST") || (format === "vose" && tagText === "VOSE"));
         performanceId(seen, sale[2], [code, tag, hour, format]);
-        // Un botón CAST no permite deducir doblaje, menos aún si el título indica gallego.
-        add(
-          "cristal-lugo",
-          code,
-          title,
-          days.get(tag),
-          hour,
-          format === "vose" && raw === title ? "VOSE" : "",
-          { ...timing, checkLanguage: raw !== title },
-        );
+        let version = "";
+        if (raw === title)
+          version =
+            format === "vose"
+              ? "VOSE"
+              : cristalCast(events.get(sale[0]), movieId, raw, days.get(tag), hour, q.cal);
+        add("cristal-lugo", code, title, days.get(tag), hour, version, {
+          ...timing,
+          checkLanguage: raw !== title ? tagText : "",
+        });
       }
     }
     check(count === elements(card.body, "a", "tmb-showtime-btn").length);
@@ -449,7 +505,7 @@ export async function parseDaily(id, raw, q) {
     });
     check(rows.size <= 500);
   }
-  if (id === CRISTAL) cristal(html, q, add, cristalMovies(raw));
+  if (id === CRISTAL) cristal(html, q, add, cristalMetadata(raw));
   else ({ [GOLEM]: golem, [NUMAX]: numax, [BABEL]: babel })[id](html, q, add);
   check(rows.size);
   const result = [];
@@ -484,7 +540,8 @@ export async function diarias(rows, cinemas, q, cached, notices) {
     const url = siteURL(id, q);
     const reference = id === GOLEM ? q.date : q.cal.today;
     try {
-      const schedule = await cached("diarias-" + id + "-" + reference, 1800, async () =>
+      const prefix = id === CRISTAL ? "diarias-v3-" : "diarias-";
+      const schedule = await cached(prefix + id + "-" + reference, 1800, async () =>
         parseDaily(id, await page(url), q),
       );
       const current = schedule.filter((x) => x.date === q.date);
@@ -492,8 +549,18 @@ export async function diarias(rows, cinemas, q, cached, notices) {
         notices.push("Sin horarios confirmados de " + name + " para el " + q.date + ". " + url);
         continue;
       }
-      if (current.some((x) => x.checkLanguage))
-        notices.push("Confirma el idioma en " + name + ". La ficha indica gallego y el botón otra versión.");
+      for (const row of current) {
+        if (!row.checkLanguage) continue;
+        const notice =
+          "Confirma el idioma de " +
+          row.title +
+          " en " +
+          name +
+          ". La ficha indica gallego y el botón " +
+          row.checkLanguage +
+          ".";
+        if (!notices.includes(notice)) notices.push(notice);
+      }
       if (id === BABEL) mergeBabel(rows, current, notices, q.date);
       else
         mergeSchedule(

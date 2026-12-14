@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 
 def main():
-    from cines import __version__, cadenas, geografia
+    from cines import __version__, cadenas, geografia, tarifas_extra
     from cines.coincidencias import key
     from cines.errors import UsageError
     from cines.exhibidores.contraste import EVENTS, PREFER_GUIDE, UNNAMED
@@ -33,6 +33,10 @@ def main():
         "links": cadenas._SITES,
         "titles": TITLES,
         "filmFacts": FACTS,
+        "datedPrices": tarifas_extra.DATED,
+        "cinemaLengths": json.loads(
+            (ROOT / "src/cines/datos/metrajes.json").read_text(encoding="utf-8")
+        ),
         "filmLabels": json.loads((ROOT / "src/cines/datos/versiones.json").read_text(encoding="utf-8")),
         "durations": json.loads((ROOT / "src/cines/datos/duraciones.json").read_text(encoding="utf-8")),
         "filmNames": NAMES,

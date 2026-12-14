@@ -1,6 +1,6 @@
 // Solo se interpretan las secciones de taquilla identificadas en cada web.
 // Un cambio de estructura deja el importe sin confirmar. Nunca se presupone que es cero.
-import { key } from "./consulta.mjs";
+import { data, key } from "./consulta.mjs";
 import { check, page } from "./fuentes.mjs";
 import { visible } from "./exhibidores.mjs";
 
@@ -174,6 +174,18 @@ export async function prices(q, cinemas, cached, notices) {
         return item;
       }
       item.fuente = url;
+      const saved = data.datedPrices[url];
+      if (saved) {
+        if (q.date < saved.checked.slice(0, 10) || q.date > saved.until)
+          return { ...item, condiciones: "Sin tarifa vigente verificada. Consulta la web del cine." };
+        return {
+          ...item,
+          euros_no_festivo: saved.week[(new Date(q.date).getUTCDay() + 6) % 7],
+          euros_festivo: saved.holiday,
+          comprobado_en: saved.checked,
+          condiciones: saved.note,
+        };
+      }
       if (!reads.has(url))
         reads.set(
           url,

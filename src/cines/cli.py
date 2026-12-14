@@ -223,6 +223,9 @@ def render(data, alert=False):
                 details.append(f"Salir {clock(s['salir'], day)} ({s['ida_min']} min)")
             if s.get("llegar_antes_de"):
                 details.append(f"Estar en el cine a las {clock(s['llegar_antes_de'], day)}")
+            shown = s.get("duraciones_publicadas", {}).get("Cine")
+            if shown and shown != s["duracion_min"]:
+                details.append(f"El cine indica {shown} min · Cálculo con {s['duracion_min']} min")
             details.append(f"Fin previsto {clock(s.get('fin_estimado'), day)}")
             if s["vuelta_min"] > 0:
                 details.append(f"Vuelta {clock(s.get('regreso_estimado'), day)} ({s['vuelta_min']} min)")

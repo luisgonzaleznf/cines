@@ -107,10 +107,13 @@ def _label(row, venue):
     item = facts["labels"].get(row.get("guide_event"))
     if not item or item[0] != f"{row.get('date')}T{row.get('hour', '')[:5]}":
         return
-    _, room, version = item
+    _, room, version, *prior = item
+    if prior and key(row.get("version") or "") != key(prior[0]):
+        return
     if row.get("room") not in (None, "", room) or key(row.get("version", "")) not in (
         "",
         key(version),
+        key(prior[0]) if prior else "",
         "2d" if "2d" in key(version).split() else "",
     ):
         return

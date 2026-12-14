@@ -44,15 +44,18 @@ function document(html) {
 function fields(html, names) {
   const result = Object.create(null),
     stack = [];
-  for (const m of html.matchAll(/<\/?div\b[^>]*>/gi)) {
+  const tags = /<\/?div\b[^>]*>/gi;
+  for (let m; (m = tags.exec(html)); ) {
     if (m[0][1] === "/") {
       const field = stack.pop();
       if (field?.name) (result[field.name] ??= []).push(html.slice(field.start, m.index));
     } else {
       check(stack.length < 100);
-      const hidden = stack.at(-1)?.hidden || /\s(?:hidden\b|aria-hidden="true")/i.test(m[0]);
+      const hidden = stack[stack.length - 1]?.hidden || /\s(?:hidden\b|aria-hidden="true")/i.test(m[0]);
+      // Al buscar un único contenedor, comprobar primero si aparece su nombre.
       const name =
         !hidden &&
+        (names.length !== 1 || m[0].includes(names[0])) &&
         /\sclass="([^"]*)"/
           .exec(m[0])?.[1]
           .split(/\s+/)

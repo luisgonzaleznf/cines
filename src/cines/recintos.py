@@ -207,7 +207,7 @@ class Combined:
             if infantes.applies(cinemas):
                 official = infantes.reconcile(result, day, film) or official
         if not releases:
-            from .exhibidores import autor, axion, diarias, independientes, norte, verdi
+            from .exhibidores import autor, axion, diarias, independientes, metrajes, norte, verdi
 
             if planes.key(city) == "madrid" and verdi.applies(cinemas):
                 official = verdi.reconcile(result, day, film, cinemas) or official
@@ -223,6 +223,7 @@ class Combined:
                 official = vandyck.reconcile(result, day, film) or official
         if not releases:
             official = self.contrast.reconcile(result, cinemas, day) or official
+            metrajes.reconcile(result, cinemas, day)
         if failure and not official:
             raise failure
         if failure:

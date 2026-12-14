@@ -6,6 +6,7 @@ from datetime import date, datetime
 from unittest.mock import patch
 
 from cines import recintos, registro
+from cines.coincidencias import check_format, has_tags
 from cines.errors import SchemaError
 from cines.exhibidores import diarias
 from cines.exhibidores.util import listing
@@ -131,6 +132,48 @@ def kiro_details():
         page
         + '<script type="application/ld+json">'
         + json.dumps({"@graph": [movie]}, ensure_ascii=False)
+        + "</script>"
+    )
+
+
+def cast_details(*, galego=False, repeated=False):
+    root = "https://www.cristalcines.com/"
+    name = KIRO_TITLE if galego else "Dos caminos"
+    movie_url = KIRO_URL if galego else root + "ficha/pelicula/101-dos-caminos"
+    sale = "https://www.reservaentradas.com/entrada/lugo/cinescristal/"
+    sale += ("kiro" if galego else "dos-caminos") + "/1/?step=1"
+    venue = {
+        "@type": "MovieTheater",
+        "@id": root + "#movietheater",
+        "name": "Cristal Cines",
+        "url": root,
+        "address": {"addressLocality": "Lugo", "postalCode": "27002", "addressCountry": "ES"},
+    }
+    movie = {
+        "@type": "Movie",
+        "@id": root + "#movie-" + movie_url.split("/")[-1],
+        "url": movie_url,
+        "name": name,
+    }
+    event = {
+        "@type": "ScreeningEvent",
+        "name": name,
+        "location": {"@id": venue["@id"]},
+        "workPresented": {"@id": movie["@id"]},
+        "startDate": DAY + "T20:55:00+01:00",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+        "eventStatus": "https://schema.org/EventScheduled",
+        "offers": {"@type": "Offer", "url": sale},
+        "inLanguage": "es-ES",
+    }
+    graph = [venue, movie, event]
+    if repeated:
+        graph.append(dict(event, inLanguage="gl-ES"))
+    page = KIRO_PAGE if galego else C_PAGE.replace("vose", "normal").replace("VOSE", "CAST")
+    return (
+        page
+        + '<script type="application/ld+json">'
+        + json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
         + "</script>"
     )
 
@@ -296,6 +339,78 @@ class Daily(unittest.TestCase):
         self.assertFalse(missing)
         self.assertIn("Sin horarios confirmados", missing.notices[0])
         self.read.assert_called_once_with(C_URL)
+
+    def test_cristal_coinciden_idioma_y_boton_sin_inferir_doblaje(self):
+        self.pages[C_URL] = cast_details()
+        rows = recintos.Rows(
+            [
+                dict(
+                    cinema_id=689,
+                    date=DAY,
+                    hour="20:55:00",
+                    title="Dos caminos",
+                    film_id=108,
+                    minutes=96,
+                    version="",
+                    url="venta-original",
+                )
+            ]
+        )
+        self.assertTrue(diarias.reconcile(rows, [CRISTAL], DAY, ""))
+        self.assertEqual(
+            [(r["version"], r["url"]) for r in rows], [("Castellano (CAST)", "venta-original")]
+        )
+        self.assertFalse(has_tags(rows[0]["version"], check_format("doblada")))
+        self.assertFalse(rows.notices)
+        self.read.assert_called_once_with(C_URL)
+
+    def test_cristal_idioma_requiere_un_unico_evento_del_mismo_pase(self):
+        page = cast_details()
+        for html in [
+            page.split("<script")[0],
+            cast_details(repeated=True),
+            *(
+                page.replace(old, new)
+                for old, new in [
+                    ("es-ES", "en-ES"),
+                    ("es-ES", "gl-ES"),
+                    ("inLanguage", "idioma"),
+                    ("T20:55:00", "T20:56:00"),
+                    ("2028-01-01", "2027-01-01"),
+                    ("+01:00", "+02:00"),
+                    ("EventScheduled", "EventCancelled"),
+                    ("OfflineEvent", "OnlineEvent"),
+                    ('"postalCode": "27002"', '"postalCode": "27003"'),
+                    (
+                        '"location": {"@id": "https://www.cristalcines.com/#movietheater"',
+                        '"location": {"@id": "otra"',
+                    ),
+                    ("#movie-101-", "#movie-999-"),
+                    ('"name": "Dos caminos"', '"name": "Otras"'),
+                    ('/1/?step=1"}', '/9/?step=1"}'),
+                    ('"@type": "Offer"', '"@type": "Otro"'),
+                    ('"@graph"', '"otro"'),
+                    ('"@context":', ""),
+                ]
+            ),
+        ]:
+            with self.subTest(data=html[-300:]):
+                (item,) = diarias.parse_schedule(CRISTAL["id"], html, TODAY)
+                self.assertEqual((item["date"], item["hour"], item["version"]), (DAY, "20:55:00", ""))
+
+    def test_cristal_titulo_en_gallego_contradice_incluso_evento_y_boton_en_castellano(self):
+        self.pages[C_URL] = cast_details(galego=True)
+        rows = recintos.Rows()
+        self.assertTrue(diarias.reconcile(rows, [CRISTAL], DAY, ""))
+        self.assertEqual([(r["title"], r["version"]) for r in rows], [("Kiro", "")])
+        self.assertRegex(rows.notices[0], r"Kiro.*gallego.*CAST")
+        alternate = (
+            self.pages[C_URL]
+            .replace("Versión Galego", "Versión en gallego")
+            .replace("version-galego", "version-en-gallego")
+        )
+        (row,) = diarias.parse_schedule(CRISTAL["id"], alternate, TODAY)
+        self.assertEqual((row["title"], row["version"]), ("Kiro", ""))
 
     def test_cristal_conflicting_language_does_not_copy_numax_duration(self):
         self.pages[C_URL] = KIRO_PAGE

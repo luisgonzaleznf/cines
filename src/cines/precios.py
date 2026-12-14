@@ -119,6 +119,8 @@ def compare(cinemas: list[dict], day: str, demo: bool = False) -> list[dict]:
             )
         elif local:
             price.update(local)
+        elif url in tarifas_extra.DATED:
+            price.update(fuente=url, **tarifas_extra.dated(url, day))
         elif not url:
             price["condiciones"] = "Sin dato. No hay una fuente de tarifas verificada para este cine."
             if cinema.get("url_cartelera"):

@@ -6,7 +6,7 @@ import { extraUrls } from "./tarifas_extra.mjs";
 const MCP = "https://www.carteleracines.es/mcp_server.php";
 const guides = new Set(Object.values(data.guides).map(([, slug]) => "https://tucine.app/cine/" + slug + "/"));
 const extraPages = new Set([
-  ...extraUrls,
+  ...extraUrls.filter((url) => !data.datedPrices[url]),
   "https://cordoba.cinesaxion.com/index?pag=cartelera",
   "https://cinesbabel.com/cartelera/",
   "https://cinejuventud.com/",

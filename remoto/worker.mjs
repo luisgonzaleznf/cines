@@ -19,6 +19,7 @@ import { donostia } from "./donostia.mjs";
 import { cineteca } from "./cineteca.mjs";
 import { vanDyck } from "./vandyck.mjs";
 import { supplement } from "./contraste.mjs";
+import { reconcileLengths } from "./metrajes.mjs";
 import { independientes } from "./independientes.mjs";
 import { norte } from "./norte.mjs";
 import { autor } from "./autor.mjs";
@@ -183,6 +184,7 @@ export async function consult(q, store) {
     const eligible = new Set([...towns.values()].slice(0, 6).flatMap((ids) => [...ids]));
     const scope = cinemas.filter((c) => eligible.has(c.id));
     verified = (await supplement(available, scope, q, cached, notices)) || verified;
+    reconcileLengths(available, scope, q.date);
   }
   const confirmed = verified || byCinema || [...general, ...extra].some((x) => x !== null);
   if (!detail && (general.length || extra.length) && !confirmed)

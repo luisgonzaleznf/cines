@@ -25,6 +25,31 @@ _CINEMAS = {
 _TITLES = {url: title for _, _, url, title in _CINEMAS.values()}
 
 
+# Una referencia fechada evita automatizar lecturas cuando el sitio no las admite.
+# Al caducar se mantiene la URL de consulta, sin asumir que siga vigente la tarifa.
+DATED = {
+    _MYRTEA: {
+        "checked": "2026-12-14T21:50:44.512Z",
+        "until": "2027-01-13",
+        "week": [6.9, 6.9, 5.2, 6.9, 6.9, 6.9, 6.9],
+        "holiday": 6.9,
+        "note": "Tarifa 2D revisada el 14/12/2026. Miércoles no festivos, día del espectador. Se excluyen promociones, carnés y 3D. Comprueba el precio en la web del cine.",
+    }
+}
+
+
+def dated(url, day):
+    rates = DATED[url]
+    if not rates["checked"][:10] <= day <= rates["until"]:
+        return {"condiciones": "Sin tarifa vigente verificada. Consulta la web del cine."}
+    return {
+        "euros_no_festivo": rates["week"][date.fromisoformat(day).weekday()],
+        "euros_festivo": rates["holiday"],
+        "comprobado_en": rates["checked"],
+        "condiciones": rates["note"],
+    }
+
+
 def source(cinema: dict) -> str:
     """La identidad completa debe coincidir. Nunca se usa una URL del proveedor."""
     cid = cinema.get("id")

@@ -18,5 +18,53 @@
         "1211984": ["2026-12-20T22:00", "9", "2D"]
       }
     }
+  },
+  "616": {
+    "2026-dune-parte-tres": {
+      "title": "Dune: Parte tres",
+      "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/dune-parte-tres/5228?proximamente=true&",
+      "checked": "2026-12-14T14:50:31Z",
+      "labels": {
+        "1160457": ["2026-12-15T19:30", "", "VOSE"]
+      }
+    }
+  },
+  "16988765": {
+    "2026-dune-parte-tres": {
+      "title": "Dune: Parte tres",
+      "source": "https://ocinequadernillos.es/cartellera",
+      "checked": "2026-12-14T15:06:54Z",
+      "labels": {
+        "1167126": ["2026-12-15T19:00", "", "ATMOS"]
+      }
+    },
+    "2984-el-gato-con-sombrero": {
+      "title": "El gato con sombrero",
+      "source": "https://ocinequadernillos.es/cartellera",
+      "checked": "2026-12-14T15:06:54Z",
+      "labels": {
+        "1181918": ["2026-12-15T16:30", "", "ATMOS"]
+      }
+    },
+    "3876-los-juegos-del-hambre-amanecer-en-la-cosecha": {
+      "title": "Los Juegos del Hambre: Amanecer en la cosecha",
+      "source": "https://ocinequadernillos.es/cartellera",
+      "checked": "2026-12-14T15:06:54Z",
+      "labels": {
+        "1167122": ["2026-12-15T16:00", "", "ATMOS"],
+        "1182006": ["2026-12-15T18:45", "", "ATMOS"],
+        "1182007": ["2026-12-15T21:45", "", "ATMOS"]
+      }
+    }
+  },
+  "188": {
+    "2026-dune-parte-tres": {
+      "title": "Dune: Parte tres",
+      "source": "https://cineyelmo.com/es?cinema=imaginalia-albacete",
+      "checked": "2026-12-14T15:06:54Z",
+      "labels": {
+        "1161257": ["2026-12-15T20:30", "", "VOSE · 2D", "SUB ESP · 2D"]
+      }
+    }
   }
 }

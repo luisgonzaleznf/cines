@@ -173,9 +173,24 @@ export function mergeGuide(rows, local, site, day, notices) {
         Object.assign(item, { version: ref.version, source: url, checked: ref.checked });
         compared = true;
       }
+      if (
+        ref.version_source &&
+        !conflict &&
+        (item.version === ref.version || (["vose", "v o s e"].includes(key(item.version)) && b === "vose"))
+      )
+        Object.assign(item, {
+          version: ref.version,
+          version_source: ref.version_source,
+          version_checked: ref.version_checked,
+        });
       if (!conflict && ref.after_note) item.after_note = ref.after_note;
       if (ref.minutes && !item.minutes && !conflict) {
-        Object.assign(item, { minutes: ref.minutes, source: url, checked: ref.checked });
+        Object.assign(item, {
+          minutes: ref.minutes,
+          source: url,
+          checked: ref.checked,
+          minutes_from_guide: true,
+        });
         if (ref.duration_source) item.duration_source = ref.duration_source;
         compared = true;
       } else if (ref.minutes && ref.minutes !== item.minutes && !ref.duration_source && !conflict) {

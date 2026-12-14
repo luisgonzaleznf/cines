@@ -97,6 +97,44 @@ function kiroDetails() {
   return page + `<script type="application/ld+json">${JSON.stringify({ "@graph": [movie] })}</script>`;
 }
 
+function castDetails({ galego = false, repeated = false } = {}) {
+  const root = "https://www.cristalcines.com/";
+  const name = galego ? KIRO_TITLE : "Dos caminos";
+  const url = galego ? KIRO_URL : root + "ficha/pelicula/101-dos-caminos";
+  const sale =
+    "https://www.reservaentradas.com/entrada/lugo/cinescristal/" +
+    (galego ? "kiro" : "dos-caminos") +
+    "/1/?step=1";
+  const venue = {
+    "@type": "MovieTheater",
+    "@id": root + "#movietheater",
+    name: "Cristal Cines",
+    url: root,
+    address: { addressLocality: "Lugo", postalCode: "27002", addressCountry: "ES" },
+  };
+  const movie = { "@type": "Movie", "@id": root + "#movie-" + url.split("/").at(-1), url, name };
+  const event = {
+    "@type": "ScreeningEvent",
+    name,
+    location: { "@id": venue["@id"] },
+    workPresented: { "@id": movie["@id"] },
+    startDate: day + "T20:55:00+01:00",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    eventStatus: "https://schema.org/EventScheduled",
+    offers: { "@type": "Offer", url: sale },
+    inLanguage: "es-ES",
+  };
+  const graph = [venue, movie, event];
+  if (repeated) graph.push({ ...event, inLanguage: "gl-ES" });
+  const page = galego ? KIRO_PAGE : C_PAGE.replace("vose", "normal").replace("VOSE", "CAST");
+  return (
+    page +
+    '<script type="application/ld+json">' +
+    JSON.stringify({ "@context": "https://schema.org", "@graph": graph }) +
+    "</script>"
+  );
+}
+
 const BABEL = {
   id: 593,
   nombre: "Cines Babel",
@@ -293,6 +331,84 @@ test("Cristal no considera Sin Función un pase, ni genera una entrada", async (
   assert.equal(await diarias([], [CRISTAL], { cal, date: cal.today }, cached, notices), false);
   assert.match(notices[0], /Sin horarios confirmados/);
   assert.deepEqual(calls, [C_URL]);
+});
+
+test("Cristal confirma el castellano sin inferir doblaje ni cambiar la entrada del proveedor", async (t) => {
+  const { pages, cached, calls } = fixture(t);
+  pages.set(C_URL, castDetails());
+  const rows = [
+      {
+        id: 689,
+        date: day,
+        hour: "20:55",
+        title: "Dos caminos",
+        film: 108,
+        minutes: 96,
+        version: "",
+        ticket: "venta-original",
+      },
+    ],
+    notices = [];
+  assert(await diarias(rows, [CRISTAL], q, cached, notices));
+  assert.deepEqual(
+    rows.map((r) => [r.version, r.ticket]),
+    [["Castellano (CAST)", "venta-original"]],
+  );
+  const dubbed = validate("buscar_sesiones", { ciudad: "Lugo", fecha: day, formato: "doblada" }, false, now);
+  assert.equal(sessions(dubbed, rows, [CRISTAL], []).sesiones.length, 0);
+  assert.deepEqual(notices, []);
+  assert.deepEqual(calls, [C_URL]);
+});
+
+test("Cristal solo usa el idioma del evento inequívoco para el mismo pase", async () => {
+  const page = castDetails();
+  for (const html of [
+    page.split("<script")[0],
+    castDetails({ repeated: true }),
+    ...[
+      ["es-ES", "en-ES"],
+      ["es-ES", "gl-ES"],
+      ["inLanguage", "idioma"],
+      ["T20:55:00", "T20:56:00"],
+      ["2028-01-01", "2027-01-01"],
+      ["+01:00", "+02:00"],
+      ["EventScheduled", "EventCancelled"],
+      ["OfflineEvent", "OnlineEvent"],
+      ['"postalCode":"27002"', '"postalCode":"27003"'],
+      ['"location":{"@id":"https://www.cristalcines.com/#movietheater"', '"location":{"@id":"otra"'],
+      ["#movie-101-", "#movie-999-"],
+      ['"name":"Dos caminos"', '"name":"Otras"'],
+      ['/1/?step=1"}', '/9/?step=1"}'],
+      ['"@type":"Offer"', '"@type":"Otro"'],
+      ['"@graph"', '"otro"'],
+      ['"@context":', ""],
+    ].map(([old, value]) => page.replaceAll(old, value)),
+  ]) {
+    const rows = await parseDaily(CRISTAL.id, html, q);
+    assert.deepEqual(
+      rows.map((r) => [r.date, r.hour, r.version]),
+      [[day, "20:55", ""]],
+    );
+  }
+});
+
+test("Cristal no da por confirmado el castellano ante un título que indica gallego", async (t) => {
+  const { pages, cached } = fixture(t);
+  pages.set(C_URL, castDetails({ galego: true }));
+  const rows = [],
+    notices = [];
+  assert(await diarias(rows, [CRISTAL], q, cached, notices));
+  assert.deepEqual(
+    rows.map((r) => [r.title, r.version]),
+    [["Kiro", ""]],
+  );
+  assert.match(notices[0], /Kiro.*gallego.*CAST/);
+  const alternate = pages
+    .get(C_URL)
+    .replaceAll("Versión Galego", "Versión en gallego")
+    .replaceAll("version-galego", "version-en-gallego");
+  const [row] = await parseDaily(CRISTAL.id, alternate, q);
+  assert.deepEqual([row.title, row.version], ["Kiro", ""]);
 });
 
 test("Cristal advierte del conflicto de idioma sin copiar la duración de Kiro en NUMAX", async (t) => {

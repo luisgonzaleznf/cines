@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseVerdi, parseVerdiIndex, parseVerdiCard, verdi } from "./verdi.mjs";
+import { sessions, validate } from "./consulta.mjs";
 
 const url = "https://madrid.cines-verdi.com/la-bola-negra";
 const profile = { title: "La bola negra", year: 2026, url };
@@ -86,7 +87,11 @@ function poster(items) {
     '<title>Cartelera - Cinemes Verdi Madrid</title><main><ul class="collection">' + links + "</ul></main>"
   );
 }
-function detail(item, version = "V.O. SUB. CASTELLANO") {
+function detail(
+  item,
+  version = "V.O. SUB. CASTELLANO",
+  { hour = "18:00", minutes = 107, year = 2026, release = "2026-11-20" } = {},
+) {
   const url = root + "/" + item.slug;
   const theater = {
     "@type": "MovieTheater",
@@ -97,7 +102,7 @@ function detail(item, version = "V.O. SUB. CASTELLANO") {
   const link = "https://verdimadrid.admit-one.eu/seats/1234/";
   const event = {
     "@type": "ScreeningEvent",
-    startDate: date + "T18:00:00+01:00",
+    startDate: date + "T" + hour + ":00+01:00",
     workPresented: { "@id": url },
     location: { "@id": theater["@id"] },
     offers: { url: link, availability: "https://schema.org/InStock" },
@@ -108,14 +113,14 @@ function detail(item, version = "V.O. SUB. CASTELLANO") {
     "@id": url,
     url,
     name: item.title,
-    datePublished: "2026-11-20",
-    duration: "PT107M",
+    datePublished: release,
+    duration: "PT" + minutes + "M",
     event: [event],
   };
   return `<script type="application/ld+json">${JSON.stringify({ "@graph": [theater, film] })}</script>
     <meta property="og:url" content="${url}"><h1>${item.title}</h1>
-    <dl><dt>Año</dt><dd>2026</dd><dt>Duración</dt><dd>107 min.</dd></dl>
-    <section class="performances-vert"><div><time><span>jueves</span><strong>17 DIC</strong><small>2026</small></time></div><div><a href="${link}" x-show="!isPast(&#039;20261217180000&#039;)"><time>18:00</time><small>${version}</small></a></div></section>`;
+    <dl><dt>Año</dt><dd>${year}</dd><dt>Duración</dt><dd>${minutes} min.</dd><dt>Título original</dt><dd>${item.title}</dd></dl>
+    <section class="performances-vert"><div><time><span>jueves</span><strong>17 DIC</strong><small>2026</small></time></div><div><a href="${link}" x-show="!isPast(&#039;20261217${hour.replace(":", "")}00&#039;)"><time>${hour}</time><small>${version}</small></a></div></section>`;
 }
 
 test("El programa doble de Verdi no hereda duración, año ni estreno del primer corto", async () => {
@@ -162,7 +167,7 @@ test("La ficha dinámica de Verdi distingue idioma, fecha, película y ubicació
   assert.deepEqual(parseVerdiIndex(poster([item, item])), []);
 });
 
-test("Verdi solo amplía la programación cuando falta y el recinto es inequívoco", async () => {
+test("Verdi amplía la programación al pedir una sala inequívoca o una película", async () => {
   const movie = await parseVerdiCard(detail(nowShowing), nowShowing);
   const names = [];
   const cached = async (name) => {
@@ -196,18 +201,110 @@ test("Verdi solo amplía la programación cuando falta y el recinto es inequívo
   assert.equal(partial.length, 1);
   assert.equal(names.length, 6);
   const incomplete = [unknown];
+  const other = { title: unknown.title, slug: "otra" };
+  const added = await parseVerdiCard(detail(other), other);
   const loadMissing = async (name) => {
     names.push(name);
-    return name.endsWith("portada") ? [nowShowing, { title: unknown.title, slug: "otra" }] : [movie];
+    return name.endsWith("portada") ? [nowShowing, other] : [movie, added];
   };
   assert(await verdi(incomplete, [cinema], { date }, loadMissing, []));
   assert.equal(names.length, 8);
   assert.deepEqual(
     incomplete.map((r) => r.title),
-    [unknown.title, nowShowing.title],
+    [unknown.title, nowShowing.title, unknown.title],
   );
   assert.equal(incomplete[0].ticket, row.ticket);
+  assert.equal(incomplete[2].film, unknown.film);
+  assert.equal(incomplete[2].hour, "18:00");
+  assert(!incomplete[2].ticket);
   assert(names.every((n) => !n.includes("La casa") && !n.includes("la-casa")));
+});
+
+test("la película ya anunciada usa la duración del cine y respeta el límite de vuelta", async () => {
+  const film = { title: "Ahora los suegros son ellos", slug: "ahora-los-suegros-son-ellos" };
+  const movie = await parseVerdiCard(detail(film, undefined, { minutes: 106, hour: "16:00" }), film);
+  const raw = { ...row, film: 11662, title: film.title, hour: "16:00", minutes: 90, version: "V.O.S.E." };
+  const rows = [raw];
+  const places = [cinema, { ...cinema, id: 1 }];
+  const names = [];
+  const cached = async (name) => {
+    names.push(name);
+    return name.endsWith("portada") ? [film, nowShowing] : [movie];
+  };
+  assert.equal(await verdi(rows, places, { date }, cached, []), false);
+  assert.equal(names.length, 0);
+  assert(await verdi(rows, places, { date, pelicula: "suegros" }, cached, []));
+  assert.equal(names.length, 2);
+  assert.equal(raw.minutes, 90);
+  assert.equal(rows[0].minutes, 106);
+  const now = Date.parse("2026-12-14T11:00:00+01:00");
+  const run = (args) =>
+    sessions(
+      validate("plan_movie", { ciudad: "Madrid", fecha: date, ida: 0, vuelta: 0, ...args }, false, now),
+      rows,
+      [{ ...cinema, distancia_km: 2.2 }],
+      [],
+    );
+  const [show] = run({}).sesiones;
+  assert.equal(show.fuente_duracion, movie.source);
+  assert.equal(show.fin_estimado, date + "T18:01:00+01:00");
+  assert.equal(show.entrada, raw.ticket);
+  assert.equal(run({ antes_de: "18:00" }).total_encontrado, 0);
+});
+
+test("solo concilia los años de estreno y producción de las fichas comprobadas", async () => {
+  const meditar = { title: "Meditar", slug: "meditar" },
+    primavera = { title: "Primavera", slug: "primavera" };
+  const a = await parseVerdiCard(
+    detail(meditar, "CASTELLANO", { hour: "11:30", year: 2025, minutes: 83, release: "2026-12-11" }),
+    meditar,
+  );
+  const b = await parseVerdiCard(
+    detail(primavera, undefined, { hour: "11:30", year: 2025, minutes: 110, release: "2026-12-04" }),
+    primavera,
+  );
+  const load = async (name) => (name.endsWith("portada") ? [meditar, primavera] : [a, b]);
+  const first = {
+    ...row,
+    film: 11861,
+    title: "Meditar",
+    version: "",
+    minutes: 83,
+    hour: "11:30",
+    release: "2026-12-11",
+  };
+  const second = {
+    ...first,
+    film: 11672,
+    title: "Primavera",
+    version: "V.O.S.E.",
+    minutes: 111,
+    release: "2026-06-25",
+    ticket: "",
+  };
+  const rows = [first, second],
+    notes = [];
+  assert(await verdi(rows, [cinema], { date }, load, notes));
+  assert.deepEqual(
+    rows.map((r) => [r.film, r.year, r.minutes, r.version]),
+    [
+      [11861, 2025, 83, "Castellano"],
+      [11672, 2025, 110, "V.O.S.E."],
+    ],
+  );
+  assert.equal(rows[0].ticket, first.ticket);
+  assert.equal(rows[1].duration_source, b.source);
+  assert.equal(first.year, 2026);
+  assert(!notes.some((s) => s.includes("Años distintos")));
+  const only = async (name) => (name.endsWith("portada") ? [meditar] : [a]);
+  for (const diff of [{ film: 2 }, { release: "2026-06-01" }, { original: "Otro" }, { year: 1986 }]) {
+    const other = [{ ...first, ...diff }],
+      notices = [];
+    await verdi(other, [cinema], { date, pelicula: "meditar" }, only, notices);
+    assert(!other[0].ticket);
+    assert.notEqual(other[0].film, diff.film ?? 11861);
+    assert(notices.some((s) => s.includes("Años distintos")));
+  }
 });
 
 test("Verdi limita el arranque en frío y completa el resto desde caché sin perder pases", async (t) => {

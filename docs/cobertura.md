@@ -36,10 +36,14 @@ La programación se actualiza al consultar. Los horarios de los exhibidores y de
 
 | Datos | CLI y MCP local | MCP público |
 | --- | --- | --- |
-| Tarifas | Hasta 24 horas | Hasta 1 hora |
+| Tarifas actualizadas por consulta | Hasta 24 horas | Hasta 1 hora |
 | Instalaciones | Hasta 30 días | Hasta 24 horas |
 
+En [Neocine Premium Myrtea](https://www.neocine.es/cine/5/premium-myrtea) la tarifa es una referencia fechada. Por las [condiciones del sitio](https://www.neocine.es/w/35/aviso-legal) no se descarga la página en cada consulta. Pasados 30 días, se conserva el enlace y se deja el precio sin confirmar hasta la siguiente revisión.
+
 Los cambios de operador, las equivalencias de recintos y las verificaciones puntuales de duración o idioma se revisan aparte. CINES vuelve a comprobar la identidad de la película o del pase antes de usarlos. Las comprobaciones puntuales no crean sesiones.
+
+Los [metrajes contrastados](../src/cines/datos/metrajes.json) se aplican durante un máximo de 30 días solo si siguen coincidiendo el identificador, nombre y localidad del cine y el identificador y título de la película. Se excluyen ciclos y encuentros posteriores. Una ficha actual del cine para esa sesión tiene prioridad. Si una sala publicó 120 minutos y dos guías indican 140 y 150, el agente debe explicar que CINES calcula la vuelta con 150. Se suma el margen de anuncios que hayas indicado.
 
 ## Antecedentes del 13 de diciembre de 2026
 

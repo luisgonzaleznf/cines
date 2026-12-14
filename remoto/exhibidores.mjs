@@ -159,11 +159,15 @@ function label(item, id, date) {
   item.film_page = fact.source;
   const entry = fact.labels[item.guide_event];
   if (!entry || entry[0] !== date + "T" + item.hour) return;
-  const [, room, version] = entry;
+  const [, room, version, observed] = entry;
   const prior = key(item.version || "");
   if (
     (item.room && item.room !== room) ||
-    (prior && prior !== key(version) && !(prior === "2d" && key(version).split(" ").includes(prior)))
+    (observed && prior !== key(observed)) ||
+    (!observed &&
+      prior &&
+      prior !== key(version) &&
+      !(prior === "2d" && key(version).split(" ").includes(prior)))
   )
     return;
   Object.assign(item, { version, room, version_source: fact.source, version_checked: fact.checked });

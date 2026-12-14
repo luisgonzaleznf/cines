@@ -1,0 +1,149 @@
+{
+  "checked": "2026-12-14",
+  "until": "2027-01-13",
+  "sites": {
+    "674": {
+      "name": "Cines Gorbeia Zinemak",
+      "city": "Etxabarri Ibiña",
+      "source": "https://www.cinesgorbeia.com/",
+      "films": {
+        "11128": {"title": "Dune: Parte Tres", "minutes": 165},
+        "11452": {"title": "El gato con sombrero", "minutes": 105},
+        "11559": {"title": "Club Kid", "minutes": 121},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 105},
+        "11755": {"title": "Desposados", "minutes": 87}
+      }
+    },
+    "4593": {
+      "name": "Neocine Premium Myrtea",
+      "city": "Murcia",
+      "source": "https://www.neocine.es/cine/5/premium-myrtea",
+      "films": {
+        "9935": {"title": "La bola negra", "minutes": 158},
+        "11128": {"title": "Dune: Parte Tres", "minutes": 145},
+        "11535": {"title": "Scrooge y los fantasmas de la Navidad", "minutes": 120},
+        "11659": {"title": "Hechizo: Bienvenidos a Hexe", "minutes": 110},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 105},
+        "11755": {"title": "Desposados", "minutes": 90},
+        "11797": {"title": "Charlie, el superperro", "minutes": 95},
+        "11845": {"title": "2+2", "minutes": 90}
+      }
+    },
+    "702": {
+      "name": "Abc Gran Turia",
+      "city": "Xirivella",
+      "films": {
+        "6602": {"title": "Spider-Man: Brand New Day", "minutes": 140, "source": "https://www.reservaentradas.com/sesiones/valencia/abcgranturia/spider-man-brand-new-day/3184/"},
+        "9935": {"title": "La bola negra", "minutes": 155, "source": "https://www.reservaentradas.com/sesiones/valencia/abcgranturia/la-bola-negra/3332/"},
+        "11104": {"title": "Resident Evil", "minutes": 100, "source": "https://www.reservaentradas.com/sesiones/valencia/abcgranturia/resident-evil/3348/"},
+        "11128": {"title": "Dune: Parte Tres", "minutes": 160, "source": "https://www.reservaentradas.com/sesiones/valencia/abcgranturia/dune-parte-tres-preestreno/3347/"},
+        "11452": {"title": "El gato con sombrero", "minutes": 106, "source": "https://www.reservaentradas.com/sesiones/valencia/abcgranturia/el-gato-con-sombrero/3526/"},
+        "11755": {"title": "Desposados", "minutes": 83, "source": "https://www.reservaentradas.com/sesiones/valencia/abcgranturia/desposados/3628/"}
+      }
+    },
+    "2625614": {
+      "name": "Cinesa Las Rosas",
+      "city": "Madrid",
+      "source": "https://www.cinesa.es/Cines/las-rosas/",
+      "films": {
+        "11535": {"title": "Scrooge y los fantasmas de la Navidad", "minutes": 116},
+        "11637": {"title": "El director", "minutes": 120},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 105},
+        "11755": {"title": "Desposados", "minutes": 83},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 139}
+      }
+    },
+    "616": {
+      "name": "Cines Aragonia",
+      "city": "Zaragoza",
+      "films": {
+        "11365": {"title": "Wildwood: El bosque salvaje", "minutes": 130, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/wildwood/5279/"},
+        "11559": {"title": "Club Kid", "minutes": 121, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/club-kid/5332/"},
+        "11560": {"title": "El mal padre", "minutes": 119, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/el-mal-padre/5326/"},
+        "11611": {"title": "Wild Horse Nine", "minutes": 116, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/wild-horse-nine/5308/"},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 105, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/ahora-los-suegros-son-ellos/5317/"},
+        "11755": {"title": "Desposados", "minutes": 83, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/desposados/5335/"},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 138, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/the-holiday-20-aniversario/5343/"},
+        "11818": {"title": "We Are Aliens", "minutes": 118, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/we-are-aliens/5348/"},
+        "8186863420327561": {"title": "Dune: Parte tres", "minutes": 145, "source": "https://www.reservaentradas.com/sesiones/zaragoza/cinesaragonia/dune-parte-tres/5228?proximamente=true&"}
+      }
+    },
+    "188": {
+      "name": "Cine Yelmo Imaginalia",
+      "city": "Albacete",
+      "source": "https://cineyelmo.com/es?cinema=imaginalia-albacete",
+      "films": {
+        "6588": {"title": "La odisea", "minutes": 173},
+        "11128": {"title": "Dune: Parte Tres", "minutes": 120},
+        "11509": {"title": "Los juegos del hambre: Amanecer en la cosecha", "minutes": 160},
+        "11535": {"title": "Scrooge y los fantasmas de la Navidad", "minutes": 117},
+        "11559": {"title": "Club Kid", "minutes": 121},
+        "11637": {"title": "El director", "minutes": 120},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 120},
+        "11752": {"title": "Sanguine", "minutes": 101},
+        "11755": {"title": "Desposados", "minutes": 120},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 138},
+        "11797": {"title": "Charlie, el superperro", "minutes": 98},
+        "8099655224385423": {"title": "Spider-Man: Brand New Day", "minutes": 153}
+      }
+    },
+    "217": {
+      "name": "Cine Yelmo Premium Lagoh",
+      "city": "Sevilla",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-premium-lagoh",
+      "films": {
+        "6588": {"title": "La odisea", "minutes": 173},
+        "11128": {"title": "Dune: Parte Tres", "minutes": 120},
+        "11285": {"title": "La otra madre", "minutes": 92},
+        "11509": {"title": "Los juegos del hambre: Amanecer en la cosecha", "minutes": 160},
+        "11535": {"title": "Scrooge y los fantasmas de la Navidad", "minutes": 117},
+        "11637": {"title": "El director", "minutes": 120},
+        "11659": {"title": "Hechizo: Bienvenidos a Hexe", "minutes": 100},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 120},
+        "11755": {"title": "Desposados", "minutes": 120},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 138},
+        "11797": {"title": "Charlie, el superperro", "minutes": 98},
+        "8099655224385423": {"title": "Spider-Man: Brand New Day", "minutes": 153}
+      }
+    },
+    "2626342": {
+      "name": "Cinesa LUXE Plaza Loranca 2",
+      "city": "Fuenlabrada",
+      "source": "https://www.cinesa.es/cines/plaza-loranca-2/",
+      "films": {
+        "4308": {"title": "El diario de Bridget Jones", "minutes": 99},
+        "11535": {"title": "Scrooge y los fantasmas de la Navidad", "minutes": 116},
+        "11559": {"title": "Club Kid", "minutes": 121},
+        "11637": {"title": "El director", "minutes": 120},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 105},
+        "11755": {"title": "Desposados", "minutes": 83},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 139},
+        "8052530816305098": {"title": "Club Kid", "minutes": 121}
+      }
+    },
+    "16988765": {
+      "name": "Ocine Quadernillos",
+      "city": "Alcalá de Henares",
+      "source": "https://ocinequadernillos.es/cartellera",
+      "films": {
+        "9935": {"title": "La bola negra", "minutes": 155},
+        "11452": {"title": "El gato con sombrero", "minutes": 106},
+        "11559": {"title": "Club Kid", "minutes": 121},
+        "11659": {"title": "Hechizo: Bienvenidos a Hexe", "minutes": 103},
+        "11755": {"title": "Desposados", "minutes": 83},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 139},
+        "8131219536214872": {"title": "The Holiday (Vacaciones)", "minutes": 139}
+      }
+    },
+    "16988770": {
+      "name": "Cines Verdi Madrid",
+      "city": "Madrid",
+      "films": {
+        "11559": {"title": "Club Kid", "minutes": 121, "source": "https://madrid.cines-verdi.com/club-kid"},
+        "11611": {"title": "Wild Horse Nine", "minutes": 118, "source": "https://madrid.cines-verdi.com/wild-horse-nine"},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 106, "source": "https://madrid.cines-verdi.com/ahora-los-suegros-son-ellos"},
+        "11672": {"title": "Primavera", "minutes": 110, "source": "https://madrid.cines-verdi.com/primavera"}
+      }
+    }
+  }
+}

@@ -113,7 +113,7 @@ Cuando la consulta incluye las dos fichas de Van Dyck en Salamanca, CINES contra
 
 - La [guía de cobertura](cobertura.md) distingue entre la programación de un cine y un horario añadido por otra guía. Comunica los avisos que afecten al plan y comprueba `sin_confirmar`. La ausencia de una sesión no demuestra que el cine esté cerrado.
 - Si hay una fuente específica de idioma, `fuente_version` y `version_comprobada_en` permiten comprobarla. Una etiqueta 2D o 3D por sí sola no indica el idioma.
-- Si aparecen `duraciones_publicadas` y `fuente_contraste`, indica el desacuerdo. CINES usa el metraje más largo para la estimación. Si falta el metraje completo, omite la hora de vuelta y excluye la sesión de las consultas con hora límite.
+- Cuando aparezca `duraciones_publicadas`, indica el desacuerdo. El valor de `Cine` corresponde a la sala, con su enlace en `fuente_duracion_cine` y su fecha en `fecha_duracion_cine`. La estimación usa el metraje más largo. Si falta el metraje completo, omite la hora de vuelta y excluye la sesión de las consultas con hora límite.
 - Al paginar, conserva la consulta y cambia solo `inicio`. Si cambia `total_encontrado`, vuelve a empezar una vez desde cero. Si se repite el cambio, avisa de que la lista es parcial.
 
 ### Otros proveedores y condiciones

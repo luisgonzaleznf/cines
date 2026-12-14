@@ -235,7 +235,11 @@ class _Candidate:
             row["duracion_min"] = self.show["minutes"]
             if self.show.get("durations"):
                 row["duraciones_publicadas"] = self.show["durations"]
-                row["fuente_contraste"] = self.show["guide_url"]
+                if self.show.get("guide_url"):
+                    row["fuente_contraste"] = self.show["guide_url"]
+                if self.show.get("cinema_minutes_source"):
+                    row["fuente_duracion_cine"] = self.show["cinema_minutes_source"]
+                    row["fecha_duracion_cine"] = self.show["cinema_minutes_date"]
             if self.show.get("duration_source"):
                 row["fuente_duracion"] = self.show["duration_source"]
         if self.end and arrival:
@@ -420,7 +424,7 @@ def search(
                 notices.append(note)
     if any(s.get("duraciones_publicadas") for s in sessions):
         notices.append(
-            "Dos guías indican duraciones distintas. Para esos pases, el fin estimado usa la más larga. Confirma la duración con el cine."
+            "Las fuentes indican duraciones distintas. Para esos pases, el fin estimado usa la más larga. Confirma la duración con el cine."
         )
     if any(
         s.get("fuente_sesion") or s.get("sin_confirmar") or s.get("fuente_contraste") for s in sessions

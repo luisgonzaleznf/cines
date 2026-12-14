@@ -4,13 +4,14 @@ import { tools, Invalid, Unavailable, isObject, params } from "./contrato.mjs";
 
 export { data, tools, Invalid, Unavailable, isObject };
 export const key = (value) => {
-  const lower = String(value ?? "").toLowerCase();
-  if (/^[\x00-\x7f]*$/.test(lower)) return lower.replace(/[^a-z0-9]+/g, " ").trim();
-  return lower
-    .normalize("NFD")
-    .replace(/\p{Mn}/gu, "")
-    .replace(/[^\p{L}\p{Nd}]+/gu, " ")
-    .trim();
+  let lower = String(value ?? "").toLowerCase();
+  // Los nombres ASCII sin signos ni espacios sobrantes ya tienen la forma de búsqueda.
+  if (!/[^a-z0-9 ]|  |^ | $/.test(lower)) return lower;
+  if (/[^\x00-\x7f]/.test(lower)) {
+    lower = lower.normalize("NFD").replace(/\p{Mn}/gu, "");
+    if (/[^\x00-\x7f]/.test(lower)) return lower.replace(/[^\p{L}\p{Nd}]+/gu, " ").trim();
+  }
+  return lower.replace(/[^a-z0-9]+/g, " ").trim();
 };
 
 export function townFor(name) {
@@ -420,7 +421,7 @@ export function sessions(q, rows, cinemas, notices) {
   for (const { x } of valid) if (x.after_note && !notices.includes(x.after_note)) notices.push(x.after_note);
   if (valid.some((v) => v.x.durations))
     notices.push(
-      "Dos guías indican duraciones distintas. Para esos pases, el fin estimado usa la más larga. Confirma la duración con el cine.",
+      "Las fuentes indican duraciones distintas. Para esos pases, el fin estimado usa la más larga. Confirma la duración con el cine.",
     );
   if (valid.some((v) => v.x.durationConflict))
     notices.push(
@@ -475,7 +476,11 @@ export function sessions(q, rows, cinemas, notices) {
       if (x.duration_source) out.fuente_duracion = x.duration_source;
       if (x.durations) {
         out.duraciones_publicadas = x.durations;
-        out.fuente_contraste = x.guide_url;
+        if (x.guide_url) out.fuente_contraste = x.guide_url;
+        if (x.cinema_minutes_source) {
+          out.fuente_duracion_cine = x.cinema_minutes_source;
+          out.fecha_duracion_cine = x.cinema_minutes_date;
+        }
       }
       out.fin_estimado = stamp(end);
       if (!planning || q.knownBack) out.regreso_estimado = stamp(back);

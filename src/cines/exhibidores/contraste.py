@@ -183,11 +183,26 @@ def merge(rows, local, site, day):
             elif ref.get("version") and not orig.get("version"):
                 orig.update(version=ref["version"], source_url=url, checked=ref["checked"])
                 compared = True
+            if (
+                ref.get("version_source")
+                and not conflict
+                and (
+                    orig.get("version") == ref["version"]
+                    or (key(orig.get("version") or "") in {"vose", "v o s e"} and b == "vose")
+                )
+            ):
+                orig.update(
+                    version=ref["version"],
+                    version_source=ref["version_source"],
+                    version_checked=ref["version_checked"],
+                )
             remote, other = orig.get("minutes"), ref.get("minutes")
             if not conflict and ref.get("after_note"):
                 orig["after_note"] = ref["after_note"]
             if other and not remote and not conflict:
-                orig.update(minutes=other, source_url=url, checked=ref["checked"])
+                orig.update(
+                    minutes=other, source_url=url, checked=ref["checked"], minutes_from_guide=True
+                )
                 if ref.get("duration_source"):
                     orig["duration_source"] = ref["duration_source"]
                 compared = True

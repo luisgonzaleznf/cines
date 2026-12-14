@@ -175,18 +175,66 @@ def _numax(doc, today):
     _require(not versions)
 
 
-def _cristal_movies(doc):
-    """Un fallo en los metadatos de duración no invalida los horarios visibles."""
+_CRISTAL_ROOT = "https://www.cristalcines.com/"
+
+
+def _cristal_metadata(doc):
+    """Los metadatos enriquecen la cartelera. Nunca generan horarios o entradas."""
     scripts = doc.select('script[type="application/ld+json"]')
     if len(scripts) != 1:
-        return []
+        return [], {}
     try:
-        graph = json.loads(scripts[0].string)["@graph"]
+        schema = json.loads(scripts[0].string)
+        graph = schema["@graph"]
     except (TypeError, ValueError, KeyError, RecursionError):
-        return []
+        return [], {}
     if not isinstance(graph, list):
-        return []
-    return [x for x in graph if isinstance(x, dict) and x.get("@type") == "Movie"]
+        return [], {}
+    items = [x for x in graph if isinstance(x, dict)]
+    movies = [x for x in items if x.get("@type") == "Movie"]
+    sites = [x for x in items if x.get("@type") == "MovieTheater"]
+    if schema.get("@context") != "https://schema.org" or len(sites) != 1:
+        return movies, {}
+    site = sites[0]
+    address = site.get("address")
+    if not (
+        site.get("@id") == _CRISTAL_ROOT + "#movietheater"
+        and site.get("url") == _CRISTAL_ROOT
+        and site.get("name") == "Cristal Cines"
+        and isinstance(address, dict)
+        and address.get("addressLocality") == "Lugo"
+        and address.get("postalCode") == "27002"
+        and address.get("addressCountry") == "ES"
+    ):
+        return movies, {}
+    events = {}
+    for event in items:
+        if event.get("@type") != "ScreeningEvent":
+            continue
+        offer = event.get("offers")
+        if isinstance(offer, dict) and isinstance(offer.get("url"), str):
+            url = offer["url"]
+            events[url] = event if url not in events else None
+    return movies, events
+
+
+def _cristal_cast(event, movie_id, title, day, hour):
+    # CAST y el idioma del pase acreditan castellano, sin precisar si hay doblaje.
+    if not event or not movie_id:
+        return ""
+    start = datetime.fromisoformat(f"{day}T{hour}").replace(tzinfo=_MADRID)
+    if (
+        event.get("name") == title
+        and event.get("workPresented") == {"@id": movie_id}
+        and event.get("location") == {"@id": _CRISTAL_ROOT + "#movietheater"}
+        and event.get("eventStatus") == "https://schema.org/EventScheduled"
+        and event.get("eventAttendanceMode") == "https://schema.org/OfflineEventAttendanceMode"
+        and event.get("startDate") == start.isoformat()
+        and event["offers"].get("@type") == "Offer"
+        and event.get("inLanguage") == "es-ES"
+    ):
+        return "Castellano (CAST)"
+    return ""
 
 
 def _cristal_duration(card, link, raw, movies):
@@ -215,7 +263,7 @@ def _cristal_duration(card, link, raw, movies):
     return {}
 
 
-def _cristal(doc, today, movies):
+def _cristal(doc, today, movies, events):
     _require(key(text(_one(doc.select("title")))) == "cartelera cristal cines lugo")
     _require(key(text(_one(doc.select("h1")))) == "cartelera de cristal cines lugo")
     _require(_one(doc.select('link[rel="canonical"]')).get("href") == _SITES[_CRISTAL][-1])
@@ -250,8 +298,14 @@ def _cristal(doc, today, movies):
         raw = text(_one(link.select("h3.tmb-movie-title")))
         _require(movie and key(movie[1]) == key(raw) and raw == link.get("data-movie-title"))
         timing = _cristal_duration(card, link, raw, movies)
-        title = re.sub(r"\s*\(\s*Versión Galego\s*\)$", "", raw, flags=re.I)
+        title = re.sub(r"\s*\(\s*Versi[oó]n (?:en )?gall?eg[oa]\s*\)$", "", raw, flags=re.I)
         _require(key(title))
+        movie_id = _CRISTAL_ROOT + "#movie-" + code + "-" + movie[1]
+        matches = [x for x in movies if x.get("@id") == movie_id or x.get("url") == link["href"]]
+        if len(matches) != 1 or any(
+            matches[0].get(k) != v for k, v in (("name", raw), ("@id", movie_id), ("url", link["href"]))
+        ):
+            movie_id = None
         for button in card.select("a.tmb-showtime-btn"):
             group = button.find_parent("div", class_="tmb-type-row")
             _require(group and group.find_parent("article") is card)
@@ -269,11 +323,16 @@ def _cristal(doc, today, movies):
             label = button.get("data-format"), text(_one(button.select("span")))
             _require(label in (("normal", "CAST"), ("vose", "VOSE")))
             _performance(seen, sale[2], (code, tag, hour, label))
-            # CAST no prueba doblaje. Alguna ficha incluso etiqueta el título en gallego.
-            version = "VOSE" if label[0] == "vose" and title == raw else ""
+            version = ""
+            if title == raw:
+                version = (
+                    "VOSE"
+                    if label[0] == "vose"
+                    else _cristal_cast(events.get(button["href"]), movie_id, raw, days[tag], hour)
+                )
             row = listing("cristal-lugo", code, title, days[tag], hour, version=version)
             if title != raw:
-                row["check_language"] = True
+                row["check_language"] = label[1]
             yield row | timing
 
 
@@ -402,11 +461,12 @@ def _merge_babel(rows, local, day):
 def parse_schedule(cinema_id, html, reference):
     """La referencia es la fecha solicitada en Golem y la fecha local de lectura en las portadas."""
     doc = BeautifulSoup(html, "html.parser")
-    movies = _cristal_movies(doc) if cinema_id == _CRISTAL else []
+    if cinema_id == _CRISTAL:
+        movies, events = _cristal_metadata(doc)
     for node in doc.select("script, style, noscript, template"):
         node.decompose()
     if cinema_id == _CRISTAL:
-        schedule = _cristal(doc, reference, movies)
+        schedule = _cristal(doc, reference, movies, events)
     else:
         schedule = {_GOLEM: _golem, _NUMAX: _numax, _BABEL: _babel}[cinema_id](doc, reference)
     result = {}
@@ -442,8 +502,9 @@ def reconcile(rows, cinemas, day, film):
         reference = date.fromisoformat(day) if by_day else datetime.now(_MADRID).date()
         url = base + reference.strftime("%Y%m%d") if by_day else base
         try:
+            version = "v3" if cinema_id == _CRISTAL else "v2"
             schedule, when = registro.cached(
-                f"diarias:v2:{cinema_id}:{reference}",
+                f"diarias:{version}:{cinema_id}:{reference}",
                 1800,
                 lambda cid=cinema_id, source=url, ref=reference: parse_schedule(cid, fetch(source), ref),
                 domain=urlsplit(url).hostname,
@@ -464,12 +525,11 @@ def reconcile(rows, cinemas, day, film):
         if not selected:
             rows.notices.append(f"{name} no identifica ese título el {day}. {url}")
             continue
-        if any(item.get("check_language") for item in selected):
-            rows.notices.append(
-                f"Confirma el idioma en {name}. La ficha indica gallego y el botón otra versión."
-            )
         for item in selected:
-            item.pop("check_language", None)
+            if label := item.pop("check_language", None):
+                notice = f"Confirma el idioma de {item['title']} en {name}. La ficha indica gallego y el botón {label}."
+                if notice not in rows.notices:
+                    rows.notices.append(notice)
         if cinema_id == _BABEL:
             _merge_babel(rows, selected, day)
         else:

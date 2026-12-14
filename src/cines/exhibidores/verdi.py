@@ -19,6 +19,13 @@ _FILMS = {
     9935: ("La bola negra", 2026, "https://madrid.cines-verdi.com/la-bola-negra"),
     11128: ("Dune: Parte Tres", 2026, "https://madrid.cines-verdi.com/dune-parte-tres"),
 }
+# La guía no da el año de producción y toma el del estreno. Identidades
+# contrastadas también por dirección (Sara G. Cortijo y Damiano Michieletto).
+# Los estrenos de Primavera difieren entre la guía y la ficha de esta sala.
+_RELEASES = {
+    11861: ("Meditar", "meditar", "2026-12-11", "2026-12-11"),
+    11672: ("Primavera", "primavera", "2026-06-25", "2026-12-04"),
+}
 _MONTHS = [m[:3] for m in MONTHS]
 _VERSIONS = {"v o sub castellano": "V.O.S.E.", "v o sub ingles": "V.O. SUB. INGLÉS"}
 
@@ -109,9 +116,11 @@ def parse_film(html, film_id):
     return events
 
 
-def _correct(rows, day):
+def _correct(rows, day, web=(), target=""):
     applied = False
     for film_id, (title, year, url) in _FILMS.items():
+        if target and target not in key(title):
+            continue
         candidates = [
             row
             for row in rows
@@ -125,13 +134,22 @@ def _correct(rows, day):
             continue
         row = candidates[0]
         try:
-            events, when = registro.cached(
-                f"verdi:{film_id}",
-                900,
-                lambda ident=film_id, page=url: parse_film(fetch(page), ident),
-                domain=DOMAIN,
-            )
-            match = _one([item for item in events if item["date"] == day])
+            # Si ya se ha leído la cartelera, aprovechar la misma comprobación.
+            events = [item for item in web if item["source_url"] == url]
+            if events:
+                official = _one(events)
+                _require(official["year"] == year and key(official["title"]) == key(title))
+                match = {k: official[k] for k in ("hour", "version", "minutes", "checked")}
+            else:
+                events, when = registro.cached(
+                    f"verdi:{film_id}",
+                    900,
+                    lambda ident=film_id, page=url: parse_film(fetch(page), ident),
+                    domain=DOMAIN,
+                )
+                match = dict(
+                    _one([item for item in events if item["date"] == day]), checked=checked(when)
+                )
         except (registro.Unavailable, SchemaError, OSError):
             row.update(unverified=True, url="")
             rows.notices.append(f"Confirma el horario de {title} directamente en Verdi Madrid. {url}")
@@ -144,7 +162,7 @@ def _correct(rows, day):
             rows.notices.append(
                 f"Para {title} en Verdi Madrid prevalece la hora publicada por el cine. {url}"
             )
-        row.update(match, source_url=url, checked=checked(when))
+        row.update(match, source_url=url, duration_source=url)
         applied = True
     return applied
 
@@ -200,18 +218,39 @@ def parse_index(html):
     return [item for item in items if counts[key(item["title"])] == 1]
 
 
+def _align_year(local, show):
+    """Solo equiparar el año de estreno a una producción identificada en ambas fuentes."""
+    for row in local:
+        identity = _RELEASES.get(row.get("film_id"))
+        if not identity:
+            continue
+        title, slug, release, screened = identity
+        if (
+            row.get("year") == 2026
+            and row.get("release") == release
+            and row["date"] == show["date"]
+            and row["title"] == show["title"] == show.get("original") == title
+            and row.get("original", "") in ("", title)
+            and row["hour"][:5] == show["hour"][:5]
+            and show["source_url"] == infantes.film_url(slug, _SITE)
+            and show["year"] == 2025
+            and show.get("release") == screened
+        ):
+            row["year"] = show["year"]
+
+
 def reconcile(rows, day, film="", cinemas=()):
-    """No recorrer todas las fichas para consultas de Madrid con datos del proveedor."""
-    applied = _correct(rows, day)
-    local = [r for r in rows if r["cinema_id"] == CINEMA]
+    """Con cine o título explícito, comprobar también las películas ya anunciadas."""
+    if not applies(cinemas):
+        return False
+    local = [r for r in rows if r["cinema_id"] == CINEMA and r.get("date") == day]
     target = key(film)
     if target:
-        if any(target in key(r["title"]) or target in key(r.get("original", "")) for r in local):
-            return applied
+        hits = [r for r in local if target in key(r["title"]) or target in key(r.get("original", ""))]
+        if hits and all(r.get("source_url", "").startswith(_SITE.root + "/") for r in hits):
+            return False
     elif len(cinemas) != 1 and rows:
-        return applied
-    if not applies(cinemas):
-        return applied
+        return _correct(rows, day)
 
     extra = []
     partial = False
@@ -219,24 +258,42 @@ def reconcile(rows, day, film="", cinemas=()):
         for row in infantes.read_schedule(
             day,
             target,
-            {key(r["title"]) for r in local},
+            set() if target else {key(r["title"]) for r in local},
             site=_SITE,
             index_url=INDEX,
             parser=parse_index,
-            exact=True,
+            exact=bool(target),
         ):
             if row is None:
                 partial = True
                 continue
+            matches = [r for r in local if key(r["title"]) == key(row["title"])]
+            ids = {x.get("film_id") for x in matches}
+            if len(ids) == 1 and all(not x.get("year") or x["year"] == row["year"] for x in matches):
+                ident = ids.pop()
+                if type(ident) is int and ident > 0:
+                    row["film_id"] = ident
             for ident, (title, year, url) in _FILMS.items():
                 if row["source_url"] == url and row["year"] == year and key(row["title"]) == key(title):
                     row["film_id"] = ident
+            _align_year(local, row)
             extra.append(row)
     except (registro.Unavailable, OSError, RuntimeError, ValueError):
         partial = True
     if partial:
         rows.notices.append(f"Cobertura parcial de Verdi Madrid. Comprueba los pases en {INDEX}")
+    applied = _correct(rows, day, extra, target)
     if extra:
         merge(rows, extra, CINEMA, rows.notices)
+
+        # La ficha verificó la sesión y su duración. Marcar la fuente después
+        # del cruce para que prevalezca sobre la duración general de la obra.
+        def proof(row):
+            return row.get("source_url"), row["hour"][:5], row.get("minutes")
+
+        sources = {proof(r) for r in extra if r.get("minutes")}
+        for row in rows:
+            if row["cinema_id"] == CINEMA and row.get("date") == day and proof(row) in sources:
+                row["duration_source"] = row["source_url"]
         rows.notices.append("Pases publicados por Verdi Madrid. Confirma su disponibilidad con el cine.")
     return bool(extra) or applied
