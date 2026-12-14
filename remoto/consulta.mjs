@@ -3,13 +3,15 @@ import data from "./municipios.json" with { type: "json" };
 import { tools, Invalid, Unavailable, isObject, params } from "./contrato.mjs";
 
 export { data, tools, Invalid, Unavailable, isObject };
-export const key = (value) =>
-  String(value ?? "")
-    .toLowerCase()
+export const key = (value) => {
+  const lower = String(value ?? "").toLowerCase();
+  if (/^[\x00-\x7f]*$/.test(lower)) return lower.replace(/[^a-z0-9]+/g, " ").trim();
+  return lower
     .normalize("NFD")
     .replace(/\p{Mn}/gu, "")
     .replace(/[^\p{L}\p{Nd}]+/gu, " ")
     .trim();
+};
 
 export function townFor(name) {
   let tag = key(name);
@@ -83,14 +85,25 @@ export function calendar(ine, now) {
     stamps.set(ms, iso);
     return iso;
   }
+  // Una fecha se valida una vez por consulta. Los dos desfases siguen
+  // comprobándose por hora, incluso en los días de cambio de horario.
+  const midnight = new Map();
   function local(date, time) {
     if (!clock.test(time) || !/^\d{4}-\d\d-\d\d$/.test(date)) return null;
-    const wall = Date.parse(date + "T" + time + ":00Z");
-    if (!Number.isFinite(wall) || isoDay(wall) !== date) return null;
-    const possible = (island ? [0, 1] : [1, 2])
-      .map((h) => wall - h * 3600000)
-      .filter((ms) => ms + offset(ms) * 3600000 === wall);
-    return possible.length === 1 ? possible[0] : null;
+    if (!midnight.has(date)) {
+      const ms = Date.parse(date + "T00:00:00Z");
+      midnight.set(date, Number.isFinite(ms) && isoDay(ms) === date ? ms : null);
+    }
+    const zero = midnight.get(date);
+    if (zero === null) return null;
+    const hhmm = String(time);
+    const wall = zero + (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))) * minute;
+    const h = island ? 0 : 1;
+    const first = wall - h * 3600000;
+    const second = first - 3600000;
+    const a = offset(first) === h;
+    const b = offset(second) === h + 1;
+    return a === b ? null : a ? first : second;
   }
   const today = stamp(now).slice(0, 10);
   return { stamp, local, zone, today, plus: (n) => isoDay(Date.parse(today) + n * day) };
@@ -308,11 +321,24 @@ export function screeningKey(x, start) {
   return JSON.stringify([x.id, x.film, x.title, start, x.version || "", x.room || "", x.ticket || ""]);
 }
 
+// En la cartelera el primer criterio siempre es la hora. Contar todos
+// los pases, pero ordenar solo los empates que afectan a la página.
+function chronologicalPage(times, from, until, compare) {
+  const page = [];
+  let offset = 0;
+  for (const { items } of [...times.values()].sort((a, b) => a.start - b.start)) {
+    if (offset + items.length > from)
+      page.push(...items.sort(compare).slice(Math.max(0, from - offset), until - offset));
+    offset += items.length;
+    if (offset >= until) break;
+  }
+  return page;
+}
+
 export function sessions(q, rows, cinemas, notices) {
   const byId = new Map(cinemas.map((c) => [c.id, c]));
-  const times = new Map(),
-    valid = [],
-    seen = new Set();
+  const times = new Map();
+  const valid = [];
   const planning = q.name === "plan_movie" || q.name === "compare_sessions";
   let unknown = 0,
     overlap = 0,
@@ -327,8 +353,13 @@ export function sessions(q, rows, cinemas, notices) {
       (movieIds.size && !movieIds.has(x.film))
     )
       continue;
-    if (!times.has(x.hour)) times.set(x.hour, q.cal.local(q.date, x.hour));
-    const start = times.get(x.hour);
+    const hour = String(x.hour);
+    let group = times.get(hour);
+    if (!group) {
+      group = { start: q.cal.local(q.date, x.hour), seen: new Map(), items: [] };
+      times.set(hour, group);
+    }
+    const { start, seen } = group;
     if (start === null || start < q.now) continue;
     const route = q.modo && (q.routes.get(x.id + "@" + x.hour) ?? q.routes.get(x.id + "@"));
     if (q.modo && !route) {
@@ -351,9 +382,18 @@ export function sessions(q, rows, cinemas, notices) {
       overlap++;
       continue;
     }
-    const ident = screeningKey(x, start);
-    if (seen.has(ident)) continue;
-    seen.add(ident);
+    // Cada grupo ya representa una hora. En caso de colisión, mantener
+    // la clave íntegra, incluidos el título y el enlace de venta.
+    const slot = x.id + "/" + x.film;
+    const prior = seen.get(slot);
+    if (prior === undefined) seen.set(slot, x);
+    else {
+      const keys = prior instanceof Set ? prior : new Set([screeningKey(prior, start)]);
+      const ident = screeningKey(x, start);
+      if (keys.has(ident)) continue;
+      keys.add(ident);
+      seen.set(slot, keys);
+    }
     const preferred = planning && q.preferred.length > 0 && hasTags(x.version, q.preferred);
     const rank = !planning
       ? 0
@@ -364,20 +404,31 @@ export function sessions(q, rows, cinemas, notices) {
           : q.criterio === "cercania"
             ? site.distancia_km
             : 0;
-    valid.push({ x, site, start, depart, end, back, ida, vuelta, rank, preferred });
+    const item = { x, site, start, depart, end, back, ida, vuelta, rank, preferred };
+    valid.push(item);
+    if (!planning) group.items.push(item);
   }
-  if (unknown)
-    notices.push("Se han omitido " + unknown + " pases sin duración suficiente para confirmar el plan.");
-  if (overlap) notices.push("Se han omitido " + overlap + " pases por coincidir con una franja ocupada.");
-  if (missingRoute)
-    notices.push("Se han omitido " + missingRoute + " pases sin trayecto facilitado por el agente.");
+  for (const [count, reason] of [
+    [unknown, "por falta de duración confirmada"],
+    [overlap, "por coincidir con una franja ocupada"],
+    [missingRoute, "sin trayecto facilitado por el agente"],
+  ]) {
+    if (!count) continue;
+    const message = count === 1 ? "Se ha omitido un pase" : "Se han omitido " + count + " pases";
+    notices.push(message + " " + reason + ".");
+  }
+  for (const { x } of valid) if (x.after_note && !notices.includes(x.after_note)) notices.push(x.after_note);
+  if (valid.some((v) => v.x.durations))
+    notices.push(
+      "Dos guías indican duraciones distintas. Para esos pases, el fin estimado usa la más larga. Confirma la duración con el cine.",
+    );
   if (valid.some((v) => v.x.durationConflict))
     notices.push(
       "La duración de la ficha del cine difiere de la del proveedor. El fin estimado usa la del cine.",
     );
   if (valid.some((v) => v.x.refs))
     notices.push("Los pases confirmados por Van Dyck Salamanca en ambas fichas se cuentan una vez.");
-  if (valid.some((v) => v.x.unverified && v.x.id !== 16988770))
+  if (valid.some((v) => v.x.unverified && [17103630, 17103631].includes(v.x.id)))
     notices.push(
       "Hay pases sin confirmar en Van Dyck. Los posibles duplicados se conservan. https://salamanca.cinesvandyck.com/cartelera",
     );
@@ -385,53 +436,68 @@ export function sessions(q, rows, cinemas, notices) {
     notices.push("Sin tiempo de vuelta, solo se comprueba el horario hasta el fin estimado.");
   if (planning && !q.knownOut && q.knownBack)
     notices.push("Sin tiempo de ida, solo se comprueba el horario desde el inicio.");
-  valid.sort(
-    (a, b) =>
-      Number(b.preferred) - Number(a.preferred) ||
-      a.rank - b.rank ||
-      a.start - b.start ||
-      a.site.distancia_km - b.site.distancia_km ||
-      a.site.id - b.site.id ||
-      alphabet.compare(a.x.title, b.x.title) ||
-      alphabet.compare(a.x.version ?? "", b.x.version ?? "") ||
-      alphabet.compare(a.x.room ?? "", b.x.room ?? "") ||
-      (a.x.ticket || "").localeCompare(b.x.ticket || "", "en"),
-  );
+  const compare = (a, b) =>
+    Number(b.preferred) - Number(a.preferred) ||
+    a.rank - b.rank ||
+    a.start - b.start ||
+    a.site.distancia_km - b.site.distancia_km ||
+    a.site.id - b.site.id ||
+    alphabet.compare(a.x.title, b.x.title) ||
+    alphabet.compare(a.x.version ?? "", b.x.version ?? "") ||
+    alphabet.compare(a.x.room ?? "", b.x.room ?? "") ||
+    (a.x.ticket || "").localeCompare(b.x.ticket || "", "en");
   const stamp = q.cal.stamp;
-  const items = valid
-    .slice(q.inicio, q.inicio + q.limite)
-    .map(({ x, site, start, depart, end, back, ida, vuelta, preferred }) => {
-      const out = {
-        cine_id: site.id,
-        recinto_id: site.recinto_id,
-        cine: site.nombre,
-        ciudad: site.localidad_nombre,
-        km: site.distancia_km,
-        pelicula: x.title,
-        version: x.version || "",
-        inicio: stamp(start),
-      };
-      if (!planning || q.knownOut) Object.assign(out, { salir: stamp(depart), ida_min: ida });
-      if (!planning || q.knownBack) out.vuelta_min = vuelta;
-      if (planning && q.knownOut && q.knownBack) out.trayecto_min = ida + vuelta;
-      if (planning && q.preferred.length) out.cumple_preferencia = preferred;
-      if (x.film) out.pelicula_id = x.film;
-      if (x.room) out.sala = x.room;
-      if (q.antelacion) out.llegar_antes_de = stamp(start - q.antelacion * minute);
-      if (end) {
-        out.duracion_min = x.minutes;
-        out.fin_estimado = stamp(end);
-        if (!planning || q.knownBack) out.regreso_estimado = stamp(back);
+  const until = q.inicio + q.limite;
+  const page = planning
+    ? valid.sort(compare).slice(q.inicio, until)
+    : chronologicalPage(times, q.inicio, until, compare);
+  const items = page.map(({ x, site, start, depart, end, back, ida, vuelta, preferred }) => {
+    const out = {
+      cine_id: site.id,
+      recinto_id: site.recinto_id,
+      cine: site.nombre,
+      ciudad: site.localidad_nombre,
+      km: site.distancia_km,
+      pelicula: x.title,
+      version: x.version || "",
+      inicio: stamp(start),
+    };
+    if (!planning || q.knownOut) Object.assign(out, { salir: stamp(depart), ida_min: ida });
+    if (!planning || q.knownBack) out.vuelta_min = vuelta;
+    if (planning && q.knownOut && q.knownBack) out.trayecto_min = ida + vuelta;
+    if (planning && q.preferred.length) out.cumple_preferencia = preferred;
+    if (x.film) out.pelicula_id = x.film;
+    if (x.room) out.sala = x.room;
+    if (x.cycle) out.ciclo = x.cycle;
+    if (q.antelacion) out.llegar_antes_de = stamp(start - q.antelacion * minute);
+    if (end) {
+      out.duracion_min = x.minutes;
+      if (x.duration_source) out.fuente_duracion = x.duration_source;
+      if (x.durations) {
+        out.duraciones_publicadas = x.durations;
+        out.fuente_contraste = x.guide_url;
       }
-      if (site.url_cartelera) out.url_cartelera = site.url_cartelera;
-      if (x.source) out.fuente_sesion = x.source;
-      if (x.checked) out.comprobado_en = x.checked;
-      if (x.refs) out.fichas_origen = x.refs;
-      if (x.unverified) out.sin_confirmar = true;
-      if (x.duplicate) out.posible_duplicado = true;
-      if (x.ticket && !x.unverified) out.entrada = x.ticket;
-      return out;
-    });
+      out.fin_estimado = stamp(end);
+      if (!planning || q.knownBack) out.regreso_estimado = stamp(back);
+    }
+    if (site.url_cartelera) out.url_cartelera = site.url_cartelera;
+    if (x.source) out.fuente_sesion = x.source;
+    if (x.film_page) out.ficha_cine = x.film_page;
+    if (x.version_source) {
+      out.fuente_version = x.version_source;
+      out.version_comprobada_en = x.version_checked;
+    }
+    if (x.checked) out.comprobado_en = x.checked;
+    if (x.refs) out.fichas_origen = x.refs;
+    if (x.unverified) out.sin_confirmar = true;
+    if (x.duplicate) out.posible_duplicado = true;
+    if (x.ticket && !x.unverified) out.entrada = x.ticket;
+    return out;
+  });
+  if (items.some((s) => !s.version))
+    notices.push("Cuando falta la versión, comprueba el idioma con el cine.");
+  if (items.some((s) => !s.duracion_min))
+    notices.push("Sin duración confirmada no se puede estimar el fin de ese pase.");
   const result = {
     zona: q.cal.zone,
     fecha: q.date,

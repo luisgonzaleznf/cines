@@ -4,7 +4,7 @@ import test from "node:test";
 import worker from "./worker.mjs";
 import { calendar, data, Invalid, matchesCinema, sessions, townFor, validate } from "./consulta.mjs";
 import { cacheFor, directory, normalize, page, parseShows } from "./fuentes.mjs";
-import { parseBejar, parseGuide, siteShows } from "./exhibidores.mjs";
+import { guideFilm, parseBejar, parseGuide, siteShows } from "./exhibidores.mjs";
 import { reconcile } from "./vandyck.mjs";
 
 const origin = "https://cines.invalid";
@@ -246,6 +246,10 @@ test("valida la sede, el día y la hora visible de la guía", () => {
     <article class="show-block"><h3 class="show-block__title"><a href="/pelicula/1-faro/">Faro</a></h3>
     <div class="show-variant"><button class="time-chip" datetime="2026-12-14T19:00:00+01:00">19:00</button></div></article></div>`;
   assert.equal(parseGuide(page, site, query()).length, 1);
+  const event = page
+    .replace('class="time-chip"', 'class="time-chip" data-showtime-id="1167313"')
+    .replace("1-faro", "2026-dune-parte-tres");
+  assert.equal(parseGuide(event, site, query())[0].guide_event, "1167313");
   for (const [a, b] of [
     ["Santa Marta de Tormes", "Blanes"],
     ["19:00<", "20:00<"],
@@ -262,6 +266,41 @@ test("valida la sede, el día y la hora visible de la guía", () => {
   assert.equal(parseGuide(page, site, query({ fecha: "mañana" })).length, 0);
 });
 
+test("solo añade idioma y sala al pase con identificador y hora aún vigentes", async () => {
+  const item = {
+    slug: "2026-dune-parte-tres",
+    title: "Dune: Parte tres",
+    guide_event: "1167314",
+    version: "",
+    hour: "19:15",
+  };
+  const q = query({ fecha: "2026-12-15", pelicula: "Dune", formato: "VOSE" });
+  const result = await siteShows(site, q, async () => [item], []);
+  const [row] = sessions(q, result, [site], []).sesiones;
+  assert.equal(row.version, "VOSE · 2D");
+  assert.equal(row.sala, "8");
+  assert.equal(row.fuente_sesion, site.fuente_pases);
+  assert.equal(row.fuente_version, "https://ocinetormes.es/pelicula/10771");
+  assert.equal(row.version_comprobada_en, "2026-12-14T20:32:52Z");
+  assert(!row.entrada && !item.version);
+  assert.deepEqual(await siteShows(site, q, async () => [], []), []);
+  for (const change of [
+    { hour: "19:16" },
+    { guide_event: "1167313" },
+    { version: "Doblada" },
+    { title: "Dune II" },
+    { slug: "12-dune" },
+    { room: "9" },
+  ]) {
+    const other = guideFilm({ ...item, ...change }, site.id, q.date);
+    assert(!other.version_source && !other.version.includes("VOSE"));
+  }
+  assert(!guideFilm(item, 1, q.date).version_source);
+  assert(!guideFilm(item, site.id, "2026-12-16").version_source);
+  const regular = guideFilm({ ...item, hour: "19:00", guide_event: "1167313" }, site.id, q.date);
+  assert.equal(regular.version, "2D");
+  assert.equal(regular.room, "9");
+});
 test("no traslada al lunes los pases del martes", () => {
   const site = data.venues.find((v) => v.adaptador === "bejar");
   const html = `<title>Multicines Béjar | Ejemplo</title><link rel="canonical" href="${site.url_cartelera}">
@@ -303,6 +342,13 @@ test("la caché de cartelera comparte la lectura y aísla los resultados concurr
   await Promise.all(writes);
   assert.equal((await readOnce())[0].nombre, "Mirador");
   assert.equal(calls, 1);
+  stored = null;
+  await read(
+    "fichas",
+    (entries) => (entries.length === 2 ? 1800 : 30),
+    async () => [{ id: 8 }],
+  );
+  assert.equal(stored.headers.get("Cache-Control"), "public, max-age=30");
 });
 
 test("cines_cerca conserva homónimos y distingue la dirección y el radio", async () => {

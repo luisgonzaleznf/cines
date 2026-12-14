@@ -18,7 +18,9 @@ const symbols = {
   uuml: "ü",
 };
 export function visible(value) {
-  return String(value ?? "")
+  const raw = String(value ?? "");
+  if (!/[<&]|\s\s|[^\S ]/.test(raw)) return raw.trim();
+  return raw
     .replace(/<[^>]*>/g, " ")
     .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (s, t) => {
       if (t[0] === "#") {
@@ -52,9 +54,8 @@ export function duration(value) {
   return n > 0 && n <= 1440 ? n : 0;
 }
 const part = (html, pattern) => visible(pattern.exec(html)?.[1]);
-export function parseGuide(html, site, q) {
+export function parseGuide(html, site, q, venue = graph(html)("MovieTheater")) {
   canonical(html, site.fuente_pases);
-  const venue = graph(html)("MovieTheater");
   check(
     venue.url === site.fuente_pases &&
       venue["@id"] === venue.url + "#theater" &&
@@ -89,7 +90,12 @@ export function parseGuide(html, site, q) {
         const hour = visible(b[2]),
           ms = q.cal.local(q.date, hour);
         check(ms !== null && q.cal.stamp(ms) === b[1]);
-        rows.push({ title: visible(title[2]), slug: title[1], version, hour });
+        const item = { title: visible(title[2]), slug: title[1], version, hour };
+        if (data.filmLabels?.[site.id]?.[item.slug]) {
+          const event = /\sdata-showtime-id="([1-9]\d{0,15})"/.exec(b[0])?.[1];
+          if (event) item.guide_event = event;
+        }
+        rows.push(item);
       }
     }
   }
@@ -145,6 +151,48 @@ export function parseBejar(html, site, q) {
   return rows;
 }
 
+// Solo completa un pase que todavía existe en la guía, sin deducir idioma
+// de la hora, del formato 2D ni de otra fecha del mismo cine.
+function label(item, id, date) {
+  const fact = data.filmLabels?.[id]?.[item.slug];
+  if (!fact || key(fact.title) !== key(item.title)) return;
+  item.film_page = fact.source;
+  const entry = fact.labels[item.guide_event];
+  if (!entry || entry[0] !== date + "T" + item.hour) return;
+  const [, room, version] = entry;
+  const prior = key(item.version || "");
+  if (
+    (item.room && item.room !== room) ||
+    (prior && prior !== key(version) && !(prior === "2d" && key(version).split(" ").includes(prior)))
+  )
+    return;
+  Object.assign(item, { version, room, version_source: fact.source, version_checked: fact.checked });
+}
+
+export function guideFilm(raw, id, date) {
+  const name = key(raw.title);
+  const known = data.titles[raw.slug],
+    details = data.filmFacts[raw.slug],
+    alias = data.filmNames[raw.slug];
+  if (known && [key(known.original), key(known.title)].includes(name)) return { ...raw, ...known };
+  const item = { ...raw };
+  if (details && key(details.name) === name && (!details.venue || details.venue === id)) {
+    item.minutes = id === 17103632 && details.tormes ? details.tormes[1] : details.minutes;
+    if (details.original) item.original = details.original;
+    if (details.duration_source) item.duration_source = details.duration_source;
+    const note = details.after?.[date + "T" + item.hour];
+    if (note) item.after_note = note;
+  }
+  if (alias && key(alias[0]) === name) {
+    item.original = raw.title;
+    item.title = alias[1];
+    if (alias[2] && !key(raw.version).includes(key(alias[2])))
+      item.version = [raw.version, alias[2]].filter(Boolean).join(" · ");
+  }
+  label(item, id, date);
+  return item;
+}
+
 export async function siteShows(site, q, cached, notices) {
   const guide = site.adaptador === "tucine";
   const source = site.fuente_pases || site.url_cartelera;
@@ -159,9 +207,8 @@ export async function siteShows(site, q, cached, notices) {
   const deadline = Date.now() + 10000;
   let paused = false;
   for (const raw of rows) {
-    const known = guide && data.titles[raw.slug];
-    const item =
-      known && [key(known.original), key(known.title)].includes(key(raw.title)) ? { ...raw, ...known } : raw;
+    const item = guide ? guideFilm(raw, site.id, q.date) : raw;
+    if (guide && !item.version_source) item.unverified = true;
     if (!passes(q, item)) continue;
     const slug = item.slug;
     if (!details.has(slug)) {
@@ -199,6 +246,10 @@ export async function siteShows(site, q, cached, notices) {
       `Pases de ${site.nombre} según Tu Cine. Confirma la disponibilidad en ${site.url_cartelera}`,
     );
   if (!rows.length)
-    notices.push(`Sin pases publicados para ${site.nombre} el ${q.date}. ${site.url_cartelera}`);
+    notices.push(
+      guide
+        ? `Tu Cine no muestra pases de ${site.nombre} el ${q.date}. Puede que la programación esté incompleta. ${site.url_cartelera}`
+        : `Sin pases publicados para ${site.nombre} el ${q.date}. ${site.url_cartelera}`,
+    );
   return result;
 }

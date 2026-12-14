@@ -122,6 +122,24 @@ def _film(cell, week: list[date], year: int, minutes: int) -> list[dict]:
     ]
 
 
+def check_times(rows, official, day, notices):
+    """No vender un horario general que falta en el desglose de ese día."""
+    times = {}
+    for item in official:
+        if item["date"] == day:
+            times.setdefault(key(item["title"]), set()).add(item["hour"][:5])
+    for row in rows:
+        if row["cinema_id"] != 610 or row["date"] != day:
+            continue
+        listed = times.get(key(row["title"]))
+        hour = row["hour"][:5]
+        if listed and hour not in listed:
+            row.update(unverified=True, url="")
+            warning = f"Broadway no confirma {row['title']} a las {hour} en su horario del día. {HOME}"
+            if warning not in notices:
+                notices.append(warning)
+
+
 def parse_schedule(html: str, today: date) -> list[dict]:
     soup = _page(html)
     week = _week(soup, today)

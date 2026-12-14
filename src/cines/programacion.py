@@ -19,6 +19,18 @@ def source_for(site):
         from .exhibidores import tucine
 
         return tucine.Guide(site)
+    if name == "donostia":
+        from .exhibidores import donostia
+
+        return donostia
+    if name == "cineteca":
+        from .exhibidores import cineteca
+
+        return cineteca
+    if name == "filmoteca":
+        from .exhibidores import filmoteca
+
+        return filmoteca
     if name == "bejar":
         from .exhibidores import bejar
 
@@ -71,9 +83,24 @@ def programmed(site, venue_id, day, film, notices):
     if not connector or not hasattr(connector, "schedule"):
         return None
     today = datetime.now(ZoneInfo(site.get("zona", "Europe/Madrid"))).date()
-    # La portada contiene una ventana entera. Se filtra por día al leerla para
-    # evitar una descarga por cada fecha y título consultados en la misma sesión.
-    rows, when = _read(site, "pases:" + site["recinto_id"], 1800, lambda: connector.schedule(today))
+    cache_key = "pases:" + site["recinto_id"]
+    # Una fuente con índice y fichas individuales solo abre las del día solicitado.
+    # Cuando la portada contiene la semana, reutilizar la misma lectura para todas las fechas.
+    if hasattr(connector, "schedule_result"):
+        result, when = _read(
+            site,
+            f"{cache_key}:{day}",
+            900,
+            lambda: connector.schedule_result(today, date.fromisoformat(day)),
+        )
+        rows = result["rows"]
+        notices.extend(result["notices"])
+    elif site.get("adaptador") in {"filmoteca", "cineteca"}:
+        rows, when = _read(
+            site, f"{cache_key}:{day}", 900, lambda: connector.schedule(today, date.fromisoformat(day))
+        )
+    else:
+        rows, when = _read(site, cache_key, 1800, lambda: connector.schedule(today))
     target = planes.key(film)
     selected = []
     details = {}
@@ -82,7 +109,7 @@ def programmed(site, venue_id, day, film, notices):
     matches = [dict(raw) for raw in rows if raw["date"] == day]
     if hasattr(connector, "normalize"):
         for raw in matches:
-            connector.normalize(raw)
+            getattr(connector, "prepare", connector.normalize)(raw)
         if target:
             # Reservar el presupuesto de fichas para la película solicitada.
             exact = [
@@ -119,11 +146,22 @@ def programmed(site, venue_id, day, film, notices):
             row.update(
                 {k: v for k, v in details[slug].items() if v and k in {"minutes", "year", "original"}}
             )
-        if not target or target in {planes.key(row["title"]), planes.key(row.get("original", ""))}:
+        if not target or any(
+            target in planes.key(value) for value in (row["title"], row.get("original", ""))
+        ):
             selected.append(row)
     if not selected:
         dates = {r["date"] for r in rows}
-        if dates and day > max(dates):
+        if site.get("adaptador") == "tucine" and not matches:
+            notices.append(
+                f"Tu Cine no muestra pases de {site['nombre']} el {day}. "
+                f"Puede que la programación esté incompleta. {site['url_cartelera']}"
+            )
+        elif site.get("adaptador") in {"filmoteca", "cineteca", "donostia"} and not matches:
+            notices.append(
+                f"Sin proyecciones verificadas en {site['nombre']} para el {day}. {site['url_cartelera']}"
+            )
+        elif dates and day > max(dates):
             notices.append(
                 f"{site['nombre']} todavía no publica programación para esa fecha. {site['url_cartelera']}"
             )
@@ -162,7 +200,10 @@ def _agreement(left, right, fields=("version", "room", "url")):
         if not a or not b:
             continue
         if field == "version":
-            a, b = (planes.key(x).replace("v o s e", "vose") for x in (a, b))
+            a, b = (
+                re.sub(r"\bdoblado\b", "doblada", planes.key(x).replace("v o s e", "vose"))
+                for x in (a, b)
+            )
         if str(a) != str(b):
             return -1
         score += 1
@@ -193,7 +234,7 @@ def merge(rows, local, cinema_id, notices):
     if len(distinct) != len(rows):
         rows[:] = distinct
     matched = set()
-    local = list({planes.show_key(r): r for r in local}.values())
+    local = list({planes.show_key(r): r for r in local if r["cinema_id"] == cinema_id}.values())
     local_titles = {}
     for row in local:
         local_titles.setdefault(identity(row), []).append(row)
@@ -262,6 +303,13 @@ def merge(rows, local, cinema_id, notices):
             old.update(version="", url="")
         else:
             old["version"] = official.get("version") or old.get("version", "")
-        for field in ("minutes", "original", "year", "room", "source_url", "checked"):
+        # Una duración general de la obra solo rellena un dato ausente.
+        # Si la sesión ya tiene minutos, no le adjuntes una fuente ajena.
+        if official.get("minutes") and (not official.get("duration_source") or not old.get("minutes")):
+            old["minutes"] = official["minutes"]
+            old.pop("duration_source", None)
+            if official.get("duration_source"):
+                old["duration_source"] = official["duration_source"]
+        for field in ("original", "year", "room", "cycle", "source_url", "checked"):
             if official.get(field):
                 old[field] = official[field]

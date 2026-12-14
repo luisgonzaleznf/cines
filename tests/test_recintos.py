@@ -64,6 +64,21 @@ class Integration(unittest.TestCase):
         self.prices = self.enterContext(patch.object(bejar, "price", return_value=PRICES))
         self.rooms = self.enterContext(patch.object(bejar, "facility", return_value=FACILITY))
 
+    def test_venue_without_a_live_schedule_never_claims_an_empty_bill(self):
+        q = dict(ciudad="Avilés", cine="Cine de los Martes", fecha=DAY)
+        result = catalogo.cinema(self.app, q)
+        self.assertEqual(result["cines"][0]["recinto_id"], "es-aviles-casa-de-cultura")
+        self.assertNotIn("sesiones_publicadas", result)
+        sessions = self.app.find(q)
+        self.assertEqual(sessions["sesiones"], [])
+        self.assertTrue(
+            any(
+                "solo figura en el directorio" in x and "turismoaviles.com/" in x
+                for x in sessions["avisos"]
+            )
+        )
+        self.remote.listings.assert_not_called()
+
     def test_origins_and_radius(self):
         for origin in (
             dict(ciudad="Bejar"),

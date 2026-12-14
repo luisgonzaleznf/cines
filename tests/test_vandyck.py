@@ -53,10 +53,14 @@ def venue(ident):
     )
 
 
-def index(slug=SLUG):
+def index(slug=SLUG, *, films=None):
+    cards = "".join(
+        f'<li><article><a class="group" href="/{path}">'
+        f"<figcaption><h2>{title}</h2></figcaption></a></article></li>"
+        for path, title in (films or [(slug, TITLE)])
+    )
     return f"""<title>Cartelera - Cines Van Dyck Salamanca</title><main>
-    <ul class="collection"><li><article><a class="group" href="/{slug}">
-    <figcaption><h2>{TITLE}</h2></figcaption></a></article></li></ul></main>"""
+    <ul class="collection">{cards}</ul></main>"""
 
 
 def page(hours=("20:10",), lang="VOSE", available=True):
@@ -91,6 +95,17 @@ def page(hours=("20:10",), lang="VOSE", available=True):
         <dl><dt>Título original</dt><dd>Blue Lighthouse</dd></dl>
         <section class="performances-vert"><div><time>lunes 14 DIC 2026</time></div>
         <div>{visible}</div></section>"""
+
+
+def pages_for(count):
+    films = [(f"ensayo-{i}", f"Ensayo {i}") for i in range(1, count + 1)]
+    return {
+        vd.INDEX: index(films=films),
+        **{
+            vd.ROOT + "/" + slug: page().replace(SLUG, slug).replace(TITLE, title)
+            for slug, title in films
+        },
+    }
 
 
 class VanDyck(unittest.TestCase):
@@ -146,6 +161,139 @@ class VanDyck(unittest.TestCase):
         self.assertEqual(item["cine_id"], vd.SECOND)
         self.assertNotIn("fichas_origen", item)
         self.assertEqual(item["version"], "VOSE")
+
+    def test_missing_movie_and_empty_provider_use_only_confirmed_showings(self):
+        self.raw.listings.return_value = []
+        self.info = page(("20:10", "21:00"), lang="CASTELLANO").replace(
+            "<dl>", "<dl><dt>Año</dt><dd>2025</dd>"
+        )
+        response = self.app.find(dict(PLACE, pelicula=TITLE))
+        self.assertEqual(response["total_encontrado"], 2)
+        for item in response["sesiones"]:
+            self.assertEqual(
+                (item["cine_id"], item["pelicula_id"], item["version"]),
+                (vd.PRIMARY, 8221418795691504, "Castellano"),
+            )
+            self.assertEqual(item["fuente_sesion"], vd.ROOT + "/" + SLUG)
+            self.assertFalse({"entrada", "sala", "fichas_origen", "sin_confirmar"} & item.keys())
+        self.raw.listings.side_effect = OSError("sin proveedor")
+        recovered = self.app.find(PLACE)
+        self.assertEqual(recovered["total_encontrado"], 2)
+        self.assertTrue(any("Cobertura parcial" in note for note in recovered["avisos"]))
+        self.assertEqual(self.pages.call_count, 2)
+
+    def test_film_query_does_not_change_cache_or_copy_other_rows(self):
+        other = entry(173, url=TICKET, room="6")
+        other_day = entry(vd.SECOND, date="2026-12-15", url=TICKET)
+        rows = recintos.Rows([other, other_day])
+        self.assertFalse(vd.reconcile(rows, PLACE["fecha"], "Otro título"))
+        self.assertEqual(rows, [other, other_day])
+        self.assertTrue(vd.reconcile(rows, PLACE["fecha"], TITLE))
+        self.assertEqual(rows[:2], [other, other_day])
+        self.assertEqual(len(rows), 3)
+        self.assertEqual((rows[2]["original"], rows[2]["url"]), ("Blue Lighthouse", ""))
+        self.assertNotIn("room", rows[2])
+        self.assertFalse(vd.reconcile(recintos.Rows(), "2026-12-15"))
+        self.assertEqual(self.pages.call_count, 2)
+
+    def test_entire_movie_missing_and_another_movie_present(self):
+        rows = recintos.Rows([entry(vd.PRIMARY, film_id=52, title="Distinta", room="7", url=TICKET)])
+        self.assertTrue(vd.reconcile(rows, PLACE["fecha"]))
+        self.assertEqual({row["title"] for row in rows}, {"Distinta", TITLE})
+        fresh = next(row for row in rows if row["title"] == TITLE)
+        self.assertFalse(fresh.get("room") or fresh.get("url") or fresh.get("unverified"))
+        self.assertNotEqual(fresh["film_id"], 52)
+
+    def test_partial_title_and_cold_listing_with_nineteen_movies(self):
+        self.pages.side_effect = pages_for(19).__getitem__
+        self.raw.listings.return_value = []
+        rows = self.app.find(PLACE)
+        self.assertEqual(rows["total_encontrado"], 19)
+        self.assertFalse(any("parcial de Van Dyck" in message for message in rows["avisos"]))
+        self.assertEqual(self.pages.call_count, 20)
+        filtered = self.app.find(dict(PLACE, pelicula="SÁYO 1", limite=20))
+        self.assertEqual(
+            {item["pelicula"] for item in filtered["sesiones"]},
+            {"Ensayo 1", *(f"Ensayo {i}" for i in range(10, 20))},
+        )
+        self.assertEqual(self.pages.call_count, 20)
+
+    def test_partial_original_title_leaves_unrelated_showings_untouched(self):
+        requested = entry(vd.PRIMARY, original="Blue Lighthouse", minutes=94)
+        other = entry(vd.PRIMARY, film_id=86, title="Otro título")
+        rows = recintos.Rows([requested, other])
+        self.pages.side_effect = [index(films=[(SLUG, TITLE), ("otro-titulo", other["title"])]), page()]
+        self.assertTrue(vd.reconcile(rows, PLACE["fecha"], "LÍGHT"))
+        self.assertEqual(self.pages.call_count, 2)
+        self.assertEqual(rows.notices, [])
+        self.assertIn(other, rows)
+        matched = next(r for r in rows if r["film_id"] == requested["film_id"])
+        self.assertEqual(matched["source_url"], vd.ROOT + "/" + SLUG)
+
+    def test_truncated_listing_resumes_with_cached_movies(self):
+        count = vd._MAX_DETAILS + 1
+        self.pages.side_effect = pages_for(count).__getitem__
+        rows = recintos.Rows()
+        self.assertTrue(vd.reconcile(rows, PLACE["fecha"]))
+        self.assertEqual(len(rows), count - 1)
+        self.assertEqual(sum("parcial de Van Dyck" in note for note in rows.notices), 1)
+        self.assertEqual(self.pages.call_count, count)
+        retry = recintos.Rows()
+        self.assertTrue(vd.reconcile(retry, PLACE["fecha"]))
+        self.assertEqual(len({r["film_id"] for r in retry}), count)
+        self.assertEqual(retry.notices, [])
+        self.assertEqual(self.pages.call_count, count + 1)
+
+    def test_no_new_rows_from_sold_out_or_invalid_schedule(self):
+        self.info = page(available=False)
+        rows = recintos.Rows()
+        self.assertFalse(vd.reconcile(rows, PLACE["fecha"]))
+        self.assertEqual(rows, [])
+        for html in (
+            page().replace("<a>", """<a x-show="!isPast('20261214200000')">"""),
+            page().replace(
+                '"addressLocality": "Salamanca"', '"addressLocality": "Salamanca", "postalCode":"00000"'
+            ),
+            page().replace("<small>VOSE", "<small>Doblada"),
+            page().replace("<dl>", "<dl><dt>Duración</dt><dd>18 min.</dd>"),
+            page().replace("<a>", '<a href="https://otro.invalid/">'),
+        ):
+            with self.assertRaises(SchemaError):
+                vd.parse_film(html, SLUG, "el faro azul")
+
+    def test_simultaneous_official_only_versions_check_offer_codes_and_do_not_save_them(self):
+        ticket = "https://vandyck.admit-one.eu/?p=tickets&perfCode="
+        html = page(("20:10", "20:10")).replace(
+            '"subtitleLanguage": "Castellano"', '"inLanguage": "Castellano"', 1
+        )
+        html = html.replace("<small>VOSE</small>", "<small>Doblada</small>", 1)
+        for code in ("1001", "1002"):
+            html = html.replace(
+                '"offers": {"availability"', f'"offers": {{"url": "{ticket}{code}", "availability"', 1
+            )
+            html = html.replace("<a>", f'<a href="{ticket}{code}">', 1)
+        self.info = html
+        rows = recintos.Rows()
+        self.assertTrue(vd.reconcile(rows, PLACE["fecha"]))
+        self.assertEqual({r["version"] for r in rows}, {"VOSE", "Doblada"})
+        self.assertNotIn("perfCode", str(rows))
+        with self.assertRaises(SchemaError):
+            vd.parse_film(html.replace("perfCode=1001", "perfCode=9999", 1), SLUG, "el faro azul")
+
+    def test_sold_out_does_not_hide_another_offer_at_the_same_time(self):
+        prefix = "https://vandyck.admit-one.eu/?p=tickets&perfCode="
+        html = page(("20:10", "20:10"))
+        for code in ("21", "22"):
+            html = html.replace(
+                '"offers": {"availability"', f'"offers": {{"url": "{prefix}{code}", "availability"', 1
+            )
+        html = html.replace("<a>", f'<a href="{prefix}21">', 1)
+        html = html.replace(
+            "<a><time>20:10</time><small>VOSE</small></a>",
+            '<span class="sold-out"><time>20:10</time><small>VOSE</small><strong>AGOTADAS</strong></span>',
+        )
+        (event,) = vd.parse_film(html, SLUG, "el faro azul")["events"]
+        self.assertEqual((event["hour"], event["version"]), ("20:10", "VOSE"))
 
     def test_uncertain_is_never_collapsed(self):
         for changed in (
@@ -293,7 +441,12 @@ class VanDyck(unittest.TestCase):
         self.assertEqual({s["cine_id"] for s in result["sesiones"]}, {vd.PRIMARY, third["id"]})
         local = [s for s in result["sesiones"] if s["cine_id"] == third["id"]]
         self.assertEqual([(s["cine"], s["pelicula_id"]) for s in local], [("OCINE Tormes", 67)])
-        self.assertTrue(all("sin_confirmar" not in s for s in result["sesiones"]))
+        # El tercer cine viene de una guía, sin verificación de este pase.
+        self.assertTrue(local[0]["sin_confirmar"])
+        self.assertNotIn("entrada", local[0])
+        self.assertTrue(
+            all("sin_confirmar" not in s for s in result["sesiones"] if s["cine_id"] == vd.PRIMARY)
+        )
         self.assertFalse(vd.applies([venue(vd.PRIMARY), dict(venue(vd.SECOND), nombre="Otro cine")]))
 
     def test_cli_and_mcp_contract(self):

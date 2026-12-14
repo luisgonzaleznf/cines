@@ -7,7 +7,7 @@ en la web del exhibidor permite agrupar dos filas de una misma película.
 import json
 import re
 import time
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
@@ -17,8 +17,8 @@ from .. import registro
 from ..coincidencias import key
 from ..errors import SchemaError
 from ..plazo import budget, remaining
-from ..tiempos import rfc3339, stamp
-from .util import DAYS, MONTHS, fetch, text
+from ..tiempos import parse_local, rfc3339, stamp
+from .util import DAYS, MONTHS, fetch, listing, text
 
 DOMAIN = "salamanca.cinesvandyck.com"
 ROOT = "https://" + DOMAIN
@@ -31,17 +31,22 @@ _HOUR = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9](?::00)?")
 _SUFFIX = re.compile(r"(.+)\s+\(([^()]+)\)")
 _ZONE = ZoneInfo("Europe/Madrid")
 _MAX_DETAILS = 24
+_TICKET = re.compile(r"https://vandyck\.admit-one\.eu/\?p=tickets&perfCode=[1-9][0-9]{0,13}")
 
 
 def applies(cinemas):
-    return {
-        c["id"]
-        for c in cinemas
-        if c["id"] in NAMES
-        and key(c["nombre"]) == key(NAMES[c["id"]])
-        and key(c["localidad_nombre"]) == "salamanca"
-        and c.get("codigo_postal", "37005") == "37005"
-    } == NAMES.keys()
+    return (
+        sum(c["id"] in NAMES for c in cinemas) == 2
+        and {
+            c["id"]
+            for c in cinemas
+            if c["id"] in NAMES
+            and key(c["nombre"]) == key(NAMES[c["id"]])
+            and key(c["localidad_nombre"]) == "salamanca"
+            and c.get("codigo_postal", "37005") == "37005"
+        }
+        == NAMES.keys()
+    )
 
 
 def _require(condition):
@@ -72,6 +77,7 @@ def parse_index(html):
 def _visible(doc):
     """El día, la hora y la versión se contrastan con los enlaces visibles."""
     records = defaultdict(list)
+    _require(len(doc.select("section.performances-vert")) == 1)
     for header in doc.select("section.performances-vert > div > time"):
         weekday, number, month, year = key(text(header)).split()
         day = date(int(year), [m[:3] for m in MONTHS].index(month) + 1, int(number))
@@ -83,9 +89,20 @@ def _visible(doc):
             _require(len(hour) == 5 and _HOUR.fullmatch(hour))
             language = key(text(node.select_one("small")))
             version = (
-                "VOSE" if language.startswith("vose") else "Doblada" if language == "doblada" else ""
+                "VOSE"
+                if language.split()[:1] == ["vose"]
+                else {
+                    "doblada": "Doblada",
+                    "castellano": "Castellano",
+                }.get(language, "")
             )
-            records[day.isoformat(), hour].append((version, "agotadas" not in key(text(node))))
+            active = "agotadas" not in key(text(node)) and "sold-out" not in node.get("class", [])
+            href = node.get("href", "")
+            _require((node.name == "a" or not active) and (not href or _TICKET.fullmatch(href)))
+            if node.has_attr("x-show"):
+                token = day.strftime("%Y%m%d") + hour.replace(":", "") + "00"
+                _require(node["x-show"] == f"!isPast('{token}')")
+            records[day.isoformat(), hour].append((version, active, href))
     return records
 
 
@@ -93,30 +110,41 @@ def parse_film(html, slug, title):
     """Reduce los datos estructurados públicos a hechos de la sesión, sin enlaces de taquilla."""
     url = _url(slug)
     doc = BeautifulSoup(html, "html.parser")
-    _require(key(text(doc.select_one("h1"))) == title)
+    display = text(doc.select_one("h1"))
+    _require(0 < len(display) <= 512 and key(display) == title)
     try:
         (script,) = doc.select('script[type="application/ld+json"]')
         graph = json.loads(script.string)["@graph"]
         (cinema,) = [x for x in graph if x["@type"] == "MovieTheater"]
         (film,) = [x for x in graph if x["@type"] == "Movie"]
+        address = cinema["address"]
         _require(
             cinema["@id"] == ROOT + "#cinema"
-            and key(cinema["address"]["addressLocality"]) == "salamanca"
+            and key(address["addressLocality"]) == "salamanca"
+            and ("name" not in cinema or key(cinema["name"]) == "cines van dyck salamanca")
+            and address.get("postalCode", "37005") == "37005"
+            and (
+                "streetAddress" not in address
+                or key(address["streetAddress"]).endswith("torres villarroel 40")
+            )
             and film["@id"] == film["url"] == url
             and key(film["name"]) == title
         )
         release = date.fromisoformat(film["datePublished"])
-        originals = {
-            key(text(dt.find_next_sibling("dd")))
-            for dt in doc.select("dl dt")
-            if key(text(dt)) == "titulo original"
-        }
-        original = originals.pop() if len(originals) == 1 else ""
+        fields = {key(text(dt)): text(dt.find_next_sibling("dd")) for dt in doc.select("dl dt")}
+        original = fields.get("titulo original", "")
+        year = fields.get("ano", "")
+        _require(not year or re.fullmatch(r"[12][0-9]{3}", year))
         length = re.fullmatch(r"PT([1-9]\d{0,3})M", film["duration"])
         _require(length and int(length[1]) <= 1440)
+        _require(
+            len(original) <= 512
+            and ("duracion" not in fields or fields["duracion"] == f"{length[1]} min.")
+        )
         visible = _visible(doc)
         events = []
-        counts = Counter()
+        _require(len(film["event"]) <= 500)
+        tickets = set()
         for item in film["event"]:
             _require(
                 item["@type"] == "ScreeningEvent"
@@ -130,27 +158,45 @@ def parse_film(html, slug, title):
                 and not start.microsecond
             )
             token = start.date().isoformat(), start.strftime("%H:%M")
-            counts[token] += 1
-            _require(token in visible)
+            _require(visible.get(token) and parse_local(*token, _ZONE) == start)
             candidates = visible[token]
+            # El código de la oferta vincula versiones simultáneas aun si la
+            # web y el JSON las ordenan de manera diferente. No se guarda.
+            offer = item.get("offers", {})
+            ticket = offer.get("url", "")
+            if ticket:
+                _require(_TICKET.fullmatch(ticket) and ticket not in tickets)
+                tickets.add(ticket)
+                exact = [pair for pair in candidates if pair[2] == ticket]
+                candidates = exact or [pair for pair in candidates if not pair[1] and not pair[2]]
+            else:
+                candidates = [pair for pair in candidates if not pair[2]]
+            _require(candidates)
             if len(candidates) != 1:
-                # El orden del JSON puede diferir del orden en pantalla.
                 sub = key(item.get("subtitleLanguage", ""))
                 dubbed = key(item.get("inLanguage", "")) == "castellano" and not sub
                 label = "VOSE" if sub == "castellano" else "Doblada" if dubbed else ""
                 candidates = [pair for pair in candidates if label and pair[0] == label]
-                if len(candidates) != 1:
-                    continue
-            version, active = candidates[0]
+            _require(len(candidates) == 1)
+            version, active, _ = candidates[0]
+            visible[token].remove(candidates[0])
             if version == "VOSE":
                 _require(key(item.get("subtitleLanguage", "")) == "castellano")
-            if active and item.get("offers", {}).get("availability") == "https://schema.org/InStock":
+            elif version in {"Doblada", "Castellano"}:
+                _require(
+                    not item.get("subtitleLanguage")
+                    and key(item.get("inLanguage", "Castellano")) == "castellano"
+                )
+            if active and offer.get("availability") == "https://schema.org/InStock":
                 events.append(dict(date=token[0], hour=token[1], version=version))
-        _require(counts == {k: len(v) for k, v in visible.items()})
+        _require(not any(visible.values()))
         _require(len({(e["date"], e["hour"], e["version"]) for e in events}) == len(events))
         return dict(
             title=title,
-            original=original,
+            display=display,
+            original=key(original),
+            original_text=original,
+            year=int(year or 0),
             release=release.isoformat(),
             minutes=int(length[1]),
             events=events,
@@ -278,83 +324,123 @@ def _confirmed(row, film, event):
     )
 
 
-def _read(titles):
+def _read(titles, target):
     """Lectura acotada y secuencial. Solo se cachean hechos públicos y rutas validadas."""
     next_request = 0.0
+    downloads = 0
 
     def load(key_, url, parser):
         def read():
-            nonlocal next_request
+            nonlocal next_request, downloads
             delay = next_request - time.monotonic()
             if delay > 0:
                 time.sleep(remaining(delay))
             remaining()
             next_request = time.monotonic() + 1
+            # La caché permite continuar una consulta truncada sin gastar el
+            # límite de descargas en las fichas que ya se habían contrastado.
+            if url != INDEX:
+                downloads += 1
             return parser(fetch(url))
 
-        return registro.cached("vandyck:" + key_, 1800, read, domain=DOMAIN)
+        return registro.cached("vandyck:v2:" + key_, 1800, read, domain=DOMAIN)
 
     index, verified = {}, {}
+    partial = False
     try:
         with budget(34):
             index, _ = load("cartelera", INDEX, parse_index)
             targets = defaultdict(list)
             for row in titles:
                 targets[_title(row, index)].append(row)
-            # Dar prioridad a títulos con discrepancias entre fichas.
-            priority = sorted(targets, key=lambda t: not _pair(targets[t]))
-            count = 0
+            # El índice también puede incluir películas que faltan por completo
+            # en las dos fichas. Ni el filtro ni el proveedor forman la clave.
+            names = [name for name in index if not target or target in name or name in targets]
+            priority = sorted(
+                names, key=lambda t: (t != target, t not in targets, not _pair(targets.get(t, [])))
+            )
             for name in priority:
-                if name not in index or len({r.get("film_id") for r in targets[name]}) != 1:
+                batch = targets.get(name, [])
+                if batch and len({r.get("film_id") for r in batch}) != 1:
                     continue
-                if count >= _MAX_DETAILS or remaining() < 1.5:
+                if downloads >= _MAX_DETAILS or remaining() < 1.5:
+                    partial = True
                     break
                 slug = index[name]
                 url = _url(slug)
-                count += 1
                 try:
                     film, checked = load(
                         "ficha:" + slug, url, lambda html, s=slug, n=name: parse_film(html, s, n)
                     )
                 except registro.Unavailable as exc:
+                    partial = True
                     if isinstance(exc.__cause__, SchemaError) or exc.__cause__ is None:
                         # Una ficha incompleta o en espera no invalida las demás.
                         continue
                     raise
-                if film["title"] == name and _identity(targets[name], film):
+                if film["title"] == name and (not batch or _identity(batch, film)):
                     verified[name] = dict(
-                        film, url=url, checked=stamp(datetime.fromtimestamp(checked, UTC))
+                        film, slug=slug, url=url, checked=stamp(datetime.fromtimestamp(checked, UTC))
                     )
     except (registro.Unavailable, OSError, RuntimeError, ValueError):
         # Ante error de red, cuota o cambio de formato conservar las fichas sin completar.
-        pass
-    return index, verified
+        partial = True
+    return index, verified, partial
 
 
-def reconcile(rows, day):
-    selected = [r for r in rows if r["cinema_id"] in NAMES and r["date"] == day]
-    if not selected:
-        return
-    index, verified = _read(selected)
+def reconcile(rows, day, film=""):
+    target = key(film)
+
+    def included(row):
+        return (
+            row["cinema_id"] in NAMES
+            and row["date"] == day
+            and (not target or target in key(row["title"]) or target in key(row.get("original", "")))
+        )
+
+    selected = [r for r in rows if included(r)]
+    index, verified, partial = _read(selected, target)
     groups = defaultdict(list)
     for row in selected:
         groups[_title(row, index)].append(row)
-    others = [r for r in rows if r["cinema_id"] not in NAMES or r["date"] != day]
+    others = [r for r in rows if not included(r)]
     duration_differs = False
     for name, batch in groups.items():
-        film = verified.get(name)
-        merged = _merge(batch, day, film)
+        info = verified.get(name)
+        merged = _merge(batch, day, info)
         others.extend(merged)
-        if film and any(r.get("source_url") == film["url"] for r in merged):
+        if info and any(r.get("source_url") == info["url"] for r in merged):
             duration_differs |= any(
-                bool(r.get("minutes")) and r["minutes"] != film["minutes"] for r in batch
+                bool(r.get("minutes")) and r["minutes"] != info["minutes"] for r in batch
             )
+    for name, info in verified.items():
+        if name in groups or (target and target not in name and target not in info["original"]):
+            continue
+        for event in info["events"]:
+            if event["date"] != day:
+                continue
+            item = listing(
+                "vandyck",
+                info["slug"],
+                info["display"],
+                date.fromisoformat(day),
+                event["hour"],
+                minutes=info["minutes"],
+                year=info["year"],
+                version=event["version"],
+                release=info["release"],
+            )
+            item.update(cinema_id=PRIMARY, original=info["original_text"])
+            others.append(_confirmed(item, info, event))
+    if partial and hasattr(rows, "notices"):
+        rows.notices.append(f"Contraste parcial de Van Dyck Salamanca. Comprueba los pases en {INDEX}.")
     if duration_differs and hasattr(rows, "notices"):
         rows.notices.append(
             "La duración de alguna película de Van Dyck Salamanca difiere de la cartelera general. "
             "La hora de fin se estima con la duración publicada en la ficha del cine."
         )
     rows[:] = others
+    return any(included(r) and r.get("source_url", "").startswith(ROOT + "/") for r in rows)
 
 
 def describe(sessions, notices, source, routed):

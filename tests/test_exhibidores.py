@@ -155,6 +155,25 @@ def broadway_page(*films):
 
 
 class BroadwayTest(unittest.TestCase):
+    def test_weekday_special_hours_only_flag_unconfirmed_times_for_that_film(self):
+        day = "2026-12-17"
+        row = dict(cinema_id=610, date=day, title="El faro", hour="16:40:00", url="venta")
+        web = dict(row, hour="20:40:00", url="")
+        rows = [
+            row,
+            dict(row, hour="20:40:00"),
+            dict(row, title="La casa"),
+            dict(row, cinema_id=7),
+            dict(row, date="2026-12-14"),
+        ]
+        notes = []
+        broadway.check_times(rows, [web], day, notes)
+        self.assertTrue(row["unverified"])
+        self.assertEqual(row["url"], "")
+        self.assertEqual([x["url"] for x in rows[1:]], ["venta"] * 4)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("16:40", notes[0])
+
     def test_simultaneous_versions_on_regular_and_exception_days(self):
         page = broadway_page(
             (

@@ -226,12 +226,28 @@ test("enlaces estrictos y una sola sesión antes de revelar la entrada", () => {
   assert.equal(result([{ ...base, unverified: true, ticket: ticketURL }]).estado, "sin_enlace");
 });
 
+test("Un recinto solo del directorio enlaza su agenda sin confirmar un cero", async () => {
+  const cached = async (name) => {
+    assert(name.startsWith("cines-"));
+    return [];
+  };
+  const args = { ciudad: "Avilés", cine: "Cine de los Martes" };
+  const info = await consult(query("get_cinema", args), cached);
+  assert.equal(info.cines[0].recinto_id, "es-aviles-casa-de-cultura");
+  assert(!Object.hasOwn(info, "sesiones_publicadas"));
+  const res = await consult(query("buscar_sesiones", args), cached);
+  assert.deepEqual(res.sesiones, []);
+  assert(
+    res.avisos.some((x) => x.includes("solo figura en el directorio") && x.includes("turismoaviles.com/")),
+  );
+});
+
 test("una ficha por ID incluye la programación, las búsquedas ambiguas nunca eligen la primera", async () => {
   const cached = async (name) => (name.startsWith("cines-") ? sample : options);
   const r = await consult(query("get_cinema", { cine_id: 70001 }), cached);
   assert.equal(r.sesiones_publicadas, 1);
   assert.deepEqual(r.versiones_publicadas, ["V.O.S.E."]);
-  const near = await consult(query("get_cinema", { cine: "o" }), async (name) =>
+  const near = await consult(query("get_cinema", { cine: "Otra sala" }), async (name) =>
     name.startsWith("cines-") ? sample.map((x) => ({ ...x, nombre: "Otra sala" })) : options,
   );
   assert.equal(near.cines.length, 2);

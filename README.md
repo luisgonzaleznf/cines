@@ -269,17 +269,20 @@ Una consulta sin coincidencias puede terminar correctamente. Revisa `avisos` par
 
 CINES es un proyecto independiente. Consulta [CarteleraCines.es](https://www.carteleracines.es/), las webs de los cines y [Tu Cine](https://tucine.app/). Comprueba el pase y la tarifa con el exhibidor antes de salir.
 
-La disponibilidad depende de los cines y de cuándo publican su programación. Puede haber una ficha sin horarios para la fecha elegida. Para comprobar un recinto, usa `cines cinemas` y consulta su enlace oficial con `cines cinema`. La [guía de cobertura](docs/cobertura.md) detalla las fuentes y sus limitaciones.
+**¿Falta una sesión?** Prueba con la fecha y el nombre del cine. Si buscas para hoy, verás los pases a los que aún puedes llegar. Una lista vacía puede significar que ya han empezado, que el cine aún no ha publicado esa fecha o que ha fallado una fuente.
 
-La fuente general devuelve hasta 50 cines cercanos. Una consulta de horarios abarca hasta seis localidades. En [Multicines Béjar](https://www.multicinesbejar.com/) y [Broadway Valladolid](https://cbroadway.net/broadway.html) se vuelve a consultar la web del cine cuando han pasado 30 minutos desde la última lectura. La CLI conserva las tarifas hasta 24 horas y las instalaciones hasta 30 días. En Cloudflare esos periodos son de una hora y un día, respectivamente.
+```sh
+cines cinemas Salamanca
+cines search Salamanca --cinema "Van Dyck" -d tomorrow
+cines search "Santa Marta de Tormes" --cinema "OCINE Tormes" -d tomorrow
+```
 
-Dos sesiones a la misma hora pueden corresponder a versiones, salas o entradas distintas. CINES conserva esas opciones por separado. Si aparecen varias, indica el cine, la hora y la versión antes de pedir el enlace de compra. Una búsqueda vacía tampoco significa que el cine esté cerrado. Consulta la fecha y los avisos de cobertura.
+- **Horarios.** CINES consulta directamente las [webs de varios exhibidores](docs/cobertura.md) y puede contrastar la fuente general con Tu Cine en 208 recintos identificados. En una búsqueda amplia revisa hasta cinco de esas fichas, empezando por los cines sin pases. El campo `sin_confirmar` señala sesiones que conviene verificar con el cine.
+- **Versiones y salas.** Dos sesiones a la misma hora pueden tener distinto idioma, sala o taquilla. Si falta la versión, no presupongas que está doblada. Selecciona un pase concreto para pedir el enlace de compra.
+- **Duración.** Si las guías discrepan y el cine no resuelve la diferencia, CINES muestra ambas duraciones y usa la mayor para estimar la vuelta. Sin duración, no calcula la hora de fin.
+- **Cobertura.** La fuente general devuelve hasta 50 cines cercanos y se consultan hasta seis localidades. Algunas salas solo tienen ficha y enlace oficial. Los [criterios del directorio](docs/recintos.md) explican cómo se identifican cambios de nombre y posibles duplicados como los de Van Dyck en Salamanca.
 
-En Salamanca, `cinemas` conserva las dos fichas de Van Dyck. Si ambas están en la búsqueda y [el cine](https://salamanca.cinesvandyck.com/cartelera) confirma un único pase compatible, CINES lo cuenta una vez antes de aplicar el límite. Los pases exclusivos se mantienen. Si falta confirmación, las coincidencias dudosas se muestran por separado con un aviso.
-
-[OCINE Tormes](https://ocinetormes.es/cartellera), en Santa Marta de Tormes, es un recinto distinto. Puedes encontrarlo también con su nombre anterior, `Van Dyck Tormes`. CINES consulta la programación de [OCINE Tormes](https://tucine.app/cine/1893-ocine-tormes/) y [OCINE Premium Gran Vía de Vigo](https://tucine.app/cine/754-ocine-premium-gran-via/) en Tu Cine. La [guía del catálogo](docs/recintos.md) explica cómo se revisan cambios de nombre, reaperturas y cierres.
-
-Hay fuentes de tarifas para 13 sedes, incluidas Renoir, Verdi Madrid, Béjar, Broadway, Myrtea, Golem Yamaguchi, Axion Córdoba, NUMAX, Cristal y 7 Infantes. Hay detalles por sala para cuatro cines Renoir e información del edificio en Béjar. Los [enlaces de las cadenas](docs/cadenas.md) permiten comprobar la programación en la web del exhibidor.
+Hay fuentes de tarifas para 13 sedes, incluidas Renoir, Verdi Madrid, Béjar, Broadway, Myrtea, Golem Yamaguchi, Axion Córdoba, NUMAX, Cristal y 7 Infantes. Hay detalles por sala para cuatro cines Renoir e información del edificio en Béjar. Los [enlaces de las cadenas](docs/cadenas.md) permiten comprobar la programación en la web del exhibidor. Los [plazos de actualización](docs/cobertura.md#cuándo-se-actualizan-los-datos) dependen de la fuente y del tipo de consulta.
 
 [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) recibe la ubicación de búsqueda, el radio, las localidades, la fecha y, cuando corresponda, el título solicitado. La lista de pendientes se procesa en el equipo. Si usas franjas ocupadas con Cloudflare, el Worker las utiliza para filtrar los pases de esa petición sin enviarlas al proveedor. El agente recibe los resultados de las herramientas que utiliza.
 
@@ -303,4 +306,4 @@ La sintaxis de los comandos y la organización de esta guía se inspiran en [Ren
 
 El código original de CINES se distribuye bajo la [licencia MIT](LICENSE).
 
-Los [datos municipales](docs/municipios.md#reconocimiento-y-licencia) y el [registro de Castilla y León](docs/altas.md) mantienen su atribución CC BY 4.0. Las carteleras, tarifas y demás contenidos de [los exhibidores y proveedores](docs/recintos.md) conservan sus propias condiciones.
+Los [datos municipales](docs/municipios.md#reconocimiento-y-licencia), el [registro de Castilla y León](docs/altas.md) y las [fuentes locales](docs/recintos.md#fuentes-locales-y-atribución) mantienen sus licencias y atribuciones. Las carteleras, tarifas y demás contenidos de [los exhibidores y proveedores](docs/recintos.md) conservan sus propias condiciones.

@@ -1,12 +1,205 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import worker from "./worker.mjs";
-import { catalog } from "./guia.mjs";
+import { catalog, copyScript, GUIDE, install } from "./guia.mjs";
 import { validate, tools } from "./consulta.mjs";
 const origin = "https://cines.invalid";
 const limit = { limit: async () => ({ success: true }) };
 const env = { LECTURAS: limit, CONSULTAS: limit };
 const request = (path, opts = {}) => worker.fetch(new Request(origin + path, opts), env, {});
+test("Instinct recibe instrucciones para no perder sesiones si cambia la cartelera al paginar", async () => {
+  const markdown = await (await request("/developers/instinct.md")).text();
+  assert.match(markdown, /Si cambia total_encontrado.*inicio=0/);
+  assert.match(markdown, /sin_confirmar/);
+});
+test("la guía conserva los enlaces y los comandos sin JavaScript y carga el script con la política original", async () => {
+  const page = await request(GUIDE);
+  const html = await page.text();
+  assert.match(page.headers.get("content-security-policy"), /script-src 'self';/);
+  assert.deepEqual(html.match(/<script[^>]*>/g), ['<script src="/copiar.js" defer>']);
+  const script = await request("/copiar.js");
+  assert.match(script.headers.get("content-type"), /^text\/javascript/);
+  assert.equal(await script.text(), copyScript);
+  assert.match(html, /href="#tools"/);
+  assert.match(html, /id="tools"/);
+  for (const { title, path, query } of catalog) {
+    const url = (path + "?" + query).replaceAll("&", "&amp;");
+    assert(html.includes('aria-label="Ver ejemplo de ' + title + '" href="' + url + '"'));
+  }
+  for (const [i, command] of Object.values(install(origin)).entries()) {
+    assert(html.includes('<code id="cmd' + i + '">' + command + "</code>"));
+    assert(html.includes("#a" + i + ":checked~.box #cmd" + i));
+  }
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const prompt = readme.match(/^Cuando te pregunte por cine en España,.*$/m)[0];
+  assert.equal(install(new URL(prompt.match(/https:\/\/\S+/)[0]).origin).Instinct, prompt);
+  assert.match(html, /prefers-reduced-motion:reduce/);
+  assert.match(html, /\(hover:hover\) and \(pointer:fine\)/);
+  assert.doesNotMatch(html, /transition:\s*all\b|scroll-behavior:\s*smooth/);
+});
+
+test("copiar usa el cliente activo, descarta respuestas tardías y selecciona el texto si falla el permiso", async () => {
+  const fields = Object.values(install(origin)).map((textContent) => ({ textContent }));
+  const button = { dataset: {}, hidden: true, addEventListener: (_, fn) => (button.click = fn) };
+  const status = {};
+  const timers = new Set();
+  const pending = [];
+  let active = 0,
+    selected;
+  const clients = {
+    classList: { contains: () => false },
+    querySelector: (selector) =>
+      ({
+        "input:checked": { getAttribute: () => active },
+        button,
+        "[role=status]": status,
+      })[selector],
+    querySelectorAll: () => fields,
+    addEventListener: (_, fn) => (clients.change = fn),
+  };
+  const main = { querySelector: () => clients };
+  runInNewContext(copyScript, {
+    document: {
+      querySelector: () => main,
+      getElementById: (i) => fields[i],
+      addEventListener() {},
+      createRange: () => ({ selectNodeContents: (field) => (selected = field) }),
+    },
+    window: {
+      matchMedia: () => ({}),
+      getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
+    },
+    HTMLElement: class {},
+    navigator: {
+      clipboard: {
+        writeText: (text) => new Promise((resolve, reject) => pending.push({ text, resolve, reject })),
+      },
+    },
+    setTimeout: (callback) => {
+      timers.add(callback);
+      return callback;
+    },
+    clearTimeout: (callback) => timers.delete(callback),
+  });
+  assert.equal(button.hidden, false);
+  const old = button.click();
+  active = 3;
+  clients.change();
+  assert.deepEqual(
+    fields.map((field) => field.inert),
+    [true, true, true, false],
+  );
+  const current = button.click();
+  assert.equal(pending[1].text, install(origin).Instinct);
+  pending[1].resolve();
+  await current;
+  pending[0].reject();
+  await old;
+  assert.equal(status.textContent, "Copiado");
+  assert.equal(selected, undefined);
+  assert.equal(timers.size, 1);
+  const denied = button.click();
+  pending[2].reject();
+  await denied;
+  assert.equal(selected, fields[3]);
+  assert.equal(status.textContent, "Copia el texto seleccionado");
+  assert.equal(timers.size, 1);
+  timers.values().next().value();
+  assert.equal(status.textContent, "");
+  assert.equal(button.dataset.state, undefined);
+});
+
+test("la entrada de herramientas se activa solo al llegar, respeta el movimiento reducido y recalcula la pestaña sin animarla", () => {
+  function surface(reduce) {
+    const events = {},
+      fields = [{ textContent: "Cines" }],
+      status = {};
+    const labels = [{ offsetLeft: 92, offsetTop: 10, offsetHeight: 43, offsetWidth: 105 }];
+    const ink = { style: {}, offsetHeight: 3 };
+    const list = () => {
+      const values = new Set();
+      return {
+        add: (k) => values.add(k),
+        remove: (k) => values.delete(k),
+        contains: (k) => values.has(k),
+        toggle: (k, on) => (on ? values.add(k) : values.delete(k)),
+      };
+    };
+    const button = { dataset: {}, addEventListener() {} };
+    const heading = { classList: list(), addEventListener: (type, fn) => (events[type] = fn) };
+    const clients = {
+      classList: list(),
+      querySelector: (sel) =>
+        ({
+          ".ink": ink,
+          button,
+          "[role=status]": status,
+          "input:checked": { labels, getAttribute: () => 0 },
+        })[sel],
+      querySelectorAll: (sel) => (sel === "code" ? fields : labels),
+      addEventListener: (type, fn) => (events[type] = fn),
+    };
+    const main = { classList: list(), querySelector: (sel) => (sel === "#tools" ? heading : clients) };
+    class ResizeObserver {
+      constructor(fn) {
+        events.resize = fn;
+      }
+      observe() {}
+    }
+    class IntersectionObserver {
+      constructor(fn) {
+        events.view = fn;
+      }
+      observe(node) {
+        assert.equal(node, heading);
+      }
+      disconnect() {
+        delete events.view;
+      }
+    }
+    runInNewContext(copyScript, {
+      document: {
+        querySelector: () => main,
+        getElementById: () => fields[0],
+        addEventListener: (type, fn) => (events[type] = fn),
+      },
+      window: { matchMedia: () => ({ matches: reduce }), IntersectionObserver, ResizeObserver },
+      ResizeObserver,
+      IntersectionObserver,
+      HTMLElement: class {},
+      clearTimeout() {},
+    });
+    return { heading, clients, events, ink, labels, main };
+  }
+  const { heading, clients, events, ink, labels, main } = surface(false);
+  assert(!heading.classList.contains("arrive"));
+  events.view([{ isIntersecting: true, intersectionRatio: 0.1 }]);
+  assert(!heading.classList.contains("arrive"));
+  events.pointerdown({ type: "pointerdown" });
+  assert(clients.classList.contains("moving"));
+  assert(main.classList.contains("pointer"));
+  labels[0].offsetLeft = 0;
+  labels[0].offsetWidth = 122;
+  events.resize();
+  assert(!clients.classList.contains("moving"));
+  assert.equal(ink.style.transform, "translate(0px,50px) scaleX(122)");
+  events.view([{ isIntersecting: true, intersectionRatio: 1 }]);
+  assert(heading.classList.contains("arrive"));
+  assert.equal(events.view, undefined);
+  events.animationend();
+  assert(!heading.classList.contains("arrive"));
+  events.keydown({ type: "keydown" });
+  assert(!main.classList.contains("pointer"));
+  const reduced = surface(true);
+  reduced.events.pointerdown({ type: "pointerdown" });
+  assert.equal(reduced.events.view, undefined);
+  assert(!reduced.main.classList.contains("pointer"));
+  assert(reduced.main.classList.contains("fade"));
+  assert(!reduced.clients.classList.contains("moving"));
+});
+
 test("la ficha se abre en navegador y los clientes MCP mantienen el protocolo", async () => {
   for (const path of ["/mcp", "/mcp/cines"]) {
     const browser = await request(path, { headers: { Accept: "text/html, */*" } });

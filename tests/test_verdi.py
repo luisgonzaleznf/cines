@@ -64,6 +64,7 @@ class VerdiMadrid(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, CINES_HOME=home))
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError))
         self.fetch = self.enterContext(patch.object(verdi, "fetch", return_value=page()))
+        self.enterContext(patch("cines.exhibidores.infantes.read_schedule", return_value=[]))
         self.remote = Mock()
         self.remote.nearby.return_value = [SITE]
         self.remote.listings.return_value = [ROW]
@@ -166,3 +167,156 @@ class VerdiMadrid(unittest.TestCase):
         self.assertAlmostEqual(ttl, 900)
         self.assertNotIn("https:", data)
         self.assertNotIn("La bola negra", data)
+
+
+def poster_list(*pairs):
+    cards = "".join(
+        f'<li><article><a href="/{slug}" class="group"><figure><figcaption><h2>{title}</h2>'
+        "</figcaption></figure></a></article></li>"
+        for title, slug in pairs
+    )
+    return f'<title>Cartelera - Cinemes Verdi Madrid</title><main><ul class="collection">{cards}</ul></main>'
+
+
+def profile(pair, hour="18:00", version="V.O. SUB. CASTELLANO"):
+    import json
+
+    name, slug = pair
+    url = ROOT + slug
+    theater = {
+        "@type": "MovieTheater",
+        "@id": ROOT[:-1] + "#cinema",
+        "name": "Cinemes Verdi Madrid",
+        "address": {
+            "streetAddress": "C/ Bravo Murillo, 28",
+            "addressLocality": "Madrid",
+            "postalCode": "28015",
+        },
+    }
+    ticket = "https://verdimadrid.admit-one.eu/seats/100/"
+    event = {
+        "@type": "ScreeningEvent",
+        "startDate": f"2026-12-17T{hour}:00+01:00",
+        "location": {"@id": theater["@id"]},
+        "workPresented": {"@id": url},
+        "offers": {"url": ticket, "availability": "https://schema.org/InStock"},
+    }
+    if "SUB. CASTELLANO" in version:
+        event["subtitleLanguage"] = "Castellano"
+    movie = {
+        "@type": "Movie",
+        "@id": url,
+        "url": url,
+        "name": name,
+        "duration": "PT107M",
+        "datePublished": "2026-11-20",
+        "event": [event],
+    }
+    graph = json.dumps({"@graph": [theater, movie]})
+    return f"""<script type="application/ld+json">{graph}</script>
+    <meta property="og:url" content="{url}"><h1>{name}</h1>
+    <dl><dt>Año</dt><dd>2026</dd><dt>Duración</dt><dd>107 min.</dd></dl>
+    <section class="performances-vert"><div><time>jueves 17 DIC 2026</time></div>
+    <div><a href="{ticket}" x-show="!isPast('20261217{hour.replace(":", "")}00')">
+    <time>{hour}</time><small>{version}</small></a></div></section>"""
+
+
+class VerdiIndex(unittest.TestCase):
+    def setUp(self):
+        self.home = self.enterContext(TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, CINES_HOME=self.home))
+        self.enterContext(patch("socket.socket.connect", side_effect=AssertionError))
+        self.enterContext(patch("time.sleep"))
+        self.first = ("Días de verano", "dias-de-verano")
+        self.second = ("La casa", "la-casa")
+        self.pages = {
+            verdi.INDEX: poster_list(self.first, self.second),
+            ROOT + self.first[1]: profile(self.first),
+            ROOT + self.second[1]: profile(self.second, "20:00", "CASTELLANO"),
+        }
+        self.fetch = self.enterContext(
+            patch("cines.exhibidores.infantes.fetch", side_effect=self.pages.__getitem__)
+        )
+        self.day = "2026-12-17"
+
+    def test_double_feature_checks_full_heading_and_keeps_only_shared_metadata(self):
+        pair = ("El chico", "el-chico-los-naufragos-del-destino")
+        title = "El chico + Los náufragos del destino"
+        self.pages[verdi.INDEX] = poster_list(pair)
+        page = profile(("El chico", "el-chico"), version="SIN DIÁLOGOS").replace(
+            "<h1>El chico</h1>", f"<h1>{title}</h1>"
+        )
+        self.pages[ROOT + pair[1]] = page
+        rows = recintos.Rows()
+        self.assertTrue(verdi.reconcile(rows, self.day, "náufragos", [SITE]))
+        (show,) = rows
+        self.assertEqual(
+            (
+                show["title"],
+                show["minutes"],
+                show["year"],
+                show["release"],
+                show["version"],
+                show["source_url"],
+            ),
+            (title, 0, 0, "", "Sin diálogos", ROOT + pair[1]),
+        )
+        (item,) = verdi.parse_index(self.pages[verdi.INDEX])
+        for bad in (page.replace(title, "El chico"), page.replace("/el-chico", "/otrapelicula")):
+            with self.assertRaises(SchemaError):
+                verdi.infantes.parse_film(bad, item, verdi._SITE)
+
+    def test_selected_cinema_without_general_data(self):
+        for _ in range(2):
+            rows = recintos.Rows()
+            self.assertTrue(verdi.reconcile(rows, self.day, "", [SITE]))
+            self.assertEqual(
+                [(r["hour"], r["version"]) for r in rows],
+                [("18:00:00", "V.O.S.E."), ("20:00:00", "Castellano")],
+            )
+            self.assertTrue(
+                all(not r["url"] and r["source_url"].startswith(ROOT) and r["checked"] for r in rows)
+            )
+        self.assertEqual(self.fetch.call_count, 3)
+        with registro.connection() as db:
+            cached = str(db.execute("SELECT clave,datos FROM cache").fetchall())
+        self.assertNotIn("admit-one", cached)
+
+    def test_incomplete_bill_only_loads_missing_films(self):
+        rows = recintos.Rows([dict(ROW, film_id=3, title=self.first[0], date=self.day)])
+        self.assertTrue(verdi.reconcile(rows, self.day, "", [SITE]))
+        self.assertEqual([r["title"] for r in rows], [self.first[0], self.second[0]])
+        self.assertEqual(rows[0]["url"], TICKET)
+        self.assertEqual(self.fetch.call_count, 2)
+        self.fetch.assert_called_with(ROOT + self.second[1])
+
+    def test_general_search_does_not_read_full_bill(self):
+        elsewhere = dict(SITE, id=123)
+        for venues, raw in (
+            ([SITE, elsewhere], [dict(ROW, cinema_id=123)]),
+            ([dict(SITE, localidad_nombre="Barcelona")], []),
+        ):
+            rows = recintos.Rows(raw)
+            self.assertFalse(verdi.reconcile(rows, self.day, "", venues))
+            self.assertEqual(rows, raw)
+        self.fetch.assert_not_called()
+
+    def test_missing_exact_title_only_reads_its_page(self):
+        rows = recintos.Rows([dict(ROW, film_id=7, title="Otra película", date=self.day)])
+        self.assertTrue(verdi.reconcile(rows, self.day, self.first[0], [SITE, dict(SITE, id=12)]))
+        self.assertEqual(self.fetch.call_count, 2)
+        self.assertEqual([x.get("url") for x in rows], [TICKET, ""])
+        self.assertFalse(verdi.reconcile(rows, self.day, "verano", [SITE]))
+        self.assertEqual(self.fetch.call_count, 2)
+
+    def test_reject_other_cinema_and_keep_unaffected_titles(self):
+        url = ROOT + self.first[1]
+        self.pages[url] = self.pages[url].replace("28015", "08001")
+        rows = recintos.Rows()
+        self.assertTrue(verdi.reconcile(rows, self.day, "", [SITE]))
+        self.assertEqual([r["title"] for r in rows], [self.second[0]])
+        self.assertTrue(any("parcial" in s for s in rows.notices))
+        with self.assertRaises(SchemaError):
+            verdi.parse_index(poster_list(self.first).replace("Madrid", "Barcelona"))
+        with self.assertRaises(SchemaError):
+            verdi.parse_index(poster_list((self.first[0], "//barcelona.invalid/x")))

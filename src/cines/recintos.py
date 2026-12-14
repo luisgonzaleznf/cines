@@ -53,6 +53,9 @@ class Combined:
     def __init__(self, remote, selected=()):
         self.remote = remote
         self.selected = tuple(selected)
+        from .exhibidores.contraste import Window
+
+        self.contrast = Window()
 
     def for_cinemas(self, cinemas):
         return Combined(self.remote, cinemas)
@@ -161,7 +164,7 @@ class Combined:
             try:
                 result.extend(
                     dict(row)
-                    for row in self.remote.listings(city, day, film, releases)
+                    for row in self.remote.listings(city, day, film if releases else "", releases)
                     if not self.selected or row["cinema_id"] in ids
                 )
             except (OSError, RuntimeError) as exc:
@@ -170,6 +173,12 @@ class Combined:
         for cinema in cinemas:
             site = site_of(cinema)
             if not site:
+                continue
+            if site.get("adaptador") == "directorio":
+                result.unconfirmed.add(cinema["id"])
+                result.notices.append(
+                    f"{cinema['nombre']} solo figura en el directorio. Consulta los horarios en {site['url_cartelera']}"
+                )
                 continue
             if releases:
                 if not general_source(cinema):
@@ -188,22 +197,47 @@ class Combined:
             if local is not None:
                 official = True
                 programacion.merge(result, local, cinema["id"], result.notices)
+                if site.get("adaptador") == "broadway":
+                    from .exhibidores import broadway
+
+                    broadway.check_times(result, local, day, result.notices)
+        if not releases and planes.key(city) == "logrono":
+            from .exhibidores import infantes
+
+            if infantes.applies(cinemas):
+                official = infantes.reconcile(result, day, film) or official
+        if not releases:
+            from .exhibidores import autor, axion, diarias, independientes, norte, verdi
+
+            if planes.key(city) == "madrid" and verdi.applies(cinemas):
+                official = verdi.reconcile(result, day, film, cinemas) or official
+            official = autor.reconcile(result, cinemas, day, "") or official
+            official = axion.reconcile(result, cinemas, day, "") or official
+            official = diarias.reconcile(result, cinemas, day, "") or official
+            official = independientes.reconcile(result, cinemas, day, "") or official
+            official = norte.reconcile(result, cinemas, day, "") or official
+        if not releases and planes.key(city) == "salamanca":
+            from .exhibidores import vandyck
+
+            if vandyck.applies(cinemas):
+                official = vandyck.reconcile(result, day, film) or official
+        if not releases:
+            official = self.contrast.reconcile(result, cinemas, day) or official
         if failure and not official:
             raise failure
         if failure:
             result.notices.append(
                 f"Cobertura parcial. No se pudo consultar la fuente general para {city}."
             )
-        if not releases and planes.key(city) == "salamanca":
-            from .exhibidores import vandyck
-
-            if vandyck.applies(cinemas):
-                vandyck.reconcile(result, day)
-        if not releases and planes.key(city) == "madrid":
-            from .exhibidores import verdi
-
-            if verdi.applies(cinemas):
-                verdi.reconcile(result, day)
+        # Filtrar después del cruce para conservar títulos parciales, idiomas
+        # y pases simultáneos incluso si el buscador externo elige otra película.
+        target = planes.key(film)
+        if target:
+            result[:] = [
+                r
+                for r in result
+                if target in planes.key(r["title"]) or target in planes.key(r.get("original", ""))
+            ]
         return result
 
 

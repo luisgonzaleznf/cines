@@ -34,13 +34,13 @@
     "id": 33208,
     "recinto_id": "es-arroyo-ocine-rio",
     "nombre": "OCINE Río Shopping",
-    "direccion": "Calle Me Falta un Tornillo, 5",
+    "direccion": "CC Río Shopping, C. Me falta un tornillo, 3",
     "localidad_nombre": "Arroyo de la Encomienda",
     "codigo_postal": "47195",
     "lat": 41.628154,
     "lng": -4.786579,
     "url_cartelera": "https://ocinerioshopping.es/",
-    "verificado": "2026-12-13",
+    "verificado": "2026-12-14",
     "adaptador": "ocine"
   },
   {
@@ -79,7 +79,11 @@
     "id": 73512434,
     "recinto_id": "cc-73512434",
     "nombre": "Cines Axión Sevilla",
-    "alias": ["Cines Axión Aleste", "Aleste Plaza", "Axión Premium Aleste"],
+    "alias": [
+      "Cines Axión Aleste",
+      "Aleste Plaza",
+      "Axión Premium Aleste"
+    ],
     "direccion": "Centro Comercial Aleste Plaza, Calle Periodista José Antonio Garmendia, 3",
     "localidad_nombre": "Sevilla",
     "codigo_postal": "41020",
@@ -88,6 +92,75 @@
     "precision": "referencia del centro comercial",
     "url_cartelera": "https://sevilla.cinesaxion.com/",
     "verificado": "2026-12-14"
+  },
+  {
+    "id": 2000000002,
+    "recinto_id": "es-zaragoza-filmoteca",
+    "nombre": "Filmoteca de Zaragoza",
+    "alias": [
+      "Filmoteca Municipal de Zaragoza",
+      "Palacio de los Morlanes"
+    ],
+    "direccion": "Plaza de San Carlos, 4",
+    "localidad_nombre": "Zaragoza",
+    "codigo_postal": "50001",
+    "lat": 41.65351,
+    "lng": -0.874328,
+    "url_cartelera": "https://filmotecazaragoza.com/programacion/",
+    "verificado": "2026-12-14",
+    "adaptador": "filmoteca"
+  },
+  {
+    "id": 2000000003,
+    "recinto_id": "es-madrid-cineteca",
+    "nombre": "Cineteca Madrid",
+    "alias": [
+      "Cineteca",
+      "Cineteca Matadero"
+    ],
+    "direccion": "Plaza de Legazpi, 8",
+    "localidad_nombre": "Madrid",
+    "codigo_postal": "28045",
+    "lat": 40.39130985242181,
+    "lng": -3.6958028442054074,
+    "url_cartelera": "https://www.cinetecamadrid.com/programacion?to=today",
+    "verificado": "2026-12-14",
+    "adaptador": "cineteca"
+  },
+  {
+    "id": 2000000004,
+    "recinto_id": "es-donostia-principal",
+    "nombre": "Teatro Principal de Donostia",
+    "alias": [
+      "Antzoki Zaharra",
+      "Teatro Principal de San Sebastián"
+    ],
+    "direccion": "Calle Mayor, 1 bis",
+    "localidad_nombre": "Donostia / San Sebastián",
+    "codigo_postal": "20003",
+    "lat": 43.3222201,
+    "lng": -1.9855366,
+    "url_cartelera": "https://www.donostiakultura.eus/es/visitanos/teatros-salas/teatro-principal",
+    "verificado": "2026-12-14",
+    "adaptador": "donostia"
+  },
+  {
+    "id": 2000000005,
+    "recinto_id": "es-aviles-casa-de-cultura",
+    "nombre": "Auditorio de la Casa de Cultura de Avilés",
+    "alias": [
+      "Cine de los Martes",
+      "Casa de Cultura de Avilés"
+    ],
+    "direccion": "Plaza Domingo Álvarez Acebal, 2",
+    "localidad_nombre": "Avilés",
+    "codigo_postal": "33402",
+    "lat": 43.55429932,
+    "lng": -5.92315664,
+    "precision": "portal de acceso según CartoCiudad",
+    "url_cartelera": "https://turismoaviles.com/cine-casa-cultura/",
+    "verificado": "2026-12-14",
+    "adaptador": "directorio"
   },
   {
     "id": 16970702,

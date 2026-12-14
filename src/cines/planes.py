@@ -210,12 +210,21 @@ class _Candidate:
         }
         if self.cinema.get("recinto_id"):
             row["recinto_id"] = self.cinema["recinto_id"]
+        if self.show.get("cycle"):
+            row["ciclo"] = self.show["cycle"]
         if self.show.get("room"):
             row["sala"] = str(self.show["room"])
         if self.cinema.get("url_cartelera"):
             row["url_cartelera"] = self.cinema["url_cartelera"]
         if self.show.get("source_url"):
             row.update(fuente_sesion=self.show["source_url"], comprobado_en=self.show["checked"])
+        if self.show.get("film_page"):
+            row["ficha_cine"] = self.show["film_page"]
+        if self.show.get("version_source"):
+            row.update(
+                fuente_version=self.show["version_source"],
+                version_comprobada_en=self.show["version_checked"],
+            )
         if self.show.get("references"):
             row["fichas_origen"] = self.show["references"]
         if self.show.get("possible_duplicate"):
@@ -224,9 +233,14 @@ class _Candidate:
             row["sin_confirmar"] = True
         if self.show.get("minutes"):
             row["duracion_min"] = self.show["minutes"]
+            if self.show.get("durations"):
+                row["duraciones_publicadas"] = self.show["durations"]
+                row["fuente_contraste"] = self.show["guide_url"]
+            if self.show.get("duration_source"):
+                row["fuente_duracion"] = self.show["duration_source"]
         if self.end and arrival:
             row.update(fin_estimado=stamp(self.end), regreso_estimado=stamp(arrival))
-        if self.show.get("url"):
+        if self.show.get("url") and not self.show.get("unverified"):
             row["entrada"] = self.show["url"]
         return row
 
@@ -252,6 +266,11 @@ def _candidates(
             continue
         cinema = cinemas.get(show.get("cinema_id"))
         if not cinema or show.get("date") != rules.date:
+            continue
+        if q.get("_titulo_exacto") and key(q["pelicula"]) not in {
+            key(show.get("title", "")),
+            key(show.get("original", "")),
+        }:
             continue
         version = show.get("version", "")
         if not has_tags(version, rules.tags) or (match and not match(show)):
@@ -284,9 +303,11 @@ def _candidates(
             continue
         options.append(_Candidate(show, cinema, start, end))
     if invalid:
-        notices.append(f"{invalid} sesiones omitidas por datos incompletos u hora ambigua.")
+        subject = "Una sesión omitida" if invalid == 1 else f"{invalid} sesiones omitidas"
+        notices.append(f"{subject} por datos incompletos u hora ambigua.")
     if unknown:
-        notices.append(f"{unknown} sesiones omitidas al no conocer la duración.")
+        subject = "Una sesión omitida" if unknown == 1 else f"{unknown} sesiones omitidas"
+        notices.append(f"{subject} por falta de duración confirmada.")
     options.sort(key=_Candidate.order)
     return options
 
@@ -347,9 +368,8 @@ def _sessions(
                 late += 1
             else:
                 overlap += 1
-    if no_route:
-        notices.append(f"Se han descartado {no_route} sesiones sin ruta confirmada.")
     for count, reason in (
+        (no_route, "sin ruta confirmada"),
         (missed, "porque ya tendrías que haber salido"),
         (late, "por volver después de la hora límite"),
         (overlap, "por coincidir con una franja ocupada"),
@@ -394,12 +414,33 @@ def search(
         rows = _listings(q, scoped(source, cinemas.values()), cities, rules.date, notices)
         options = _candidates(q, cinemas, rows, watchlist, rules, now, tz, notices)
         sessions = _sessions(q, options, rules, now, services, notices)
-    if any(s.get("fuente_sesion") or s.get("sin_confirmar") for s in sessions):
+        for opt in options:
+            note = opt.show.get("after_note")
+            if note and note not in notices:
+                notices.append(note)
+    if any(s.get("duraciones_publicadas") for s in sessions):
+        notices.append(
+            "Dos guías indican duraciones distintas. Para esos pases, el fin estimado usa la más larga. Confirma la duración con el cine."
+        )
+    if any(
+        s.get("fuente_sesion") or s.get("sin_confirmar") or s.get("fuente_contraste") for s in sessions
+    ):
         from .exhibidores import vandyck
 
         area["fuente"] = vandyck.describe(sessions, notices, area["fuente"], bool(q.get("modo")))
-        if any(s.get("fuente_sesion", "").startswith("https://tucine.app/") for s in sessions):
+        if any(
+            s.get("fuente_sesion", "").startswith("https://tucine.app/") or s.get("fuente_contraste")
+            for s in sessions
+        ):
             area["fuente"] += " y Tu Cine"
+        if any(
+            s.get("fuente_sesion")
+            and not s["fuente_sesion"].startswith(
+                ("https://tucine.app/", "https://salamanca.cinesvandyck.com/")
+            )
+            for s in sessions
+        ):
+            area["fuente"] += " y carteleras oficiales"
     result = {
         "fuente": area["fuente"],
         "zona": str(tz),
@@ -410,10 +451,20 @@ def search(
     }
     if q.get("pendientes") and watchlist.get("updated"):
         result["fecha_exportacion_local"] = stamp(watchlist["updated"])
-    if sessions:
+    # La demostración reproduce el contrato publicado, incluido el aviso de ejemplo.
+    if demo and sessions:
         notices.append(
             "El fin es una estimación. Los enlaces de CarteleraCines.es pueden ser de afiliación."
         )
+    else:
+        if any(not s.get("version") for s in result["sesiones"]):
+            notices.append("Cuando falta la versión, comprueba el idioma con el cine.")
+        if any(not s.get("duracion_min") for s in result["sesiones"]):
+            notices.append("Sin duración confirmada no se puede estimar el fin de ese pase.")
+        if any(s.get("fin_estimado") for s in result["sesiones"]):
+            notices.append("El fin es una estimación.")
+        if any(s.get("entrada") for s in result["sesiones"]):
+            notices.append("Los enlaces de CarteleraCines.es pueden ser de afiliación.")
     if notices:
         result["avisos"] = notices
     return result

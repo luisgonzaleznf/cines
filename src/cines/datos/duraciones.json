@@ -1,0 +1,139 @@
+{
+  "https://www.golem.es/golem/pelicula/Cartas-de-Estado": {
+    "title": "Cartas de Estado",
+    "poster": "/golem/carteles/2026/October/1792585634.jpg",
+    "minutes": 128
+  },
+  "https://www.golem.es/golem/pelicula/Cartas-de-Estado-(V.O.S.E.)": {
+    "title": "Cartas de Estado (V.O.S.E.)",
+    "poster": "/golem/carteles/2026/October/1792585698.jpg",
+    "minutes": 128
+  },
+  "https://www.golem.es/golem/pelicula/Salen-las-lobas": {
+    "title": "Salen las lobas",
+    "poster": "/golem/carteles/2026/October/1792484340.jpg",
+    "minutes": 94
+  },
+  "https://www.golem.es/golem/pelicula/Lejos-de-los-%C3%A1rboles": {
+    "title": "Lejos de los árboles",
+    "poster": "/golem/carteles/2026/November/1795608436.jpg",
+    "minutes": 99
+  },
+  "https://www.golem.es/golem/pelicula/FAN-2026:-Puella-Magi-Madoka-Magica.-La-noche-de-Walpurgis:-el-ascenso-(V.O.S.E.)": {
+    "title": "FAN 2026: Puella Magi Madoka Magica. La noche de Walpurgis: el ascenso (V.O.S.E.)",
+    "poster": "/golem/carteles/2026/December/1796223612.jpg",
+    "minutes": 120
+  },
+  "https://www.numax.org/cine/ficha/kiro": {
+    "title": "Kiro",
+    "director": "María Yáñez Anllo",
+    "minutes": 92
+  },
+  "https://www.numax.org/cine/ficha/amencer-novo-dia": {
+    "title": "El amanecer de un nuevo día",
+    "director": "Youssef Chahine",
+    "minutes": 131
+  },
+  "https://www.cristalcines.com/ficha/pelicula/2852-kiro-version-galego": {
+    "title": "Kiro ( Versión Galego)",
+    "poster": "https://www.cristalcines.com/assets/uploads/22d4c-kiro-cartel-13612.jpg",
+    "duration_source": "https://sede.mcu.gob.es/CatalogoICAA/es-es/Peliculas/Detalle?Pelicula=142624",
+    "minutes": 92
+  },
+  "https://cordoba.cinesaxion.com/index?pag=ficha&evento=1536": {
+    "title": "CHARLIE, EL SUPERPERRO en SALA KIDS CLUB",
+    "poster": "https://cordoba.cinesaxion.com/obj/LCinesD_dat/eventos/JPg001kx.jpg",
+    "minutes": 91
+  },
+  "https://cordoba.cinesaxion.com/index?pag=ficha&evento=1537": {
+    "title": "DOS + DOS",
+    "poster": "https://cordoba.cinesaxion.com/obj/LCinesD_dat/eventos/JPg001ky.jpg",
+    "minutes": 85
+  },
+  "https://cordoba.cinesaxion.com/index?pag=ficha&evento=1529": {
+    "title": "SPIDER-MAN: BRAND NEW DAY (REESTRENO)",
+    "poster": "https://cordoba.cinesaxion.com/obj/LCinesD_dat/eventos/JPg001kq.jpg",
+    "minutes": 154
+  },
+  "https://cinealbeniz.com/pelicula/meditar/": {
+    "title": "Meditar",
+    "director": "Sara G. Cortijo",
+    "year": 2025,
+    "minutes": 83
+  },
+  "https://cinealbeniz.com/pelicula/fatherland/": {
+    "title": "Fatherland",
+    "director": "Pawel Pawlikowski",
+    "year": 2026,
+    "minutes": 82
+  },
+  "https://cinealbeniz.com/pelicula/el-dia-de-la-bestia/": {
+    "title": "El día de la bestia",
+    "director": "Álex de la Iglesia",
+    "year": 1995,
+    "minutes": 103
+  },
+  "https://cinealbeniz.com/pelicula/club-kid/": {
+    "title": "Club Kid",
+    "director": "Jordan Firstman",
+    "year": 2026,
+    "minutes": 126
+  },
+  "https://cinealbeniz.com/pelicula/la-bola-negra/": {
+    "title": "La bola negra",
+    "director": "Javier Calvo, Javier Ambrossi",
+    "year": 2026,
+    "minutes": 155
+  },
+  "https://cinealbeniz.com/pelicula/primavera/": {
+    "title": "Primavera",
+    "director": "Damiano Michieletto",
+    "year": 2025,
+    "minutes": 110
+  },
+  "https://cinealbeniz.com/pelicula/el-mal-padre/": {
+    "title": "El mal padre",
+    "director": "Roberto Bueso",
+    "year": 2026,
+    "minutes": 120
+  },
+  "https://cinealbeniz.com/pelicula/guru/": {
+    "title": "Gurú",
+    "director": "Yann Gozlan",
+    "year": 2026,
+    "minutes": 126
+  },
+  "https://cinealbeniz.com/pelicula/lejos-de-los-arboles/": {
+    "title": "Lejos de los árboles",
+    "director": "Meritxell Colell",
+    "year": 2026,
+    "minutes": 120
+  },
+  "https://cinealbeniz.com/pelicula/el-mundo-es-ansi/": {
+    "title": "El mundo es ansí",
+    "director": "Miguel Ángel Calvo Buttini",
+    "year": 2026,
+    "minutes": 80
+  },
+  "https://www.numax.org/cine/ficha/al-oeste-en-zapata": {
+    "title": "Al Oeste, en Zapata",
+    "director": "David Bim",
+    "minutes": 74
+  },
+  "https://www.numax.org/cine/ficha/duelo-peiraos": {
+    "title": "Duelo en los muelles",
+    "director": "Youssef Chahine",
+    "minutes": 105
+  },
+  "https://congresosjaca.es/evento/cine-tiempos-de-ilusion/": {
+    "title": "TIEMPOS DE ILUSIÓN",
+    "poster": "https://congresosjaca.es/wp-content/uploads/2026/11/Tiempos-de-ilusion-W.jpg",
+    "minutes": 116
+  },
+  "https://multicinesnorte.eu/wp-content/uploads/2026/11/el_director-562682472-large-250x350.jpg": {
+    "title": "El Director",
+    "poster_label": "el_director-562682472-large",
+    "duration_source": "https://sede.mcu.gob.es/CatalogoICAA/es-es/Peliculas/Detalle?pelicula=191923",
+    "minutes": 115
+  }
+}

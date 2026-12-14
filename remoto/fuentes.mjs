@@ -4,14 +4,20 @@ import { data, distance, isObject, key, townFor, Unavailable } from "./consulta.
 import { extraUrls } from "./tarifas_extra.mjs";
 
 const MCP = "https://www.carteleracines.es/mcp_server.php";
+const guides = new Set(Object.values(data.guides).map(([, slug]) => "https://tucine.app/cine/" + slug + "/"));
 const extraPages = new Set([
   ...extraUrls,
+  "https://cordoba.cinesaxion.com/index?pag=cartelera",
+  "https://cinesbabel.com/cartelera/",
+  "https://cinejuventud.com/",
+  "https://www.cinetecamadrid.com/programacion?to=today",
+  "https://multicinesnorte.eu/",
+  "https://congresosjaca.es/programas/cine-en-jaca/",
+  "https://www.numax.org/cinema?locale=es",
+  "https://www.cristalcines.com/peliculas/cartelera",
   "https://www.multicinesbejar.com/precios",
   "https://www.multicinesbejar.com/contact",
   "https://cbroadway.net/broadway.html",
-  "https://madrid.cines-verdi.com/precios",
-  "https://madrid.cines-verdi.com/la-bola-negra",
-  "https://madrid.cines-verdi.com/dune-parte-tres",
   "https://www.cinesrenoir.com/precios/madrid/",
   "https://www.cinesrenoir.com/precios/barcelona/",
   ...["cines-princesa", "renoir-plaza-de-espana", "renoir-retiro", "renoir-floridablanca"].map(
@@ -55,6 +61,31 @@ export async function bounded(stream, max) {
 
 // No se almacenan peticiones, IP, filtros, conversaciones ni respuestas al agente.
 // Las claves solo identifican una página o un municipio y una fecha ya validados.
+// Por consulta, reservar margen para el limitador y una lectura sin caché
+// (por ejemplo, un directorio con coordenadas autorizadas). No persistir una
+// cuota agotada como si fuera un fallo del proveedor.
+export function boundedCache(cache, maximum = 48) {
+  let left = maximum;
+  function pay(units = 1) {
+    if (left < units) {
+      const error = new Unavailable("Límite de fuentes por consulta. Acota el cine o el radio.");
+      error.quota = true;
+      throw error;
+    }
+    left -= units;
+  }
+  async function cached(label, ttl, loader) {
+    pay(); // Lectura en caché.
+    return cache(label, ttl, async () => {
+      pay(2); // Una lectura del origen y su escritura en caché.
+      return loader();
+    });
+  }
+  cached.extra = pay; // Cada ficha adicional agrupada en la misma clave.
+  cached.remaining = () => left;
+  return cached;
+}
+
 export function cacheFor(origin, ctx) {
   return async (label, ttl, load) => {
     const cache = globalThis.caches?.default;
@@ -64,7 +95,12 @@ export function cacheFor(origin, ctx) {
     try {
       const hit = await cache.match(request);
       if (hit) {
-        if (hit.status === 503) throw new Unavailable();
+        if (hit.status === 503) {
+          const error = new Unavailable();
+          const until = Number(hit.headers.get("X-Cines-Retry-Until"));
+          if (until > Date.now()) error.retryAfter = Math.ceil((until - Date.now()) / 1000);
+          throw error;
+        }
         return await hit.json();
       }
     } catch (e) {
@@ -76,22 +112,20 @@ export function cacheFor(origin, ctx) {
     background.set(cacheURL, task);
     try {
       const result = await task;
-      const response = Response.json(result, { headers: { "Cache-Control": "public, max-age=" + ttl } });
+      const lifetime = typeof ttl === "function" ? ttl(result) : ttl;
+      const response = Response.json(result, { headers: { "Cache-Control": "public, max-age=" + lifetime } });
       ctx.waitUntil(cache.put(request, response).catch(() => {}));
       // Response.json ya ha serializado el resultado. Solo los lectores concurrentes
       // necesitan una copia independiente del objeto que acaba de devolver load().
       return result;
     } catch (error) {
+      if (error.quota) throw error;
       // Reducir reintentos ante un fallo o límite del origen.
       const ttl = error.retryAfter || 30;
-      ctx.waitUntil(
-        cache
-          .put(
-            request,
-            new Response("", { status: 503, headers: { "Cache-Control": "public, max-age=" + ttl } }),
-          )
-          .catch(() => {}),
-      );
+      const headers = { "Cache-Control": "public, max-age=" + ttl };
+      // Conservar la pausa del origen también cuando se comparte entre peticiones.
+      if (error.retryAfter) headers["X-Cines-Retry-Until"] = String(Date.now() + ttl * 1000);
+      ctx.waitUntil(cache.put(request, new Response("", { status: 503, headers })).catch(() => {}));
       throw error;
     } finally {
       background.delete(cacheURL);
@@ -99,12 +133,12 @@ export function cacheFor(origin, ctx) {
   };
 }
 
-async function read(url, body) {
+async function read(url, body, jsonData = false) {
   let response;
   try {
     const headers = {
       "User-Agent": UA,
-      Accept: body ? "application/json, text/event-stream" : "text/html",
+      Accept: body ? "application/json, text/event-stream" : jsonData ? "application/json" : "text/html",
     };
     if (body) headers["Content-Type"] = "application/json";
     response = await fetch(url, {
@@ -115,15 +149,17 @@ async function read(url, body) {
       signal: AbortSignal.timeout(7000),
     });
     const kind = (response.headers.get("content-type") ?? "").split(";")[0].trim();
-    if (response.status !== 200 || kind !== (body ? "application/json" : "text/html")) {
+    if (response.status !== 200 || kind !== (body || jsonData ? "application/json" : "text/html")) {
       await response.body?.cancel();
       throw new Unavailable();
     }
-    return await bounded(response.body, body ? 3 * 1024 * 1024 : 512 * 1024);
+    const text = await bounded(response.body, body ? 3 * 1024 * 1024 : 512 * 1024);
+    return jsonData ? JSON.parse(text) : text;
   } catch {
     const err = new Unavailable("No se pudo consultar la fuente de horarios.");
     if (response?.status === 429 || response?.status === 503) {
-      const retry = parseInt(response.headers.get("Retry-After"), 10);
+      const value = response.headers.get("Retry-After")?.trim() ?? "";
+      const retry = /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
       err.retryAfter = Number.isFinite(retry) ? Math.min(86400, Math.max(retry, 60)) : 300;
     }
     throw err;
@@ -131,8 +167,28 @@ async function read(url, body) {
 }
 
 export function page(url) {
+  if (
+    /^https:\/\/api\.euskadi\.eus\/culture\/events\/v1\.0\/events\/byDate\/\d{4}\/(?:[1-9]|1[0-2])\/(?:[1-9]|[12]\d|3[01])\/byMunicipality\/20\/82(?:\?_page=[2-4])?$/.test(
+      url,
+    )
+  )
+    return read(url, undefined, true);
   const valid =
     extraPages.has(url) ||
+    guides.has(url) ||
+    /^https:\/\/congresosjaca\.es\/evento\/cine-(?=.{1,180}\/$)[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(url) ||
+    (url.length <= "https://www.cinetecamadrid.com/programacion/".length + 140 &&
+      /^https:\/\/www\.cinetecamadrid\.com\/programacion\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url)) ||
+    (url.length <= "https://filmotecazaragoza.com/".length + 161 &&
+      /^https:\/\/filmotecazaragoza\.com\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(url)) ||
+    /^https:\/\/www\.golem\.es\/golem\/golem-yamaguchi\/\d{8}$/.test(url) ||
+    (/^https:\/\/madrid\.cines-verdi\.com\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url) &&
+      url.length <= "https://madrid.cines-verdi.com/".length + 120) ||
+    (/^https:\/\/www\.cines7infantes\.com\/(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/.test(url) && url.length <= 151) ||
+    /^https:\/\/www\.cinesrenoir\.com\/cine\/(?:cines-princesa|renoir-plaza-de-espana|renoir-retiro|renoir-floridablanca)\/cartelera\/\?fecha=\d{4}-\d\d-\d\d$/.test(
+      url,
+    ) ||
+    /^https:\/\/cinealbeniz\.com\/cartelera\/\?fecha_sesion=\d{4}-\d\d-\d\d$/.test(url) ||
     data.venues.some((v) => v.fuente_pases === url) ||
     /^https:\/\/www\.multicinesbejar\.com\/(?:pelicula\/[a-z0-9-]{1,180})?$/.test(url) ||
     /^https:\/\/salamanca\.cinesvandyck\.com\/[a-z0-9-]{1,120}$/.test(url) ||
@@ -160,9 +216,12 @@ async function rpc(name, args) {
   return payload.data;
 }
 
+const hexBytes = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
 export async function digest(value) {
-  const hash = await crypto.subtle.digest("SHA-256", utf8.encode(value));
-  return [...new Uint8Array(hash).slice(0, 8)].map((n) => n.toString(16).padStart(2, "0")).join("");
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", utf8.encode(value)));
+  let out = "";
+  for (let i = 0; i < 8; i++) out += hexBytes[hash[i]];
+  return out;
 }
 
 // El título puede proceder de una conversación. No se usa como clave de caché.
@@ -330,7 +389,17 @@ export function parseShows(batch, city, date, through = date) {
           !/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(s.hora)
         )
           continue;
-        const row = { ...item, id: venue.id, hour: s.hora.slice(0, 5), version: text(s.version, 120) };
+        const row = {
+          title: item.title,
+          original: item.original,
+          film: item.film,
+          minutes: item.minutes,
+          year: item.year,
+          release: item.release,
+          id: venue.id,
+          hour: s.hora.slice(0, 5),
+          version: text(s.version, 120),
+        };
         if (through !== date) row.date = s.fecha;
         if (typeof s.sala === "string" && text(s.sala, 32)) row.room = text(s.sala, 32);
         if (Number.isSafeInteger(s.sala) && s.sala > 0) row.room = String(s.sala);

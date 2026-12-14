@@ -188,6 +188,29 @@ class Search(unittest.TestCase):
                         ],
                     )
 
+    def test_notices_describe_only_data_in_the_current_page(self):
+        self.source.listings.return_value = [
+            dict(SHOW, minutes=0, hour="18:00:00", version=""),
+            dict(SHOW, url="https://example.org/venta"),
+        ]
+        for limit, present in [(1, False), (2, True)]:
+            answer = self.find(limite=limit)
+            self.assertIn("Cuando falta la versión, comprueba el idioma con el cine.", answer["avisos"])
+            self.assertIn(
+                "Sin duración confirmada no se puede estimar el fin de ese pase.", answer["avisos"]
+            )
+            for message in (
+                "El fin es una estimación.",
+                "Los enlaces de CarteleraCines.es pueden ser de afiliación.",
+            ):
+                self.assertEqual(message in answer.get("avisos", []), present)
+        self.source.listings.return_value = [
+            dict(SHOW, url="https://example.org/venta", unverified=True)
+        ]
+        answer = self.find()
+        self.assertNotIn("entrada", answer["sesiones"][0])
+        self.assertFalse(any("afiliación" in msg for msg in answer["avisos"]))
+
     def test_unknown_duration_and_past(self):
         self.source.listings.return_value = [
             dict(SHOW, minutes=0),
@@ -201,7 +224,7 @@ class Search(unittest.TestCase):
         self.assertIn("2 sesiones omitidas por datos incompletos u hora ambigua.", result["avisos"])
         result = self.find(antes_de="23:45")
         self.assertEqual(result["sesiones"], [])
-        self.assertIn("1 sesiones omitidas al no conocer la duración.", result["avisos"])
+        self.assertIn("Una sesión omitida por falta de duración confirmada.", result["avisos"])
         self.source.listings.return_value = [SHOW]
         late = NOW.replace(hour=19, minute=16)
         self.assertEqual(planes.search(self.q, self.source, now=late)["total_encontrado"], 0)
@@ -330,7 +353,7 @@ class Search(unittest.TestCase):
         q = dict(PLACE, modo="coche")
         result = planes.search(q, self.source, services=services, now=NOW)
         self.assertEqual(result["sesiones"], [])
-        self.assertIn("Se han descartado 1 sesiones sin ruta confirmada.", result["avisos"])
+        self.assertIn("Se ha descartado un pase sin ruta confirmada.", result["avisos"])
         services.travel.side_effect = UpstreamError("caída")
         with self.assertRaises(UpstreamError):
             planes.search(q, self.source, services=services, now=NOW)

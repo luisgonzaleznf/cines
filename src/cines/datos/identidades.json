@@ -300,6 +300,14 @@
     "fuente": "https://www.moobycinemas.com/cines",
     "url_cartelera": "https://www.moobycinemas.com/bosque"
   },
+  "16750110": {
+    "nombre": "Eix Macià",
+    "localidad": "Sant Cugat del Vallès",
+    "huella": "53dacf5edf4f37d7",
+    "actual": "Cinemes Eix Macià",
+    "municipio": "Sabadell",
+    "fuente": "https://web.sabadell.cat/index.php?id=99590&option=com_content&view=article"
+  },
   "16750112": {
     "nombre": "Glòries Multicines",
     "localidad": "Barcelona",

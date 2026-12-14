@@ -1,11 +1,13 @@
 """Límites y validaciones comunes a las fuentes HTML de los exhibidores."""
 
 import hashlib
+import json
 import math
 import re
 from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException
+from importlib.resources import files
 from time import monotonic
 from urllib.error import HTTPError
 from urllib.request import Request
@@ -22,6 +24,20 @@ MONTHS = (
 DAYS = "lunes martes miercoles jueves viernes sabado domingo".split()
 EUROS = r"([1-9][0-9]?(?:[,.][0-9]{1,2})?)\s*€"
 _LIMIT = 512 << 10
+DURATIONS = json.loads(files("cines").joinpath("datos/duraciones.json").read_bytes())
+
+
+def duration_for(url, title, field, values, *, year=None):
+    """La ficha debe coincidir con el título íntegro y un único cartel o director."""
+    fact = DURATIONS.get(url)
+    if not fact or title != fact["title"] or not fact.get(field) or values != [fact[field]]:
+        return {}
+    if fact.get("year") != year:
+        return {}
+    minutes = fact["minutes"]
+    if type(minutes) is not int or not 0 < minutes <= 1440:
+        return {}
+    return {"minutes": minutes, "duration_source": fact.get("duration_source", url)}
 
 
 class RetryLater(UpstreamError):
@@ -38,18 +54,18 @@ class RetryLater(UpstreamError):
             pass
 
 
-def fetch(url: str) -> str:
+def fetch(url: str, *, json_data=False) -> str | dict:
     """Solo para URLs públicas definidas por los conectores, sin redirecciones."""
     headers = {
         "User-Agent": f"CINES/{__version__} (+https://github.com/mugar123/cines)",
-        "Accept": "text/html",
+        "Accept": "application/json" if json_data else "text/html",
     }
     timeout = remaining(8)
     deadline = monotonic() + timeout
     try:
         with open_request(Request(url, headers=headers), timeout=timeout) as response:
-            if response.status != 200 or response.headers.get_content_type() != "text/html":
-                raise SchemaError("El cine no devolvió una página HTML.")
+            if response.status != 200 or response.headers.get_content_type() != headers["Accept"]:
+                raise SchemaError("La fuente del cine no devolvió el formato esperado.")
             body = read_limited(response, _LIMIT, deadline)
     except HTTPError as exc:
         remaining()
@@ -63,7 +79,15 @@ def fetch(url: str) -> str:
     if len(body) > _LIMIT:
         raise SchemaError("La página del cine supera el tamaño previsto.")
     try:
-        return body.decode("utf-8-sig")
+        value = body.decode("utf-8-sig")
+        if json_data:
+            data = json.loads(value)
+            if not isinstance(data, dict):
+                raise SchemaError("La agenda no es un objeto.")
+            return data
+        return value
+    except (json.JSONDecodeError, RecursionError):
+        raise SchemaError("Formato JSON de agenda no válido.") from None
     except UnicodeError:
         raise SchemaError("Codificación inesperada en la web del cine.") from None
 

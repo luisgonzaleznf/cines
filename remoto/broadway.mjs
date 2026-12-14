@@ -3,6 +3,9 @@
 import { key, isoDay } from "./consulta.mjs";
 import { check, digest, page } from "./fuentes.mjs";
 import { visible } from "./exhibidores.mjs";
+import { mergeSchedule } from "./programacion.mjs";
+
+export { mergeSchedule };
 
 const source = "https://cbroadway.net/broadway.html";
 const days = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
@@ -117,88 +120,32 @@ export async function parseBroadway(html, q) {
   check(films);
   return { covered: true, rows };
 }
-function alternate(row, ref) {
-  const short = key(ref.title);
-  if (
-    short.includes(" ") &&
-    / \([^()]+\)$/.test(row.title) &&
-    key(row.title.replace(/ \([^()]+\)$/, "")) === short
-  )
-    return true;
-  if (row.title.includes(":") && row.minutes === ref.minutes && key(row.title.split(":")[0]) === short)
-    return true;
-  return row.title === "2+2" && short === "dos dos" && ref.title.includes("+") && row.year === ref.year;
-}
-export function mergeSchedule(rows, web, notices) {
-  const matches = new Set(),
-    local = rows.filter((x) => x.id === 610);
-  const keys = new Set(web.map((x) => x.hour + " " + key(x.title)));
-  const ver = (x) =>
-    key(x.version)
-      .replace(/^v o s e$/, "vose")
-      .replace(/^doblado$/, "doblada");
-  const byVersion = (ref) =>
-    local.some(
-      (x) => x.hour === ref.hour && key(x.title) === key(ref.title) && ref.version && ver(x) === ver(ref),
-    );
-  for (const ref of [...web].sort((a, b) => Number(byVersion(b)) - Number(byVersion(a)))) {
-    const same = local.filter((x) => x.hour === ref.hour && !matches.has(x));
-    let candidates = same.filter((x) => key(x.title) === key(ref.title));
-    if (!candidates.length) {
-      const other = same.filter((x) => !keys.has(x.hour + " " + key(x.title)) && alternate(x, ref));
-      if (other.length === 1) candidates = other;
-    }
-    for (const field of ["version", "room"]) {
-      if (!ref[field]) continue;
-      const value = (x) => (field === "version" ? ver(x) : x.room);
-      const exact = candidates.filter((x) => value(x) === value(ref));
-      if (exact.length) candidates = exact;
-      else if (
-        candidates.length > 1 ||
-        web.some((r) => r !== ref && r.hour === ref.hour && key(r.title) === key(ref.title))
-      ) {
-        candidates = candidates.filter((x) => !value(x));
-      }
-    }
-    if (!candidates.length) {
-      rows.push(ref);
-      continue;
-    }
-    if (candidates.length > 1) {
-      notices.push("Hay varias versiones o salas para un mismo horario de Broadway.");
-      continue;
-    }
-    const orig = candidates[0];
-    matches.add(orig);
-    const idx = rows.indexOf(orig);
-    const variants = web.filter((r) => r.hour === ref.hour && key(r.title) === key(ref.title));
-    if (!orig.version && variants.length > 1 && new Set(variants.map(ver)).size > 1) {
-      rows[idx] = ref;
-      notices.push("Un horario tiene varias versiones. Comprueba la entrada con el cine.");
-      continue;
-    }
-    if (orig.year && orig.year !== ref.year) {
-      notices.push("Años distintos entre fuentes. Se conserva el pase del cine sin mezclar entradas.");
-      rows[idx] = ref;
-      continue;
-    }
-    const item = { ...orig, minutes: ref.minutes, year: ref.year, source, checked: ref.checked };
-    if (orig.version && ref.version && ver(orig) !== ver(ref)) {
-      notices.push("Versiones contradictorias para una sesión. Consulta la web del cine.");
-      item.version = "";
-      delete item.ticket;
-    } else item.version = ref.version || orig.version || "";
-    rows[idx] = item;
-  }
-}
 export async function broadway(rows, q, cached, notices) {
   try {
     const result = await cached("broadway-" + q.date, 1800, async () => parseBroadway(await page(source), q));
     notices.push(
       "Broadway publica su programación por semanas. Se omiten los ciclos que dependen de festivos.",
     );
-    if (result.covered) mergeSchedule(rows, result.rows, notices);
-    else notices.push("Broadway todavía no publica programación para esa fecha. " + source);
+    if (result.covered) {
+      mergeSchedule(rows, result.rows, notices);
+      // Un horario general no confirmado en el desglose del día no acredita una venta.
+      const times = new Map();
+      for (const ref of result.rows) {
+        const name = key(ref.title);
+        if (!times.has(name)) times.set(name, new Set());
+        times.get(name).add(ref.hour);
+      }
+      for (const [i, row] of rows.entries()) {
+        if (row.id !== 610 || (row.date && row.date !== q.date)) continue;
+        const listed = times.get(key(row.title));
+        if (!listed || listed.has(row.hour)) continue;
+        const pending = { ...row, unverified: true };
+        delete pending.ticket;
+        rows[i] = pending;
+        const msg = `Broadway no confirma ${row.title} a las ${row.hour} en su horario del día. ${source}`;
+        if (!notices.includes(msg)) notices.push(msg);
+      }
+    } else notices.push("Broadway todavía no publica programación para esa fecha. " + source);
     return result.covered;
   } catch {
     notices.push("Sin contraste de la programación semanal de Broadway. " + source);

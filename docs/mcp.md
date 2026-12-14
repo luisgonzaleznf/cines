@@ -109,13 +109,20 @@ Cuando la consulta incluye las dos fichas de Van Dyck en Salamanca, CINES contra
 - CINES conserva los pases exclusivos y puede completar horarios de películas identificadas ese día. `fuente_sesion` enlaza la página consultada. Un nuevo horario nunca hereda el enlace de venta de otro pase.
 - Si no se confirma la coincidencia, se conservan los resultados del proveedor. `sin_confirmar` y `posible_duplicado` indican qué debe comprobarse antes de recomendar el pase. Con un filtro que selecciona una sola ficha, se respeta esa selección. Van Dyck Tormes se trata por separado.
 
+### Cómo interpretar una respuesta incompleta
+
+- La [guía de cobertura](cobertura.md) distingue entre la programación de un cine y un horario añadido por otra guía. Comunica los avisos que afecten al plan y comprueba `sin_confirmar`. La ausencia de una sesión no demuestra que el cine esté cerrado.
+- Si hay una fuente específica de idioma, `fuente_version` y `version_comprobada_en` permiten comprobarla. Una etiqueta 2D o 3D por sí sola no indica el idioma.
+- Si aparecen `duraciones_publicadas` y `fuente_contraste`, indica el desacuerdo. CINES usa el metraje más largo para la estimación. Si falta el metraje completo, omite la hora de vuelta y excluye la sesión de las consultas con hora límite.
+- Al paginar, conserva la consulta y cambia solo `inicio`. Si cambia `total_encontrado`, vuelve a empezar una vez desde cero. Si se repite el cambio, avisa de que la lista es parcial.
+
 ### Otros proveedores y condiciones
 
 - [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) aporta la cartelera. `get_releases` solo puede descubrir estrenos etiquetados con pases anunciados dentro del radio y las fechas. `solo_proximos` requiere una fecha de estreno posterior al día local de la consulta. Una preventa puede figurar antes del estreno.
 - `get_cinema` consulta aforo, sonido e información de movilidad reducida por sala en [Princesa](https://www.cinesrenoir.com/cine/cines-princesa/salas/), [Renoir Retiro](https://www.cinesrenoir.com/cine/renoir-retiro/salas/), [Renoir Plaza de España](https://www.cinesrenoir.com/cine/renoir-plaza-de-espana/salas/) y [Renoir Floridablanca](https://www.cinesrenoir.com/cine/renoir-floridablanca/salas/). Es necesario confirmar qué sala corresponde a cada pase.
 - `get_prices` admite [trece sedes](../README.md#cobertura-y-privacidad), incluidas [Renoir Madrid](https://www.cinesrenoir.com/precios/madrid/), [Renoir Barcelona](https://www.cinesrenoir.com/precios/barcelona/) y [Verdi Madrid](https://madrid.cines-verdi.com/precios). Ordena por tarifa no festiva. Muestra las condiciones y la tarifa de festivos cuando se publica. Si no se conoce el precio o cambia el formato de la web, omite el importe. El precio final lo determina la taquilla.
 - `get_ticket_link` devuelve `disponible`, `varias_sesiones`, `sin_enlace` o `sin_sesiones`. Solo incluye `entrada` en el primer caso. Los enlaces pueden ser de afiliación.
-- Los conectores de exhibidores comparten con la CLI una caché SQLite con caducidad de 30 minutos para pases, 24 horas para tarifas y 30 días para instalaciones. El cliente de CarteleraCines.es conserva en memoria hasta doce respuestas de consultas públicas durante 30 segundos, sin escribirlas en disco. No almacena respuestas de Google ni la lista privada en esa caché. Si la fuente limita las solicitudes, deja pasar un tiempo antes de reintentar.
+- Los conectores de exhibidores comparten con la CLI una caché SQLite con caducidad de 15 o 30 minutos para pases, 24 horas para tarifas y 30 días para instalaciones. El cliente de CarteleraCines.es conserva en memoria hasta doce respuestas de consultas públicas durante 30 segundos, sin escribirlas en disco. No almacena respuestas de Google ni la lista privada en esa caché. Si la fuente limita las solicitudes, deja pasar un tiempo antes de reintentar.
 
 ### Pendientes y avisos
 

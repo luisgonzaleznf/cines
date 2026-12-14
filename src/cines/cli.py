@@ -270,7 +270,7 @@ def ticket(app, q):
         if at < q.get("desde", "") or (q.get("hasta") and at > q["hasta"]):
             raise UsageError("--time está fuera del intervalo solicitado")
         q.update(desde=at, hasta=at)
-    data = app.find(q)
+    data = app.find(dict(q, _titulo_exacto=True))
     data["abierto"] = False
     for s in data["sesiones"]:
         if not cartelera.valid_ticket(s.get("entrada", "")):

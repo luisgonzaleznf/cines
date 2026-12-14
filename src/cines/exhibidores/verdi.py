@@ -1,6 +1,7 @@
 """Contrasta pases individuales de Verdi Madrid con las fichas del propio cine."""
 
 import re
+from collections import Counter
 from datetime import date
 
 from bs4 import BeautifulSoup
@@ -8,7 +9,8 @@ from bs4 import BeautifulSoup
 from .. import registro
 from ..coincidencias import key
 from ..errors import SchemaError
-from ..programacion import checked
+from ..programacion import checked, merge
+from . import infantes
 from .util import DAYS, MONTHS, fetch, text
 
 DOMAIN = "madrid.cines-verdi.com"
@@ -107,7 +109,8 @@ def parse_film(html, film_id):
     return events
 
 
-def reconcile(rows, day):
+def _correct(rows, day):
+    applied = False
     for film_id, (title, year, url) in _FILMS.items():
         candidates = [
             row
@@ -142,3 +145,98 @@ def reconcile(rows, day):
                 f"Para {title} en Verdi Madrid prevalece la hora publicada por el cine. {url}"
             )
         row.update(match, source_url=url, checked=checked(when))
+        applied = True
+    return applied
+
+
+def _version(label):
+    if label == "sin dialogos":
+        return "Sin diálogos", ("",)
+    if label == "castellano":
+        return "Castellano", ("",)
+    _require(label in _VERSIONS)
+    return _VERSIONS[label], ("castellano",) if label == "v o sub castellano" else ("", "ingles")
+
+
+_SITE = infantes.Template(
+    CINEMA,
+    "https://" + DOMAIN,
+    "verdi-madrid",
+    "cinemes verdi madrid",
+    "28015",
+    ("madrid",),
+    "c bravo murillo 28",
+    re.compile(r"https://verdimadrid\.admit-one\.eu/seats/[0-9]{1,14}/"),
+    _version,
+)
+INDEX = _SITE.root + "/cartelera"
+
+
+def parse_index(html):
+    doc = BeautifulSoup(html, "html.parser")
+    _require(key(text(doc.title)) == "cartelera cinemes verdi madrid")
+    links = doc.select("main ul.collection li article a.group[href]")
+    _require(0 < len(links) <= 100)
+    items = []
+    for link in links:
+        slug = link["href"].removeprefix("/")
+        infantes.film_url(slug, _SITE)
+        title = text(_one(link.select("figcaption h2")))
+        _require(0 < len(title) <= 512 and key(title))
+        # El índice y el JSON-LD solo nombran el primer corto. La ficha y su
+        # encabezado deben acreditar el programa completo antes de publicarlo.
+        if (title, slug) == ("El chico", "el-chico-los-naufragos-del-destino"):
+            items.append(
+                dict(
+                    title="El chico + Los náufragos del destino",
+                    slug=slug,
+                    feature=title,
+                    feature_slug="el-chico",
+                )
+            )
+        else:
+            items.append(dict(title=title, slug=slug))
+    counts = Counter(key(item["title"]) for item in items)
+    return [item for item in items if counts[key(item["title"])] == 1]
+
+
+def reconcile(rows, day, film="", cinemas=()):
+    """No recorrer todas las fichas para consultas de Madrid con datos del proveedor."""
+    applied = _correct(rows, day)
+    local = [r for r in rows if r["cinema_id"] == CINEMA]
+    target = key(film)
+    if target:
+        if any(target in key(r["title"]) or target in key(r.get("original", "")) for r in local):
+            return applied
+    elif len(cinemas) != 1 and rows:
+        return applied
+    if not applies(cinemas):
+        return applied
+
+    extra = []
+    partial = False
+    try:
+        for row in infantes.read_schedule(
+            day,
+            target,
+            {key(r["title"]) for r in local},
+            site=_SITE,
+            index_url=INDEX,
+            parser=parse_index,
+            exact=True,
+        ):
+            if row is None:
+                partial = True
+                continue
+            for ident, (title, year, url) in _FILMS.items():
+                if row["source_url"] == url and row["year"] == year and key(row["title"]) == key(title):
+                    row["film_id"] = ident
+            extra.append(row)
+    except (registro.Unavailable, OSError, RuntimeError, ValueError):
+        partial = True
+    if partial:
+        rows.notices.append(f"Cobertura parcial de Verdi Madrid. Comprueba los pases en {INDEX}")
+    if extra:
+        merge(rows, extra, CINEMA, rows.notices)
+        rows.notices.append("Pases publicados por Verdi Madrid. Confirma su disponibilidad con el cine.")
+    return bool(extra) or applied

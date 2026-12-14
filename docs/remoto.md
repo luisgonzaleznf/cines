@@ -12,7 +12,7 @@ El [servidor de CINES en Cloudflare Workers](https://cines-mcp.papertok-mugar123
 
 Pega este mensaje en el chat de un agente que sepa abrir enlaces públicos.
 
-> Cuando te pregunte por cine en España, consulta las URL de https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md y comprueba que la respuesta indica que el servidor es cines. Dime qué ponen mañana en Madrid después de las 19:00. Agrupa las sesiones por cine e incluye los avisos.
+> Cuando te pregunte por cine en España, consulta las URL de https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md y comprueba la fecha, la fuente y los avisos antes de responder.
 
 Si tu agente necesita una URL directa, usa [la cartelera de Madrid](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana&desde=19:00). Poder leer una URL no implica que la conexión se guarde entre conversaciones.
 
@@ -42,7 +42,7 @@ El mismo contrato genera el catálogo, la documentación y los parámetros de Op
 - **Fecha y horario.** `fecha` admite `hoy`, `mañana` o una fecha ISO dentro de los 14 días que empiezan hoy. `desde` y `hasta` acotan la hora de inicio en formato `HH:MM`. Se omiten los pases ya comenzados y aquellos para los que ya es tarde para salir. Se usa la hora local de la Península o de Canarias.
 - **Selección.** `pelicula` y `cine` aceptan texto. `formato` admite `VOSE`, `IMAX`, `4DX`, `Dolby`, `3D` y `doblada`. Las etiquetas separadas por comas se exigen juntas.
 - **Planificación.** `ida` y `vuelta` indican minutos de viaje, entre 0 y 600 por trayecto. `antelacion` y `margen` van de 0 a 180 minutos. El margen para publicidad y tráileres vale 15 por defecto. `antes_de` fija la hora máxima de regreso en formato `HH:MM` o `YYYY-MM-DDTHH:MM`. Si falta la duración, CINES omite la hora de fin y excluye el pase cuando se exige una hora de regreso.
-- **Páginas.** `limite` admite hasta 100 resultados. La búsqueda y comparación devuelven 10 por defecto, el plan devuelve 3 y los estrenos 20. `inicio` indica cuántos resultados saltar. Consulta `total_encontrado`, `hay_mas` y `avisos` antes de resumir la respuesta.
+- **Páginas.** `limite` admite hasta 100 resultados. La búsqueda y comparación devuelven 10 por defecto, el plan devuelve 3 y los estrenos 20. `inicio` indica cuántos resultados saltar. Para recorrer una cartelera completa, empieza con `limite=100` y aumenta `inicio` según los resultados recibidos mientras `hay_mas` sea verdadero. Así puedes leer 600 pases en seis consultas. Comprueba `total_encontrado` y `avisos` antes de resumir la respuesta. Si el total cambia entre páginas, vuelve a pedir la primera con `inicio=0` y repite el recorrido una vez. Si sigue variando, indica que el recuento es parcial.
 
 ## Ejemplos reproducibles
 
@@ -65,7 +65,9 @@ Si un cliente de Python recibe HTTP 403 con el [error 1010 de Cloudflare](https:
 
 ## Cobertura y privacidad
 
-CarteleraCines.es aporta fichas y sesiones. El servidor también contrasta datos concretos con [los exhibidores](recintos.md), entre ellos Multicines Béjar, Broadway, Van Dyck, Verdi Madrid y las dos sedes de OCINE con Tu Cine. Si la duración de la ficha general difiere de la anunciada para un pase, el plan se calcula con el dato de la sesión. Confirma la duración y la hora con el cine.
+CINES combina la [cartelera general](https://www.carteleracines.es/), fichas directas de [exhibidores y agendas locales](recintos.md) y una segunda guía en [recintos verificados](cobertura.md). Si aparece un aviso de cobertura parcial, concreta el cine y la fecha. Una sala sin sesiones publicadas puede abrir ese día.
+
+Lee `fuente_sesion`, `fuente_version`, `fuente_duracion` y `avisos` cuando estén presentes. Un pase marcado `sin_confirmar` requiere verificación. Si hay `duraciones_publicadas` distintas, CINES usa la mayor para calcular la vuelta. Cuando falta el metraje total de un programa doble, no se puede prometer una hora de llegada.
 
 Con autorización, el agente puede enviar mediante MCP una referencia pública en `coords` en lugar de `ciudad`. La búsqueda de cines transmite ese punto al proveedor. Las franjas ocupadas y las duraciones de viaje se usan en el Worker sin incluirlas en las peticiones a los cines. Estos cinco campos solo se aceptan por POST.
 

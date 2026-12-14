@@ -84,6 +84,48 @@ class ChangedNames(unittest.TestCase):
         self.remote.nearby.side_effect = RuntimeError
         self.assertEqual(len(self.app.near(QUERY)["cines"]), 1)
 
+    def test_version_contrastada_solo_para_el_pase_que_sigue_publicado(self):
+        clock = self.enterContext(patch("cines.programacion.datetime", wraps=datetime))
+        clock.now.return_value = datetime(2026, 12, 14, 8, tzinfo=UTC)
+        page = (
+            schedule()
+            .replace("123-faro", "2026-dune-parte-tres")
+            .replace(">Faro<", ">Dune: Parte tres<")
+            .replace("14/12/2026", "15/12/2026")
+            .replace("2026-12-14", "2026-12-15")
+            .replace("Lunes", "Martes")
+            .replace("20:20", "19:15")
+            .replace("VOSE", "Sesiones")
+            .replace('class="time-chip"', 'class="time-chip" data-showtime-id="1167314"')
+        )
+        with patch.object(tucine, "fetch", return_value=page):
+            result = self.app.find(dict(QUERY, cine="OCINE", fecha="2026-12-15", formato="VOSE"))
+            (row,) = result["sesiones"]
+            self.assertEqual(row["version"], "VOSE · 2D")
+            self.assertEqual(row["sala"], "8")
+            self.assertEqual(row["fuente_sesion"], HOME)
+            self.assertEqual(row["fuente_version"], "https://ocinetormes.es/pelicula/10771")
+            self.assertEqual(row["version_comprobada_en"], "2026-12-14T20:32:52Z")
+            self.assertNotIn("entrada", row)
+            self.assertEqual(
+                self.app.find(dict(QUERY, cine="OCINE", fecha="2026-12-18"))["sesiones"], []
+            )
+        original = tucine.parse_schedule(page, DAY, SITE)[0]
+        for venue, change in (
+            (1, {}),
+            (SITE["id"], {"date": "2026-12-16"}),
+            (SITE["id"], {"hour": "19:16:00"}),
+            (SITE["id"], {"guide_event": "1167313"}),
+            (SITE["id"], {"slug": "12-dune"}),
+            (SITE["id"], {"title": "Dune II"}),
+            (SITE["id"], {"version": "Doblada"}),
+            (SITE["id"], {"room": "9"}),
+        ):
+            item = original | change
+            tucine.enrich(item, venue)
+            self.assertNotIn("version_source", item)
+            self.assertNotIn("VOSE", item.get("version", ""))
+
     def test_no_fuzzy_lookup_for_santa_marta_or_previous_owner(self):
         clock = self.enterContext(patch("cines.programacion.datetime", wraps=datetime))
         clock.now.return_value = datetime(2026, 12, 14, 8, tzinfo=UTC)

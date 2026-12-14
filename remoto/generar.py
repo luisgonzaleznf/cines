@@ -12,7 +12,8 @@ def main():
     from cines import __version__, cadenas, geografia
     from cines.coincidencias import key
     from cines.errors import UsageError
-    from cines.exhibidores.tucine import TITLES
+    from cines.exhibidores.contraste import EVENTS, PREFER_GUIDE, UNNAMED
+    from cines.exhibidores.tucine import FACTS, NAMES, TITLES
 
     towns, provinces, aliases = geografia._index()
     names = {}
@@ -31,6 +32,14 @@ def main():
         "towns": towns,
         "links": cadenas._SITES,
         "titles": TITLES,
+        "filmFacts": FACTS,
+        "filmLabels": json.loads((ROOT / "src/cines/datos/versiones.json").read_text(encoding="utf-8")),
+        "durations": json.loads((ROOT / "src/cines/datos/duraciones.json").read_text(encoding="utf-8")),
+        "filmNames": NAMES,
+        "events": EVENTS,
+        "preferredGuides": PREFER_GUIDE,
+        "untitled": UNNAMED.pattern,
+        "guides": json.loads((ROOT / "src/cines/datos/contrastes.json").read_text(encoding="utf-8")),
         "provinces": {k: sorted(v) for k, v in provinces.items()},
         "names": names,
         "options": {tag: sorted(ids) for tag, ids in sorted(aliases.items()) if len(ids) > 1},

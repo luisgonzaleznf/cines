@@ -254,6 +254,7 @@ def ticket(app: App, q: dict) -> dict:
     query = dict(
         q,
         pelicula=title,
+        _titulo_exacto=True,
         desde=at,
         hasta=at,
         cine_ids=[cid] if cid else [],
