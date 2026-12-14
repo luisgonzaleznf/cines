@@ -8,6 +8,8 @@ version = "0.6.1"
 requires-python = ">=3.12"
 description = "Cartelera y planes de cine desde la terminal"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "beautifulsoup4>=4.13,<5",
     "mcp>=1.30,<2",

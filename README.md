@@ -2,28 +2,80 @@
 
 [![CI](https://github.com/mugar123/cines/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mugar123/cines/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
-[![MCP en Cloudflare](https://img.shields.io/badge/MCP-Cloudflare-F48120.svg)](docs/remoto.md)
+[![MCP público en Cloudflare](https://img.shields.io/badge/MCP_p%C3%BAblico-9_herramientas-F48120.svg)](docs/remoto.md)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-24292f.svg)](LICENSE)
 [![MCP local](https://img.shields.io/badge/MCP_local-11_herramientas-2f6b55.svg)](docs/mcp.md#servidor-local-opcional)
 
-Busca cines y sesiones en España desde tu agente o la terminal. Dile a qué hora puedes salir y cuándo tienes que volver. CINES calcula qué películas te da tiempo a ver, incluidos los trayectos y los tráileres.
+**Consulta la cartelera de España desde tu agente.** Compara cines, horarios y precios, y descubre qué sesión te permite volver a casa a tiempo.
 
-**Para agentes, la conexión por defecto es Cloudflare.** Añade `cines` con transporte MCP Streamable HTTP. Es de solo lectura y funciona con tu ordenador apagado. No necesitas instalar la CLI, abrir una cuenta ni dar una clave.
+> Vivo por Malasaña, cerca de la plaza del Dos de Mayo. ¿Qué puedo ver mañana en VOSE a menos de dos kilómetros? Quiero estar de vuelta antes de las 23:30. Compara los horarios y dime qué precios puedes confirmar.
+
+[**Conectar mi agente**](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines) · [Probar una consulta en el navegador](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana&desde=19:00&limite=5) · [Instalar la CLI](#instalación)
+
+## Conectar CINES
+
+Añade un servidor llamado `cines` con transporte **MCP Streamable HTTP** y pega esta URL.
 
 ```text
 https://cines-mcp.papertok-mugar123.workers.dev/mcp
 ```
 
-[Conectar un agente](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines) · [Codex y Claude Code](#codex-y-claude-code) · [Instinct y otros agentes web](#instinct-y-otros-agentes-web) · [Instalar la CLI](#instalación) · [MCP local opcional](docs/mcp.md#servidor-local-opcional)
+El servidor público de Cloudflare es de solo lectura y funciona con tu ordenador apagado. No necesitas instalar nada, registrarte ni usar una clave de API.
 
-> **Proyecto independiente.** Los horarios proceden de [CarteleraCines.es](https://www.carteleracines.es/), de las webs de los cines y de [Tu Cine](https://tucine.app/). Los exhibidores pueden cambiar la programación. Comprueba el pase y el precio en la taquilla antes de salir.
+[Codex y Claude Code](#codex-y-claude-code) · [Instinct y otros agentes web](#instinct-y-otros-agentes-web) · [Servidor local](docs/mcp.md#servidor-local-opcional) · [Cobertura y privacidad](#cobertura-y-privacidad)
 
-## Qué puedes hacer
+## Qué puedes preguntarle
 
-- **Encontrar un cine.** Busca por municipio o coordenadas, limita la distancia y consulta la ficha, los precios orientativos y las instalaciones disponibles.
-- **Elegir sesión.** Filtra por película, fecha, franja horaria, VOSE, IMAX, 4DX, Dolby o 3D cuando la fuente lo indique.
-- **Encajar el plan en tu agenda.** Indica tus horas ocupadas y el tiempo de ida y vuelta. También puedes conectar Google Calendar y calcular trayectos a pie, en coche o en transporte público.
-- **Seguir películas.** Cruza tus pendientes de Letterboxd con la cartelera, detecta estrenos y observa cambios de horario.
-- **Abrir la taquilla.** Obtén el enlace del pase exacto y completa la compra en la web del cine.
+| Pregunta | Herramientas del MCP público |
+| --- | --- |
+| ¿Qué cines hay cerca de mí y qué instalaciones tienen? | `cines_cerca`, `get_cinema` |
+| ¿Qué estrenos hay esta semana y cuánto dura cada película? | `get_releases`, `get_movie` |
+| ¿Dónde la ponen esta tarde en VOSE y cuánto cuesta? | `buscar_sesiones`, `get_prices` |
+| Si salgo a las 19:00, ¿qué sesión me viene mejor? | `plan_movie`, `compare_sessions` |
+| ¿Me pasas el enlace para comprar la entrada de las 20:30? | `get_ticket_link` |
+
+Los precios son orientativos y dependen de la tarifa publicada por cada cine. CINES muestra el enlace de taquilla cuando identifica un único pase y dispone de una URL válida. La compra se completa en la web del vendedor.
+
+Para ajustar el plan, indica minutos de ida y vuelta y franjas ocupadas. Con tu permiso, el agente también puede aportarlos desde sus propias herramientas. El [MCP local](docs/mcp.md#servidor-local-opcional) permite usar tu lista de Letterboxd, programar avisos y conectar Google Calendar y Google Routes en tu equipo.
+
+## Codex y Claude Code
+
+Usa el bloque de tu agente en macOS, Linux o Windows. Si ya hay un servidor llamado `cines`, comprueba el transporte con `mcp get` y sigue la [guía de cambio a Cloudflare](docs/mcp.md#cambiar-una-conexión-existente).
+
+**Codex**
+
+```sh
+codex mcp add cines --url https://cines-mcp.papertok-mugar123.workers.dev/mcp
+codex mcp get cines
+```
+
+**Claude Code** para todos los proyectos de tu usuario
+
+```sh
+claude mcp add --transport http --scope user cines https://cines-mcp.papertok-mugar123.workers.dev/mcp
+claude mcp get cines
+```
+
+Abre una sesión nueva y prueba esta petición.
+
+> Busca una película para mañana en Madrid, en VOSE y a menos de cinco kilómetros del centro. Puedo salir a las 19:00 y tengo que volver antes de las 23:30. Cuenta 15 minutos de ida y 20 de vuelta. Dime si falta algún dato.
+
+Si ya usas la CLI, `cines mcp --url` imprime la dirección del servicio. Para leer tus pendientes, conectar directamente Google Calendar o programar avisos, configura [`cines-local`](docs/mcp.md#servidor-local-opcional). Sus 11 herramientas usan el perfil del equipo. Las consultas a Cloudflare no acceden a él.
+
+## Instinct y otros agentes web
+
+Si el agente puede abrir enlaces pero no permite instalar conectores MCP, pega este mensaje en el chat. La guía le indica cómo consultar CINES por HTTP.
+
+> Cuando te pregunte por cine en España, usa las URL de https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md y comprueba la fecha, la fuente y los avisos. Busca sesiones de mañana en Madrid a partir de las 19:00 y agrúpalas por cine.
+
+Puedes probar [esa misma consulta](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana&desde=19:00) o abrir la [ficha de CINES](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines). En un cliente con conectores MCP, añade la URL de Cloudflare por HTTP sin autenticación.
+
+| Conexión | Qué puedes hacer |
+|---|---|
+| [Cloudflare](docs/remoto.md) | Nueve herramientas para buscar cines, sesiones y estrenos, ver fichas, comparar precios y pases, planificar y localizar la taquilla. |
+| [Servidor local](docs/mcp.md) | Las nueve consultas y dos herramientas ligadas a Letterboxd para consultar pendientes y crear avisos. |
+
+En Cloudflare, el agente puede aportar minutos de viaje y franjas ocupadas con tu permiso. Las integraciones directas de CINES con Google Calendar y Google Routes usan tu configuración local. No compartas credenciales, tu dirección ni el contenido de tu calendario. Los pases publicados no garantizan que queden butacas.
 
 ## Instalación
 
@@ -183,45 +235,6 @@ CINES lee la exportación local más reciente en cada consulta. Para actualizar 
 cines watch Madrid "La odisea" -d tomorrow --vose --interval 10m
 ```
 
-## Instinct y otros agentes web
-
-Para Instinct o un agente que pueda abrir páginas web, copia este mensaje en el chat.
-
-> Cuando te pregunte por cine en España, usa las URL de https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md y comprueba la fecha, la fuente y los avisos. Busca sesiones de mañana en Madrid a partir de las 19:00 y agrúpalas por cine.
-
-Puedes probar [esa misma consulta](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana&desde=19:00) o abrir la [ficha de CINES](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines). En un cliente con conectores MCP, añade la URL de Cloudflare por HTTP sin autenticación.
-
-| Conexión | Qué puedes hacer |
-|---|---|
-| [Cloudflare](docs/remoto.md) | Nueve herramientas para buscar cines, sesiones y estrenos, ver fichas, comparar precios y pases, planificar y localizar la taquilla. |
-| [Servidor local](docs/mcp.md) | Las mismas nueve y dos funciones ligadas a Letterboxd, consultar pendientes y crear avisos diarios. |
-
-En Cloudflare, el agente puede aportar minutos de viaje y franjas ocupadas con tu permiso. Las integraciones directas de CINES con Google Calendar y Google Routes usan tu configuración local. No compartas credenciales, tu dirección ni el contenido de tu calendario. Los pases publicados no garantizan que queden butacas.
-
-## Codex y Claude Code
-
-Usa el bloque de tu agente en macOS, Linux o Windows. Si ya hay un servidor llamado `cines`, comprueba el transporte con `mcp get` y sigue la [guía de cambio a Cloudflare](docs/mcp.md#cambiar-una-conexión-existente).
-
-**Codex**
-
-```sh
-codex mcp add cines --url https://cines-mcp.papertok-mugar123.workers.dev/mcp
-codex mcp get cines
-```
-
-**Claude Code** para todos los proyectos de tu usuario
-
-```sh
-claude mcp add --transport http --scope user cines https://cines-mcp.papertok-mugar123.workers.dev/mcp
-claude mcp get cines
-```
-
-Abre una sesión nueva y prueba esta petición.
-
-> Busca una película para mañana en Madrid, en VOSE y a menos de cinco kilómetros del centro. Puedo salir a las 19:00 y tengo que volver antes de las 23:30. Cuenta 15 minutos de ida y 20 de vuelta. Dime si falta algún dato.
-
-Si ya usas la CLI, `cines mcp --url` imprime la dirección del servicio. Para leer tus pendientes, consultar tu agenda o programar avisos, configura [`cines-local`](docs/mcp.md#servidor-local-opcional). Sus 11 herramientas usan el perfil del equipo. Las consultas a Cloudflare no acceden a él.
-
 ## Salida y errores
 
 Las consultas escriben JSON en la salida estándar. `watch` emite un objeto por línea. Para ver solo la primera sesión de la demostración, puedes usar [jq](https://jqlang.org/).
@@ -252,9 +265,13 @@ Una consulta sin coincidencias puede terminar correctamente. Revisa `avisos` par
 
 ## Cobertura y privacidad
 
+CINES es un proyecto independiente. Consulta [CarteleraCines.es](https://www.carteleracines.es/), las webs de los cines y [Tu Cine](https://tucine.app/). Comprueba el pase y la tarifa con el exhibidor antes de salir.
+
 La disponibilidad depende de los cines y de cuándo publican su programación. Puede haber una ficha sin horarios para la fecha elegida. Para comprobar un recinto, usa `cines cinemas` y consulta su enlace oficial con `cines cinema`. La [guía de cobertura](docs/cobertura.md) detalla las fuentes y sus limitaciones.
 
 La fuente general devuelve hasta 50 cines cercanos. Una consulta de horarios abarca hasta seis localidades. En [Multicines Béjar](https://www.multicinesbejar.com/) y [Broadway Valladolid](https://cbroadway.net/broadway.html) se vuelve a consultar la web del cine cuando han pasado 30 minutos desde la última lectura. La CLI conserva las tarifas hasta 24 horas y las instalaciones hasta 30 días. En Cloudflare esos periodos son de una hora y un día, respectivamente.
+
+Dos sesiones a la misma hora pueden corresponder a versiones, salas o entradas distintas. CINES conserva esas opciones por separado. Si aparecen varias, indica el cine, la hora y la versión antes de pedir el enlace de compra. Una búsqueda vacía tampoco significa que el cine esté cerrado. Consulta la fecha y los avisos de cobertura.
 
 En Salamanca, `cinemas` conserva las dos fichas de Van Dyck. Si ambas están en la búsqueda y [el cine](https://salamanca.cinesvandyck.com/cartelera) confirma un único pase compatible, CINES lo cuenta una vez antes de aplicar el límite. Los pases exclusivos se mantienen. Si falta confirmación, las coincidencias dudosas se muestran por separado con un aviso.
 
@@ -279,3 +296,9 @@ uv build --wheel
 Consulta la [guía de desarrollo](docs/compilacion.md), el [plan del proyecto](PLAN.md) y el [proceso para proponer un cine](docs/altas.md). Si detectas un horario erróneo, indica el recinto, la localidad, la fecha y la fuente pública. Omite direcciones personales, credenciales y exportaciones privadas.
 
 La sintaxis de los comandos y la organización de esta guía se inspiran en [Renfe CLI](https://github.com/luisgonzaleznf/renfe-cli).
+
+## Licencia
+
+El código original de CINES se distribuye bajo la [licencia MIT](LICENSE).
+
+Los [datos municipales](docs/municipios.md#reconocimiento-y-licencia) y el [registro de Castilla y León](docs/altas.md) mantienen su atribución CC BY 4.0. Las carteleras, tarifas y demás contenidos de [los exhibidores y proveedores](docs/recintos.md) conservan sus propias condiciones.
