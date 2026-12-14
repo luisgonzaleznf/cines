@@ -66,9 +66,11 @@ Si ya usas la CLI, `cines mcp --url` imprime la dirección del servicio. Para le
 
 Si el agente puede abrir enlaces pero no permite instalar conectores MCP, pega este mensaje en el chat. La guía le indica cómo consultar CINES por HTTP.
 
-> Cuando te pregunte por cine en España, usa las URL de https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md y comprueba la fecha, la fuente y los avisos. Busca sesiones de mañana en Madrid a partir de las 19:00 y agrúpalas por cine.
+```text
+Cuando te pregunte por cine en España, consulta las URL de https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md y comprueba la fecha, la fuente y los avisos antes de responder.
+```
 
-Puedes probar [esa misma consulta](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana&desde=19:00) o abrir la [ficha de CINES](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines). En un cliente con conectores MCP, añade la URL de Cloudflare por HTTP sin autenticación.
+Puedes probar [una consulta de Madrid para mañana desde las 19:00](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana&desde=19:00) o abrir la [ficha de CINES](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines). En un cliente con conectores MCP, añade la URL de Cloudflare por HTTP sin autenticación.
 
 | Conexión | Qué puedes hacer |
 |---|---|
