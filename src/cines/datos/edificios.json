@@ -1,0 +1,60 @@
+{
+  "hasta": "2027-03-14",
+  "sedes": {
+    "674": {
+      "nombre": "Cines Gorbeia Zinemak",
+      "localidad": "Etxabarri Ibiña",
+      "huella": "c389919e225df960",
+      "numero_salas": 10,
+      "fuente": "Exhibidor",
+      "url": "https://www.cinesgorbeia.com/informacion-y-contacto/",
+      "comprobado_en": "2026-12-14T14:40:57Z"
+    },
+    "4593": {
+      "nombre": "Neocine Premium Myrtea",
+      "localidad": "Murcia",
+      "huella": "cc6bfe6cb6fa20fd",
+      "numero_salas": 10,
+      "fuente": "Exhibidor",
+      "url": "https://www.neocine.es/cine/5/premium-myrtea",
+      "comprobado_en": "2026-12-14T14:38:23Z",
+      "aforo_total": 1366
+    },
+    "616": {
+      "nombre": "Cines Aragonia",
+      "localidad": "Zaragoza",
+      "huella": "2490cca5732058c4",
+      "numero_salas": 16,
+      "fuente": "Centro comercial",
+      "url": "https://aragonia.es/ocio/cines-aragonia/",
+      "comprobado_en": "2026-12-14T14:38:27Z"
+    },
+    "188": {
+      "nombre": "Cine Yelmo Imaginalia",
+      "localidad": "Albacete",
+      "huella": "918c6fca15e2ba90",
+      "numero_salas": 12,
+      "fuente": "Centro comercial",
+      "url": "https://www.imaginalia-albacete.com/local/cine-yelmo-albacete/",
+      "comprobado_en": "2026-12-14T14:38:29Z"
+    },
+    "16746213": {
+      "nombre": "Kinépolis Alicante Plaza Mar 2",
+      "localidad": "Alicante / Alacant",
+      "huella": "c98fcb506ac47b45",
+      "numero_salas": 16,
+      "fuente": "Exhibidor",
+      "url": "https://empresas.kinepolis.es/cines/kinepolis-alicante/",
+      "comprobado_en": "2026-12-14T14:41:03Z"
+    },
+    "2626342": {
+      "nombre": "Cinesa LUXE Plaza Loranca 2",
+      "localidad": "Fuenlabrada",
+      "huella": "3f98be398ac8e84b",
+      "numero_salas": 11,
+      "fuente": "Centro comercial",
+      "url": "https://www.plazaloranca2.com/tienda/cines-loranca",
+      "comprobado_en": "2026-12-14T14:41:01Z"
+    }
+  }
+}

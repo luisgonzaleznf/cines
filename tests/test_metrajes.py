@@ -122,6 +122,19 @@ class EvidenceTest(unittest.TestCase):
         )
         self.assertEqual(primary[0]["version_source"], r["version_source"])
 
+    def test_axion_publishes_only_confirmed_rates_without_requesting_its_site(self):
+        c = dict(id=706, nombre="Cines Axion Cordoba", localidad_nombre="Córdoba", distancia_km=1)
+        with patch("cines.precios.fetch_page", side_effect=AssertionError("No debe descargar")):
+            for day, expected in (("2026-12-15", 7), ("2026-12-16", 4.5)):
+                row = precios.compare([c], day)[0]
+                self.assertEqual(row["euros_no_festivo"], expected)
+                self.assertNotIn("euros_festivo", row)
+                self.assertEqual(row["suplemento_gafas_3d_euros"], 1.5)
+            expired = precios.compare([c], "2027-01-14")[0]
+            self.assertNotIn("euros_no_festivo", expired)
+            self.assertNotIn("suplemento_gafas_3d_euros", expired)
+            self.assertEqual(expired["fuente"], row["fuente"])
+
     def test_limited_tariff_does_not_make_an_automated_request(self):
         c = dict(id=4593, nombre="Neocine Premium Myrtea", localidad_nombre="Murcia", distancia_km=1)
         with patch("cines.precios.fetch_page", side_effect=AssertionError("No debe descargar")):

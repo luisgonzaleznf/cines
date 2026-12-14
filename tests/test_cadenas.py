@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-from cines.cadenas import _SITES, enriquecer
+from cines.cadenas import _BUILDINGS, _SITES, building, enriquecer
 
 
 def cinema(cid, name, city, address, postcode):
@@ -24,6 +24,38 @@ IDEAL_URL = "https://www.yelmocines.es/cartelera/madrid/yelmo-cines-ideal"
 
 
 class ChainLinks(unittest.TestCase):
+    def test_buildings_count_rooms_without_claiming_session_equipment(self):
+        day = "2026-12-15"
+        data = _BUILDINGS["sedes"]
+        self.assertEqual(len(data), 6)
+        self.assertEqual(sum(site["numero_salas"] for site in data.values()), 75)
+        for site in data.values():
+            self.assertTrue(site["url"].startswith("https://"))
+            self.assertLessEqual(site["comprobado_en"][:10], day)
+        venue = cinema(616, "Cines Aragonia", "Zaragoza", "Avda. Juan Carlos I, 44", "50009")
+        details = building(venue, day)
+        self.assertEqual(details["numero_salas"], 16)
+        self.assertEqual(details["tipo_fuente"], "Centro comercial")
+        self.assertNotIn("equipamiento", details)
+        self.assertNotIn("aforo_total", details)
+        for k in ("id", "nombre", "direccion", "localidad_nombre", "codigo_postal", "recinto_id"):
+            self.assertIsNone(building(venue | {k: "otro"}, day))
+        for expired in ("2026-12-13", "2027-03-15"):
+            self.assertEqual(building(venue, expired), {"fuente": details["fuente"]})
+
+    def test_building_capacity_is_not_the_capacity_of_a_screen(self):
+        cinema_data = cinema(
+            4593,
+            "Neocine Premium Myrtea",
+            "Murcia",
+            "Centro Comercial El Tiro, Av. Severo Ochoa, s/n, 30100 Murcia",
+            "30100",
+        )
+        result = building(cinema_data, "2026-12-15")
+        self.assertEqual((result["numero_salas"], result["aforo_total"]), (10, 1366))
+        self.assertNotIn("salas", result)
+        self.assertNotIn("aforo", result)
+
     def test_examples_from_each_chain(self):
         cases = [
             (IDEAL, IDEAL_URL),

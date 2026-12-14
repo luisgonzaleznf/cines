@@ -207,12 +207,11 @@ class Combined:
             if infantes.applies(cinemas):
                 official = infantes.reconcile(result, day, film) or official
         if not releases:
-            from .exhibidores import autor, axion, diarias, independientes, metrajes, norte, verdi
+            from .exhibidores import autor, diarias, independientes, metrajes, norte, verdi
 
             if planes.key(city) == "madrid" and verdi.applies(cinemas):
                 official = verdi.reconcile(result, day, film, cinemas) or official
             official = autor.reconcile(result, cinemas, day, "") or official
-            official = axion.reconcile(result, cinemas, day, "") or official
             official = diarias.reconcile(result, cinemas, day, "") or official
             official = independientes.reconcile(result, cinemas, day, "") or official
             official = norte.reconcile(result, cinemas, day, "") or official

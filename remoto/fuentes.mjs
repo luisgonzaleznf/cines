@@ -7,7 +7,6 @@ const MCP = "https://www.carteleracines.es/mcp_server.php";
 const guides = new Set(Object.values(data.guides).map(([, slug]) => "https://tucine.app/cine/" + slug + "/"));
 const extraPages = new Set([
   ...extraUrls.filter((url) => !data.datedPrices[url]),
-  "https://cordoba.cinesaxion.com/index?pag=cartelera",
   "https://cinesbabel.com/cartelera/",
   "https://cinejuventud.com/",
   "https://www.cinetecamadrid.com/programacion?to=today",

@@ -4,7 +4,7 @@ import { reconcileLengths } from "./metrajes.mjs";
 import { guideFilm } from "./exhibidores.mjs";
 import { mergeGuide } from "./contraste.mjs";
 import { sessions, validate } from "./consulta.mjs";
-import { prices } from "./salas.mjs";
+import { prices, facilities } from "./salas.mjs";
 
 const day = "2026-12-15";
 const cinema = { id: 188, nombre: "Cine Yelmo Imaginalia", localidad_nombre: "Albacete", distancia_km: 1.5 };
@@ -87,6 +87,51 @@ test("una etiqueta completa solo la versión exacta que se comprobó", () => {
   mergeGuide(rows, [label], { ...cinema, fuente_pases: "https://tucine.app/cine/13-imaginalia/" }, day, []);
   assert.equal(rows[0].version_source, label.version_source);
 });
+test("el dato de edificio depende de la dirección, la sede y la vigencia, sin consultas de red", async () => {
+  const cine = {
+    id: 616,
+    recinto_id: "cc-616",
+    nombre: "Cines Aragonia",
+    localidad_nombre: "Zaragoza",
+    codigo_postal: "50009",
+    direccion: "Avda. Juan Carlos I, 44",
+  };
+  const run = (c, when = day) => facilities(c, () => assert.fail("no descargar"), [], when);
+  const answer = await run(cine);
+  assert.equal(answer.instalaciones.numero_salas, 16);
+  assert.equal(answer.instalaciones.tipo_fuente, "Centro comercial");
+  assert.ok(!answer.instalaciones.equipamiento && !answer.salas);
+  for (const k of Object.keys(cine)) assert.deepEqual(await run({ ...cine, [k]: "otra" }), {});
+  for (const date of ["2026-12-13", "2027-03-15"])
+    assert.deepEqual(await run(cine, date), { fuente_salas: answer.fuente_salas });
+});
+
+test("Axion deja las fiestas sin precio y no descarga páginas del cine", async () => {
+  const c = { id: 706, nombre: "Cines Axion Cordoba", localidad_nombre: "Córdoba", distancia_km: 1 };
+  const get = async (date) =>
+    (
+      await prices(
+        validate("get_prices", { ciudad: "Córdoba", fecha: date }, false, Date.parse(date + "T10:00:00Z")),
+        [c],
+        () => assert.fail("no descargar"),
+        [],
+      )
+    ).precios[0];
+  for (const [day, rate] of [
+    ["2026-12-15", 7],
+    ["2026-12-16", 4.5],
+  ]) {
+    const row = await get(day);
+    assert.equal(row.euros_no_festivo, rate);
+    assert.ok(!("euros_festivo" in row));
+    assert.equal(row.suplemento_gafas_3d_euros, 1.5);
+  }
+  const expired = await get("2027-01-14");
+  assert.ok(!("euros_no_festivo" in expired));
+  assert.ok(!("suplemento_gafas_3d_euros" in expired));
+  assert.match(expired.fuente, /cordoba\.cinesaxion\.com/);
+});
+
 test("una tarifa fechada caduca y no activa lecturas de la web", async () => {
   const c = { id: 4593, nombre: "Neocine Premium Myrtea", localidad_nombre: "Murcia", distancia_km: 1 };
   const fetchDay = async (date) =>

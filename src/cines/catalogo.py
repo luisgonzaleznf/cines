@@ -3,7 +3,7 @@
 import re
 from datetime import date, datetime, timedelta
 
-from . import cartelera, perfil, planes, precios, programacion, recintos, registro
+from . import cadenas, cartelera, perfil, planes, precios, programacion, recintos, registro
 from .app import App, config
 from .errors import UsageError
 
@@ -63,6 +63,15 @@ def cinema(app: App, q: dict) -> dict:
                 out["instalaciones"] = facilities
         except registro.Unavailable:
             notices.append("No se pudo actualizar la información de instalaciones del cine.")
+    if (
+        not app.demo
+        and not rooms
+        and "instalaciones" not in out
+        and (building := cadenas.building(selected, day))
+    ):
+        out["fuente_salas"] = building["fuente"]
+        if "numero_salas" in building:
+            out["instalaciones"] = building
     if url:
         out["fuente_salas"] = url
     if rooms:
@@ -72,7 +81,7 @@ def cinema(app: App, q: dict) -> dict:
         )
     elif "instalaciones" in out:
         notices.append(
-            "Equipamiento general del cine. Comprueba el formato y la accesibilidad de cada pase."
+            "Información general del cine. Comprueba la sala y la accesibilidad de cada pase."
         )
     else:
         notices.append(

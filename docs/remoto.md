@@ -74,7 +74,7 @@ Con autorización, el agente puede enviar mediante MCP una referencia pública e
 - `agenda: true` requiere `ocupado`, por ejemplo `["18:00-19:00"]` o `[]` si el agente ha comprobado que estás libre. Omite títulos, asistentes y detalles.
 - `modo` admite `pie`, `coche` y `transporte`. Requiere `trayectos` calculados por el agente, por ejemplo `[{"cine_id":16988769,"ida":15,"vuelta":20}]`. Puedes añadir `hora` por pase. Para tiempos manuales envía solo `ida` y `vuelta`.
 
-La aplicación guarda temporalmente datos públicos. El directorio y las tarifas caducan en una hora, los horarios en 15 o 30 minutos y las instalaciones en 24 horas. Las peticiones y conversaciones no se guardan en la caché. Cloudflare procesa la conexión. Los límites por IP son 120 lecturas de control y 15 consultas de datos por minuto. Una red compartida puede alcanzar ese límite. Si recibes 429, espera el tiempo de `Retry-After`.
+La aplicación guarda temporalmente datos públicos. La caché del directorio y las tarifas dura una hora, la de horarios entre 15 y 30 minutos y la de instalaciones 24 horas. Las [referencias fechadas](cobertura.md#cuándo-se-actualizan-los-datos) llevan su propia fecha de revisión. Las peticiones y conversaciones no se guardan en la caché. Cloudflare procesa la conexión. Los límites por IP son 120 lecturas de control y 15 consultas de datos por minuto. Una red compartida puede alcanzar ese límite. Si recibes 429, espera el tiempo de `Retry-After`.
 
 En el [servidor local](mcp.md) puedes usar `get_watchlist`, `create_alert` y el filtro `pendientes` con tu exportación de Letterboxd. Para consultar directamente tus cuentas de Google desde CINES también necesitas el servidor local. El servicio público no reserva ni confirma butacas.
 

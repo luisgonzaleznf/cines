@@ -17,7 +17,7 @@ CINES consulta la programación de estos recintos según el lugar, la fecha y el
 
 - [Multicines Béjar](https://www.multicinesbejar.com/), [Broadway Valladolid](https://cbroadway.net/broadway.html), [Van Dyck Salamanca](https://salamanca.cinesvandyck.com/cartelera), [Cine Juventud](https://cinejuventud.com/) y [Palacio de Congresos de Jaca](https://congresosjaca.es/programas/cine-en-jaca/).
 - [Renoir](https://www.cinesrenoir.com/) en Princesa, Retiro, Plaza de España y Floridablanca, [Verdi Madrid](https://madrid.cines-verdi.com/cartelera), [7 Infantes](https://www.cines7infantes.com/), [Golem Yamaguchi](https://www.golem.es/golem/golem-yamaguchi/) y [Cine Albéniz](https://cinealbeniz.com/cartelera/).
-- [Cines Babel](https://cinesbabel.com/cartelera/), [Axion Córdoba](https://cordoba.cinesaxion.com/index?pag=cartelera), [NUMAX](https://www.numax.org/cinema?locale=es), [Cristal](https://www.cristalcines.com/peliculas/cartelera) y [Multicines Norte](https://multicinesnorte.eu/).
+- [Cines Babel](https://cinesbabel.com/cartelera/), [NUMAX](https://www.numax.org/cinema?locale=es), [Cristal](https://www.cristalcines.com/peliculas/cartelera) y [Multicines Norte](https://multicinesnorte.eu/).
 - [Cineteca Madrid](https://www.cinetecamadrid.com/programacion?to=today), [Filmoteca de Zaragoza](https://filmotecazaragoza.com/programacion/) y el [Teatro Principal de Donostia](https://www.donostiakultura.eus/es/visitanos/teatros-salas/teatro-principal) a través de [Kulturklik](https://opendata.euskadi.eus/catalogo/-/kulturklik-agenda-cultural/). Consulta las [fuentes locales y su atribución](recintos.md#fuentes-locales-y-atribución).
 
 Una consulta por ciudad puede agotar el límite de fuentes antes de revisar todas las películas. Si aparece un aviso de cobertura parcial, repite la búsqueda con el cine y el título. Cuando una película se anuncia como parte de un ciclo o de un programa doble, se conserva ese contexto. Los datos de duración de una sola obra no bastan para calcular el final de todo el programa.
@@ -30,6 +30,14 @@ Una consulta por ciudad puede agotar el límite de fuentes antes de revisar toda
 - **Regreso.** Ante dos duraciones distintas sin una respuesta concluyente del cine, consulta `duraciones_publicadas`. Se calcula la vuelta con la mayor. Un pase sin duración puede aparecer en la cartelera pero queda fuera de una búsqueda con hora máxima de regreso.
 - **Lista vacía.** Para hoy se excluyen los pases comenzados y aquellos a los que ya no se llega. Para fechas futuras, comprueba si el cine ya ha publicado ese día. La falta de datos no demuestra un cierre.
 
+## Salas y aforo
+
+La ficha de cuatro cines Renoir ofrece información por sala cuando la publica el exhibidor. Multicines Béjar indica el número de salas y el equipamiento del edificio.
+
+También se ha comprobado el número total de salas de [Gorbeia](https://www.cinesgorbeia.com/informacion-y-contacto/), [Myrtea](https://www.neocine.es/cine/5/premium-myrtea), [Aragonia](https://aragonia.es/ocio/cines-aragonia/), [Imaginalia](https://www.imaginalia-albacete.com/local/cine-yelmo-albacete/), [Kinépolis Alicante](https://empresas.kinepolis.es/cines/kinepolis-alicante/) y [Plaza Loranca 2](https://www.plazaloranca2.com/tienda/cines-loranca). Las seis referencias incluyen el enlace y la fecha de comprobación. Se descartan si cambia la identidad de la sede o si han pasado más de 90 días sin revisión.
+
+En `get_cinema`, `instalaciones.numero_salas` y `aforo_total` describen el edificio. Para identificar la sala de un pase concreto usa el campo `sala` de esa sesión. La ficha del edificio por sí sola no acredita que el pase sea accesible o se proyecte en un formato específico.
+
 ## Cuándo se actualizan los datos
 
 La programación se actualiza al consultar. Los horarios de los exhibidores y de la segunda guía se reutilizan durante 15 o 30 minutos según la fuente. El proveedor general puede adelantar o retrasar sus propias actualizaciones. Si el proveedor limita el acceso, CINES respeta la pausa y muestra un aviso cuando el contraste queda incompleto.
@@ -37,9 +45,9 @@ La programación se actualiza al consultar. Los horarios de los exhibidores y de
 | Datos | CLI y MCP local | MCP público |
 | --- | --- | --- |
 | Tarifas actualizadas por consulta | Hasta 24 horas | Hasta 1 hora |
-| Instalaciones | Hasta 30 días | Hasta 24 horas |
+| Instalaciones consultadas en directo | Hasta 30 días | Hasta 24 horas |
 
-En [Neocine Premium Myrtea](https://www.neocine.es/cine/5/premium-myrtea) la tarifa es una referencia fechada. Por las [condiciones del sitio](https://www.neocine.es/w/35/aviso-legal) no se descarga la página en cada consulta. Pasados 30 días, se conserva el enlace y se deja el precio sin confirmar hasta la siguiente revisión.
+Las tarifas de [Myrtea](https://www.neocine.es/cine/5/premium-myrtea) y [Axion Córdoba](https://cordoba.cinesaxion.com/index?pag=promociones) caducan a los 30 días. Hasta la siguiente revisión se conserva el enlace y se indica que el precio está sin confirmar. Por las condiciones de [Neocine](https://www.neocine.es/w/35/aviso-legal) y [Axion](https://cordoba.cinesaxion.com/index?pag=aviso-legal), CINES evita descargar sus páginas automáticamente. Para las sesiones de esos recintos contrasta las guías y enlaza la cartelera oficial.
 
 Los cambios de operador, las equivalencias de recintos y las verificaciones puntuales de duración o idioma se revisan aparte. CINES vuelve a comprobar la identidad de la película o del pase antes de usarlos. Las comprobaciones puntuales no crean sesiones.
 

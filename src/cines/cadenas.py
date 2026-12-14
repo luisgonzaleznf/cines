@@ -1,6 +1,8 @@
 """Enlaces de consulta de sedes contrastadas, sin acceder a la red."""
 
+import json
 from hashlib import sha256
+from importlib.resources import files
 
 from .coincidencias import key
 
@@ -139,6 +141,37 @@ _SITES = {
 
 def _address(postcode: str, address: str) -> str:
     return sha256(f"{postcode}|{key(address)}".encode()).hexdigest()[:16]
+
+
+_BUILDINGS = json.loads(files("cines").joinpath("datos/edificios.json").read_bytes())
+
+
+def building(row: dict, day: str) -> dict | None:
+    """El número total de salas no indica en cuál se proyecta una película."""
+    cid = row.get("id")
+    site = _BUILDINGS["sedes"].get(str(cid))
+    if (
+        type(cid) is not int
+        or row.get("recinto_id") != f"cc-{cid}"
+        or not site
+        or not all(
+            isinstance(row.get(k), str)
+            for k in ("nombre", "localidad_nombre", "codigo_postal", "direccion")
+        )
+        or key(row["nombre"]) != key(site["nombre"])
+        or key(row["localidad_nombre"]) != key(site["localidad"])
+        or _address(row["codigo_postal"], row["direccion"]) != site["huella"]
+    ):
+        return None
+    if not site["comprobado_en"][:10] <= day <= _BUILDINGS["hasta"]:
+        return {"fuente": site["url"]}
+    return {
+        "numero_salas": site["numero_salas"],
+        "fuente": site["url"],
+        "tipo_fuente": site["fuente"],
+        "comprobado_en": site["comprobado_en"],
+        **({"aforo_total": site["aforo_total"]} if "aforo_total" in site else {}),
+    }
 
 
 def enriquecer(row: dict) -> dict:

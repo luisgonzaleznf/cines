@@ -284,6 +284,28 @@ class CrossCheckTests(unittest.TestCase):
             (film["title"], film["version"], film["minutes"]), ("Dune: Parte Tres", "Preestreno", 150)
         )
 
+    def test_axion_requires_a_replacement_and_warns_about_the_original(self):
+        venue = dict(
+            SITE,
+            id=706,
+            nombre="Cines Axion Cordoba",
+            fuente_pases="https://tucine.app/cine/1968-cines-axion-cordoba/",
+        )
+        for count in (8, 9, 10, 11):
+            with self.subTest(count=count):
+                rows = Rows([show(str(i), cinema_id=706) for i in range(10)])
+                refs = [guide(str(i if i < 9 else i + 1), cinema_id=706) for i in range(count)]
+                for r in refs:
+                    r.update(source_url=venue["fuente_pases"])
+                contraste.merge(rows, refs, venue, DAY)
+                titles = {r["title"] for r in rows}
+                self.assertEqual("9" in titles, count != 10)
+                if count == 10:
+                    self.assertIn("9 19:00", rows.notices[0])
+                    replacement = next(r for r in rows if r["title"] == "10")
+                    self.assertTrue(replacement["unverified"])
+                    self.assertFalse(replacement["url"])
+
     def test_limited_preference_never_suppresses_for_an_incomplete_guide(self):
         venue = dict(SITE, id=2626342)
 

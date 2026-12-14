@@ -2,6 +2,23 @@
   "checked": "2026-12-14",
   "until": "2027-01-13",
   "sites": {
+    "17097802": {
+      "name": "Golem Yamaguchi",
+      "city": "Pamplona",
+      "source": "https://www.golem.es/golem/golem-yamaguchi",
+      "films": {
+        "11667": {"title": "Hermanas", "minutes": 110, "source": "https://www.golem.es/golem/pelicula/hermanas"},
+        "11672": {"title": "Primavera", "minutes": 110, "source": "https://www.golem.es/golem/pelicula/Primavera"}
+      }
+    },
+    "706": {
+      "name": "Cines Axion Cordoba",
+      "city": "Córdoba",
+      "source": "https://cordoba.cinesaxion.com/index?pag=cartelera",
+      "films": {
+        "8132758581866812": {"title": "Spider-Man: Brand New Day", "minutes": 154, "source": "https://cordoba.cinesaxion.com/index?pag=ficha&evento=1529"}
+      }
+    },
     "674": {
       "name": "Cines Gorbeia Zinemak",
       "city": "Etxabarri Ibiña",

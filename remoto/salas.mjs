@@ -1,7 +1,7 @@
 // Solo se interpretan las secciones de taquilla identificadas en cada web.
 // Un cambio de estructura deja el importe sin confirmar. Nunca se presupone que es cero.
 import { data, key } from "./consulta.mjs";
-import { check, page } from "./fuentes.mjs";
+import { check, digest, page } from "./fuentes.mjs";
 import { visible } from "./exhibidores.mjs";
 
 import { source as extraSource, parse as extraPrice, extraUrls } from "./tarifas_extra.mjs";
@@ -181,7 +181,8 @@ export async function prices(q, cinemas, cached, notices) {
         return {
           ...item,
           euros_no_festivo: saved.week[(new Date(q.date).getUTCDay() + 6) % 7],
-          euros_festivo: saved.holiday,
+          ...(saved.holiday != null && { euros_festivo: saved.holiday }),
+          ...saved.extra,
           comprobado_en: saved.checked,
           condiciones: saved.note,
         };
@@ -250,7 +251,32 @@ export function parseFacility(html) {
     fuente: bejar + "contact",
   };
 }
-export async function facilities(c, cached, notices) {
+async function building(c, date) {
+  const site = data.buildings.sedes[c.id];
+  if (
+    !site ||
+    !Number.isSafeInteger(c.id) ||
+    c.recinto_id !== "cc-" + c.id ||
+    ![c.nombre, c.localidad_nombre, c.codigo_postal, c.direccion].every((v) => typeof v === "string") ||
+    key(c.nombre) !== key(site.nombre) ||
+    key(c.localidad_nombre) !== key(site.localidad) ||
+    (await digest(c.codigo_postal + "|" + key(c.direccion))) !== site.huella
+  )
+    return {};
+  const value = { fuente_salas: site.url };
+  if (date >= site.comprobado_en.slice(0, 10) && date <= data.buildings.hasta) {
+    value.instalaciones = {
+      numero_salas: site.numero_salas,
+      fuente: site.url,
+      tipo_fuente: site.fuente,
+      comprobado_en: site.comprobado_en,
+      ...(site.aforo_total && { aforo_total: site.aforo_total }),
+    };
+  }
+  return value;
+}
+
+export async function facilities(c, cached, notices, date) {
   const info = venue(c);
   const value = {};
   try {
@@ -263,6 +289,8 @@ export async function facilities(c, cached, notices) {
         ...parseFacility(await page(bejar + "contact")),
         comprobado_en: new Date().toISOString(),
       }));
+    } else {
+      Object.assign(value, await building(c, date));
     }
   } catch {
     notices.push("No se pudo actualizar la información de instalaciones del cine.");

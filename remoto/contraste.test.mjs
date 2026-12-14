@@ -33,6 +33,32 @@ const main = (extra = {}) => ({
   ...extra,
 });
 const ref = (extra = {}) => main({ date, source: url, checked: "2026-12-14T00:00:00Z", ...extra });
+test("Axion conserva el pase de la otra guía salvo sustitución única y avisa de ambas horas", () => {
+  const site = {
+    id: 706,
+    nombre: "Cines Axion Cordoba",
+    fuente_pases: "https://tucine.app/cine/1968-cines-axion-cordoba/",
+  };
+  for (const n of [8, 9, 10, 11]) {
+    const rows = Array.from({ length: 10 }, (_, i) => main({ id: 706, title: String(i) }));
+    const guide = Array.from({ length: n }, (_, i) =>
+      ref({ id: 706, source: site.fuente_pases, title: String(i < 9 ? i : i + 1) }),
+    );
+    const notices = [];
+    mergeGuide(rows, guide, site, date, notices);
+    assert.equal(
+      rows.some((r) => r.title === "9"),
+      n !== 10,
+    );
+    if (n === 10) {
+      assert.match(notices[0], /9 19:00/);
+      const replacement = rows.find((r) => r.title === "10");
+      assert.ok(replacement.unverified);
+      assert.ok(!replacement.ticket);
+    }
+  }
+});
+
 function parallel() {
   const rows = [
     main({ hour: "22:00", film: 7, minutes: 95, room: "4", version: "VOSE" }),

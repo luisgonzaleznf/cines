@@ -421,12 +421,16 @@ def run(args):
             if "sesiones_publicadas" in data:
                 print("Sesiones publicadas", data["sesiones_publicadas"])
             if info := data.get("instalaciones"):
+                features = ", ".join(info.get("equipamiento", []))
                 print(
                     "Salas",
                     info.get("numero_salas", "sin confirmar"),
-                    "·",
-                    ", ".join(info.get("equipamiento", [])),
+                    *(["·", features] if features else []),
                 )
+                if info.get("aforo_total"):
+                    print("  Aforo total", info["aforo_total"], "plazas")
+                if info.get("tipo_fuente") and info.get("comprobado_en"):
+                    print(" ", info["tipo_fuente"], "·", info["comprobado_en"][:10])
             for room in data.get("salas", []):
                 print(f"Sala {room['numero']} · {room['aforo']} plazas · {room['sonido']}")
                 print("  Movilidad reducida", room["movilidad_reducida"])

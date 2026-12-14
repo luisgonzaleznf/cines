@@ -23,7 +23,6 @@ import { reconcileLengths } from "./metrajes.mjs";
 import { independientes } from "./independientes.mjs";
 import { norte } from "./norte.mjs";
 import { autor } from "./autor.mjs";
-import { axion } from "./axion.mjs";
 import { diarias } from "./diarias.mjs";
 import { infantes } from "./infantes.mjs";
 import { verdi } from "./verdi.mjs";
@@ -165,7 +164,6 @@ export async function consult(q, store) {
       [verdi, "Verdi Madrid"],
       [infantes, "Cines 7 Infantes"],
       [autor, "Cartelera del exhibidor"],
-      [axion, "Cines Axion Córdoba"],
       [diarias, "Programación oficial"],
       [independientes, "Programación del recinto"],
       [norte, "Multicines Norte"],
@@ -202,7 +200,7 @@ export async function consult(q, store) {
     const versions = [...new Set(available.map((s) => s.version).filter(Boolean))].sort();
     if (versions.length) out.versiones_publicadas = versions;
     if (confirmed) out.sesiones_publicadas = new Set(available.map((x) => screeningKey(x, x.hour))).size;
-    return { ...out, ...(await facilities(cinemas[0], cached, notices)) };
+    return { ...out, ...(await facilities(cinemas[0], cached, notices, q.date)) };
   }
   if (!q.ida && !q.vuelta && !q.modo && q.name !== "get_ticket_link")
     notices.push("Sin desplazamiento. Indica ida y vuelta en minutos si las conoces.");
