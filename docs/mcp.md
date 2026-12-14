@@ -1,30 +1,46 @@
-# CINES MCP · 0.5.2
+# CINES MCP
 
-El programa `cines mcp` habla MCP por entrada y salida estándar. El cliente lo inicia al necesitarlo. Funciona con el mismo perfil que la CLI. No hace falta abrir un puerto ni dejar una terminal abierta.
+## Conectar un agente a Cloudflare
 
-Para agentes que consultan servicios web, incluido Instinct, está disponible el [MCP remoto de lectura](remoto.md). Sus tres herramientas funcionan sin ejecutar CINES en tu ordenador. Las instrucciones y las once herramientas de esta página corresponden al servidor local.
+Usa `cines` como nombre del servidor y `https://cines-mcp.papertok-mugar123.workers.dev/mcp` como URL de **Streamable HTTP**. Es la opción por defecto para los agentes. El [servicio de lectura](remoto.md) funciona sin instalar CINES y sin mantener el equipo encendido. Ofrece [nueve herramientas públicas](remoto.md#herramientas). Las dos exclusivas del equipo son `get_watchlist` y `create_alert` porque dependen de la lista local de Letterboxd. Para horarios de agenda y trayectos, el agente aporta [solo la disponibilidad y los minutos de viaje](remoto.md#cobertura-y-privacidad), con permiso. Evita enviar direcciones particulares, credenciales o detalles de eventos.
 
-## Conectar un cliente
-
-Instala CINES una vez con `uv tool install git+https://github.com/mugar123/cines`. Si ya está instalado, usa `uv tool upgrade cines` y vuelve a iniciar el cliente. Comprueba la versión con `cines --version`. Si ya habías registrado el servidor con la ruta de uv, conserva esa configuración.
-
-Para [Codex](https://developers.openai.com/codex/mcp/), registra el servidor y comprueba la ruta con estas órdenes.
+Para [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli), usa lo siguiente en macOS, Linux o PowerShell.
 
 ```sh
-codex mcp add cines -- "$(command -v cines)" mcp
+codex mcp add cines --url https://cines-mcp.papertok-mugar123.workers.dev/mcp
 codex mcp get cines
 ```
 
-En [Claude Code](https://code.claude.com/docs/en/mcp), este ejemplo lo habilita para tu usuario en todos tus proyectos. Omite `--scope user` para limitarlo al proyecto local.
+En [Claude Code](https://code.claude.com/docs/en/mcp), este registro sirve para todos tus proyectos. Omite `--scope user` para limitarlo al proyecto local.
 
 ```sh
-claude mcp add --transport stdio --scope user cines -- "$(command -v cines)" mcp
+claude mcp add --transport http --scope user cines https://cines-mcp.papertok-mugar123.workers.dev/mcp
 claude mcp get cines
 ```
 
-Para desvincularlo, usa `codex mcp remove cines` o `claude mcp remove cines --scope user`. Si habías programado una alerta, esta es independiente. Puedes pausarla con `cines avisos pausar`.
+Abre una sesión nueva y pide «Consulta CINES y dime qué sesiones hay mañana en Sevilla después de las 19:00. Incluye los avisos». Comprueba que el cliente muestra `http` o `streamable_http` y la URL anterior. Si el agente solo puede abrir enlaces web, usa [las consultas HTTPS](remoto.md#probar-con-instinct).
 
-En Windows usa [las órdenes de PowerShell](windows.md) para pasar a cada cliente la ruta absoluta de `cines.exe`.
+## Cambiar una conexión existente
+
+Comprueba la conexión con `codex mcp get cines` o `claude mcp get cines`. Si apunta a la URL de arriba, ya está lista. Si ejecuta `cines mcp`, guarda la configuración local que quieras conservar.
+
+- En Codex, la orden `codex mcp add cines --url …` actualiza la entrada llamada `cines`.
+- En Claude Code, si `cines` ya existe en tu ámbito de usuario y quieres sustituirlo, ejecuta `claude mcp remove cines --scope user` antes de añadir la URL. Si pertenece a otro ámbito, revisa su configuración en ese ámbito. Una entrada con el mismo nombre en el proyecto puede tener prioridad.
+
+Para desvincular el registro de usuario, usa `codex mcp remove cines` o `claude mcp remove cines --scope user`. Quitar el registro no borra el perfil ni pausa los avisos del equipo.
+
+## Servidor local opcional
+
+Para usar Letterboxd, calendarios, rutas y avisos, instala la CLI con `uv tool install git+https://github.com/mugar123/cines`. Si ya está instalada, actualízala con `uv tool upgrade cines`. `cines mcp --url` imprime la dirección pública sin conectarse a la red. `cines mcp` conserva el transporte local por entrada y salida estándar.
+
+Registra el servidor local con el nombre `cines-local`. Si mantienes ambos, pide al agente que use `cines` para consultas públicas y `cines-local` cuando necesite tu perfil. En macOS o Linux, elige la orden de tu cliente.
+
+```sh
+codex mcp add cines-local -- "$(command -v cines)" mcp
+claude mcp add --transport stdio --scope user cines-local -- "$(command -v cines)" mcp
+```
+
+En [Windows](windows.md#consultar-el-cine-y-enlazar-un-agente) usa la ruta de `cines.exe`. El cliente inicia el proceso local cuando lo necesita. No hace falta abrir un puerto.
 
 ### Prueba sin servicios externos
 
@@ -52,7 +68,7 @@ El agente puede llamar a `plan_movie` con estos argumentos.
 
 Con los datos ficticios solo encaja el pase de Salas Mirador de las **20:30**. Saldrías a las 20:15, la película terminaría sobre las 22:33 y volverías a las 22:53. El cálculo incluye 15 minutos de anuncios y tráileres.
 
-## Las 11 herramientas
+## Las 11 herramientas locales
 
 Las entradas y las respuestas están en español. Las diez primeras herramientas son de lectura. Solo `create_alert` puede cambiar la programación de avisos del equipo.
 
@@ -97,7 +113,7 @@ Cuando la consulta incluye las dos fichas de Van Dyck en Salamanca, CINES contra
 
 - [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) aporta la cartelera. `get_releases` solo puede descubrir estrenos etiquetados con pases anunciados dentro del radio y las fechas. `solo_proximos` requiere una fecha de estreno posterior al día local de la consulta. Una preventa puede figurar antes del estreno.
 - `get_cinema` consulta aforo, sonido e información de movilidad reducida por sala en [Princesa](https://www.cinesrenoir.com/cine/cines-princesa/salas/), [Renoir Retiro](https://www.cinesrenoir.com/cine/renoir-retiro/salas/), [Renoir Plaza de España](https://www.cinesrenoir.com/cine/renoir-plaza-de-espana/salas/) y [Renoir Floridablanca](https://www.cinesrenoir.com/cine/renoir-floridablanca/salas/). Es necesario confirmar qué sala corresponde a cada pase.
-- `get_prices` consulta las tarifas de [Renoir Madrid](https://www.cinesrenoir.com/precios/madrid/), [Renoir Barcelona](https://www.cinesrenoir.com/precios/barcelona/) y [Verdi Madrid](https://madrid.cines-verdi.com/precios). Ordena por tarifa no festiva. Muestra también la alternativa para festivos y las condiciones. Si no se conoce el precio o cambia el formato de la web, omite el importe. El precio final lo determina la taquilla.
+- `get_prices` admite [trece sedes](../README.md#cobertura-y-privacidad), incluidas [Renoir Madrid](https://www.cinesrenoir.com/precios/madrid/), [Renoir Barcelona](https://www.cinesrenoir.com/precios/barcelona/) y [Verdi Madrid](https://madrid.cines-verdi.com/precios). Ordena por tarifa no festiva. Muestra las condiciones y la tarifa de festivos cuando se publica. Si no se conoce el precio o cambia el formato de la web, omite el importe. El precio final lo determina la taquilla.
 - `get_ticket_link` devuelve `disponible`, `varias_sesiones`, `sin_enlace` o `sin_sesiones`. Solo incluye `entrada` en el primer caso. Los enlaces pueden ser de afiliación.
 - Los conectores de exhibidores comparten con la CLI una caché SQLite con caducidad de 30 minutos para pases, 24 horas para tarifas y 30 días para instalaciones. El cliente de CarteleraCines.es conserva en memoria hasta doce respuestas de consultas públicas durante 30 segundos, sin escribirlas en disco. No almacena respuestas de Google ni la lista privada en esa caché. Si la fuente limita las solicitudes, deja pasar un tiempo antes de reintentar.
 

@@ -147,6 +147,13 @@
     "retirada": true,
     "fuente": "https://www.eldiario.es/madrid/somos/chamberi/cierran-cines-chamberi-adios-conde-duque_1_9165471.html"
   },
+  "654": {
+    "nombre": "Abella Cines",
+    "localidad": "Lugo",
+    "huella": "9528f837f89f5230",
+    "retirada": true,
+    "fuente": "https://www.elprogreso.es/articulo/lugo/historia-cine-lugo-salas-desaparecidas/202411291612031795090.html"
+  },
   "655": {
     "nombre": "Aragó Cinema",
     "localidad": "Valencia",
@@ -173,8 +180,8 @@
     "localidad": "Murcia",
     "huella": "cc6bfe6cb6fa20fd",
     "actual": "Neocine Premium Myrtea",
-    "fuente": "https://www.neocine.es/cine/5/hd-digital-myrtea--el-tiro---murcia-/lang/es",
-    "url_cartelera": "https://www.neocine.es/cine/5/hd-digital-myrtea--el-tiro---murcia-/lang/es"
+    "fuente": "https://www.neocine.es/cine/5/premium-myrtea",
+    "url_cartelera": "https://www.neocine.es/cine/5/premium-myrtea"
   },
   "33193": {
     "nombre": "Ocine El Vendrell 3D",
@@ -268,6 +275,14 @@
     "huella": "a5d0c18d54770f62",
     "retirada": true,
     "fuente": "https://rtvc.es/el-cine-de-el-muelle-en-gran-canaria-cerrara-sus-puertas-el-1-de-mayo/"
+  },
+  "2626342": {
+    "nombre": "Cinesa Plaza Loranca 2",
+    "localidad": "Fuenlabrada",
+    "huella": "3f98be398ac8e84b",
+    "actual": "Cinesa LUXE Plaza Loranca 2",
+    "fuente": "https://www.plazaloranca2.com/tienda/cines-loranca",
+    "url_cartelera": "https://www.cinesa.es/cines/plaza-loranca-2/"
   },
   "16675317": {
     "nombre": "Aribau Multicines",

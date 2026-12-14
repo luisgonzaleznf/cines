@@ -2,6 +2,8 @@
 
 from textwrap import wrap
 
+MCP_URL = "https://cines-mcp.papertok-mugar123.workers.dev/mcp"
+
 HELP = """CINES · Cartelera y horarios de cine en España
 
 Uso
@@ -61,12 +63,13 @@ Preferencias e integraciones
   config       Guarda tu ubicación habitual y el radio de búsqueda.
   calendario   Conecta Google Calendar para usar --calendar.
   catalogo     Consulta y revisa propuestas de recintos.
-  mcp          Inicia el servidor para Codex, Claude Code y otros clientes MCP.
+  mcp          Conecta tu agente a Cloudflare o inicia el servidor local.
 
   cines config set ciudad Málaga
   cines config set radio 5
   cines calendario estado
   cines catalogo listar
+  cines mcp --url          Dirección pública para agentes, sin clave.
   cines mcp --demo
 
 Fechas y salida
@@ -230,20 +233,34 @@ los avisos. Al borrar el historial volverás a ver coincidencias anteriores.
 Ejemplos
   cines avisos previsualizar --hora 10:00 --estrenos
   cines avisos activar --hora 10:00 --silencio 22:00-08:00 --estrenos""",
-    "mcp": """Ofrece 11 herramientas a través de la entrada y salida estándar.
+    "mcp": f"""Conecta un agente a CINES.
+
+Opción por defecto para agentes · Cloudflare
+  {MCP_URL}
+
+Pega esta URL en el cliente MCP con transporte HTTP. Funciona con el
+ordenador apagado y ofrece nueve herramientas de lectura. Para planificar,
+tu agente puede enviar minutos de viaje y franjas ocupadas con permiso.
+Evita enviar cuentas, credenciales, direcciones o detalles de eventos.
+Para agentes que solo abren enlaces, consulta la guía de Instinct.
+  https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md
 
 Uso
-  cines mcp
-  cines mcp --demo
+  cines mcp --url          Imprime solo la URL pública. No abre la red.
+  cines mcp                Inicia el MCP local por entrada y salida estándar.
+  cines mcp --demo         Inicia el MCP local con datos ficticios.
 
-El cliente inicia el servidor y utiliza el perfil de la terminal. Con --demo
-las consultas usan cines ficticios de Madrid y se bloquea el alta de avisos.
+Registro público desde la terminal con CINES instalado
+  codex mcp add cines --url "$(cines mcp --url)"
+  claude mcp add --transport http --scope user cines "$(cines mcp --url)"
 
-Registro en un cliente con cines en el PATH
-  codex mcp add cines -- cines mcp
-  claude mcp add --transport stdio --scope user cines -- cines mcp
+Servidor local opcional · 11 herramientas
+  codex mcp add cines-local -- cines mcp
+  claude mcp add --transport stdio --scope user cines-local -- cines mcp
 
-Si el cliente no encuentra cines, indica la ruta completa del ejecutable.""",
+Usa cines-local si necesitas tu perfil, Letterboxd, agenda, rutas o avisos.
+Si el cliente no encuentra cines, indica la ruta completa del ejecutable.
+Con --demo se bloquea el alta de avisos.""",
 }
 
 _NOTES = {

@@ -96,7 +96,44 @@ _SITES = {
         _YELMO + "las-palmas/yelmo-cines-premium-alisios",
     ),
     174: ("Cine Yelmo Ocimax", "Gijón", "5a6f264e4dbc4edf", _YELMO + "asturias/ocimax-gijon"),
-    217: ("Cine Yelmo Premium Lagoh", "Sevilla", "89567401d609ac4d", _YELMO + "sevilla/-premium-lagoh"),
+    217: (
+        "Cine Yelmo Premium Lagoh",
+        "Sevilla",
+        "89567401d609ac4d",
+        "https://cineyelmo.com/es?cinema=cinepolis-premium-lagoh",
+    ),
+    188: (
+        "Cine Yelmo Imaginalia",
+        "Albacete",
+        "918c6fca15e2ba90",
+        "https://cineyelmo.com/es?cinema=imaginalia-albacete",
+    ),
+    2625614: ("Cinesa Las Rosas", "Madrid", "6ba7b1ded75a79bc", _CINESA + "las-rosas/"),
+    16988765: (
+        "Ocine Quadernillos",
+        "Alcalá de Henares",
+        "fefcb13ca2014e5f",
+        "https://ocinequadernillos.es/cartellera",
+    ),
+    16746220: (
+        "Numax",
+        "Santiago de Compostela",
+        "9a8aa6d0020752b4",
+        "https://www.numax.org/cinema?locale=es",
+    ),
+    689: (
+        "Cines Cristal",
+        "Lugo",
+        "e55c368cd52e5fbc",
+        "https://www.cristalcines.com/peliculas/cartelera",
+    ),
+    16940461: ("Cines 7 infantes", "Logroño", "6a6899cad32de656", "https://www.cines7infantes.com/"),
+    706: (
+        "Cines Axion Cordoba",
+        "Córdoba",
+        "e9e4da65dd4a8f2c",
+        "https://cordoba.cinesaxion.com/index?pag=cartelera",
+    ),
 }
 
 

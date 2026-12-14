@@ -2,12 +2,18 @@
 
 [![CI](https://github.com/mugar123/cines/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mugar123/cines/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
-[![MCP local](https://img.shields.io/badge/MCP_local-11_herramientas-2f6b55.svg)](docs/mcp.md)
-[![MCP público](https://img.shields.io/badge/MCP_público-3_herramientas-28618c.svg)](docs/remoto.md)
+[![MCP en Cloudflare](https://img.shields.io/badge/MCP-Cloudflare-F48120.svg)](docs/remoto.md)
+[![MCP local](https://img.shields.io/badge/MCP_local-11_herramientas-2f6b55.svg)](docs/mcp.md#servidor-local-opcional)
 
-Busca cines y sesiones en España desde la terminal. Dile a qué hora puedes salir y cuándo tienes que volver. CINES calcula qué películas te da tiempo a ver, incluidos los trayectos y los tráileres.
+Busca cines y sesiones en España desde tu agente o la terminal. Dile a qué hora puedes salir y cuándo tienes que volver. CINES calcula qué películas te da tiempo a ver, incluidos los trayectos y los tráileres.
 
-Las consultas devuelven JSON por defecto. Añade `--text` para leer el horario en pantalla. También puedes usar CINES desde [Instinct y otros agentes web](#instinct-y-otros-agentes-web) sin instalar nada o conectar el [MCP local a Codex y Claude Code](#codex-y-claude-code).
+**Para agentes, la conexión por defecto es Cloudflare.** Añade `cines` con transporte MCP Streamable HTTP. Es de solo lectura y funciona con tu ordenador apagado. No necesitas instalar la CLI, abrir una cuenta ni dar una clave.
+
+```text
+https://cines-mcp.papertok-mugar123.workers.dev/mcp
+```
+
+[Conectar un agente](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines) · [Codex y Claude Code](#codex-y-claude-code) · [Instinct y otros agentes web](#instinct-y-otros-agentes-web) · [Instalar la CLI](#instalación) · [MCP local opcional](docs/mcp.md#servidor-local-opcional)
 
 > **Proyecto independiente.** Los horarios proceden de [CarteleraCines.es](https://www.carteleracines.es/), de las webs de los cines y de [Tu Cine](https://tucine.app/). Los exhibidores pueden cambiar la programación. Comprueba el pase y el precio en la taquilla antes de salir.
 
@@ -20,6 +26,8 @@ Las consultas devuelven JSON por defecto. Añade `--text` para leer el horario e
 - **Abrir la taquilla.** Obtén el enlace del pase exacto y completa la compra en la web del cine.
 
 ## Instalación
+
+La terminal devuelve JSON por defecto. Añade `--text` para leer los resultados en pantalla.
 
 Necesitas [uv](https://docs.astral.sh/uv/) y Git. Puedes instalar CINES en macOS, Linux y [Windows](docs/windows.md) con la misma orden, sin cuenta de GitHub. uv puede gestionar Python 3.12 o posterior.
 
@@ -74,6 +82,7 @@ Solo encaja una sesión. Este es el detalle que muestra la terminal.
 | `cines letterboxd` · `cines config` | Vinculación de la exportación y preferencias locales. |
 | `cines calendario` · `cines avisos` | Conexión con el calendario y gestión de avisos diarios. |
 | `cines catalogo listar` | Propuestas de recintos de Castilla y León para revisar. |
+| `cines mcp --url` | Imprime la URL de Cloudflare para conectar un agente. |
 | `cines mcp` | Servidor MCP por entrada y salida estándar. |
 
 Usa `cines help COMANDO` para abrir la guía de un comando. Por ejemplo, `cines help search` y `cines search --help` muestran las mismas opciones. También puedes usar los alias de las consultas.
@@ -176,42 +185,42 @@ cines watch Madrid "La odisea" -d tomorrow --vose --interval 10m
 
 ## Instinct y otros agentes web
 
-El [servicio público de CINES](https://cines-mcp.papertok-mugar123.workers.dev/) funciona con el ordenador apagado. Para probarlo, envía este mensaje a tu agente.
+Para Instinct o un agente que pueda abrir páginas web, copia este mensaje en el chat.
 
-> Consulta el MCP de CINES en https://cines-mcp.papertok-mugar123.workers.dev/mcp por POST. Usa `buscar_sesiones` para ver qué ponen en Salamanca hoy a partir de las 19:00. Dime el cine, la hora y si hay avisos de cobertura.
+> Cuando te pregunte por cine en España, usa las URL de https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md y comprueba la fecha, la fuente y los avisos. Busca sesiones de mañana en Madrid a partir de las 19:00 y agrúpalas por cine.
 
-Si tu agente solo puede abrir enlaces web, dale la [misma consulta en JSON](https://cines-mcp.papertok-mugar123.workers.dev/v1/sesiones?ciudad=Salamanca&fecha=hoy&desde=19:00). Puedes comprobar que la respuesta identifica `servidor` como `cines` y muestra la versión.
+Puedes probar [esa misma consulta](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana&desde=19:00) o abrir la [ficha de CINES](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines). En un cliente con conectores MCP, añade la URL de Cloudflare por HTTP sin autenticación.
 
 | Conexión | Qué puedes hacer |
 |---|---|
-| [MCP público](docs/remoto.md) | Consultar cines, buscar sesiones y planificar con los minutos de trayecto que indiques. No requiere cuenta ni clave. |
-| [MCP local](docs/mcp.md) | Usar las 11 herramientas y las integraciones que hayas configurado en el equipo que ejecuta CINES. |
+| [Cloudflare](docs/remoto.md) | Nueve herramientas para buscar cines, sesiones y estrenos, ver fichas, comparar precios y pases, planificar y localizar la taquilla. |
+| [Servidor local](docs/mcp.md) | Las mismas nueve y dos funciones ligadas a Letterboxd, consultar pendientes y crear avisos diarios. |
 
-El servicio público solo acepta municipios y filtros de cartelera. Tu perfil de Letterboxd, tu calendario y tus avisos permanecen en la instalación local. Los pases publicados no garantizan que queden butacas.
+En Cloudflare, el agente puede aportar minutos de viaje y franjas ocupadas con tu permiso. Las integraciones directas de CINES con Google Calendar y Google Routes usan tu configuración local. No compartas credenciales, tu dirección ni el contenido de tu calendario. Los pases publicados no garantizan que queden butacas.
 
 ## Codex y Claude Code
 
-Instala CINES una vez y registra el servidor en el cliente que uses. En macOS y Linux puedes copiar el bloque correspondiente. En [PowerShell](docs/windows.md#consultar-el-cine-y-enlazar-un-agente), usa `(Get-Command cines.exe).Source` para obtener la ruta.
+Usa el bloque de tu agente en macOS, Linux o Windows. Si ya hay un servidor llamado `cines`, comprueba el transporte con `mcp get` y sigue la [guía de cambio a Cloudflare](docs/mcp.md#cambiar-una-conexión-existente).
 
 **Codex**
 
 ```sh
-codex mcp add cines -- "$(command -v cines)" mcp
+codex mcp add cines --url https://cines-mcp.papertok-mugar123.workers.dev/mcp
 codex mcp get cines
 ```
 
 **Claude Code** para todos los proyectos de tu usuario
 
 ```sh
-claude mcp add --transport stdio --scope user cines -- "$(command -v cines)" mcp
+claude mcp add --transport http --scope user cines https://cines-mcp.papertok-mugar123.workers.dev/mcp
 claude mcp get cines
 ```
 
-Reinicia el cliente y pídele algo como esto.
+Abre una sesión nueva y prueba esta petición.
 
-> Busca una película de mis pendientes para mañana en Madrid, en VOSE y a menos de cinco kilómetros. Salgo a las 19:00 y tengo que volver antes de las 23:30. Cuenta 15 minutos de ida y 20 de vuelta.
+> Busca una película para mañana en Madrid, en VOSE y a menos de cinco kilómetros del centro. Puedo salir a las 19:00 y tengo que volver antes de las 23:30. Cuenta 15 minutos de ida y 20 de vuelta. Dime si falta algún dato.
 
-Las [11 herramientas MCP](docs/mcp.md) utilizan el mismo perfil que la terminal. Diez son de lectura. `create_alert` requiere confirmación expresa para instalar un aviso diario. El agente puede comparar planes y obtener enlaces de taquilla. No puede elegir archivos de tu equipo, crear citas ni comprar entradas. Para probar con cines ficticios, registra `cines mcp --demo`.
+Si ya usas la CLI, `cines mcp --url` imprime la dirección del servicio. Para leer tus pendientes, consultar tu agenda o programar avisos, configura [`cines-local`](docs/mcp.md#servidor-local-opcional). Sus 11 herramientas usan el perfil del equipo. Las consultas a Cloudflare no acceden a él.
 
 ## Salida y errores
 
@@ -245,15 +254,15 @@ Una consulta sin coincidencias puede terminar correctamente. Revisa `avisos` par
 
 La disponibilidad depende de los cines y de cuándo publican su programación. Puede haber una ficha sin horarios para la fecha elegida. Para comprobar un recinto, usa `cines cinemas` y consulta su enlace oficial con `cines cinema`. La [guía de cobertura](docs/cobertura.md) detalla las fuentes y sus limitaciones.
 
-La fuente general devuelve hasta 50 cines cercanos. Una consulta de horarios abarca hasta seis localidades. En [Multicines Béjar](https://www.multicinesbejar.com/) y [Broadway Valladolid](https://cbroadway.net/broadway.html) se vuelve a consultar la web del cine cuando han pasado 30 minutos desde la última lectura. Las tarifas se revisan a las 24 horas y las instalaciones a los 30 días.
+La fuente general devuelve hasta 50 cines cercanos. Una consulta de horarios abarca hasta seis localidades. En [Multicines Béjar](https://www.multicinesbejar.com/) y [Broadway Valladolid](https://cbroadway.net/broadway.html) se vuelve a consultar la web del cine cuando han pasado 30 minutos desde la última lectura. La CLI conserva las tarifas hasta 24 horas y las instalaciones hasta 30 días. En Cloudflare esos periodos son de una hora y un día, respectivamente.
 
 En Salamanca, `cinemas` conserva las dos fichas de Van Dyck. Si ambas están en la búsqueda y [el cine](https://salamanca.cinesvandyck.com/cartelera) confirma un único pase compatible, CINES lo cuenta una vez antes de aplicar el límite. Los pases exclusivos se mantienen. Si falta confirmación, las coincidencias dudosas se muestran por separado con un aviso.
 
 [OCINE Tormes](https://ocinetormes.es/cartellera), en Santa Marta de Tormes, es un recinto distinto. Puedes encontrarlo también con su nombre anterior, `Van Dyck Tormes`. CINES consulta la programación de [OCINE Tormes](https://tucine.app/cine/1893-ocine-tormes/) y [OCINE Premium Gran Vía de Vigo](https://tucine.app/cine/754-ocine-premium-gran-via/) en Tu Cine. La [guía del catálogo](docs/recintos.md) explica cómo se revisan cambios de nombre, reaperturas y cierres.
 
-Hay tarifas orientativas para siete sedes de Renoir, Verdi, Béjar y Broadway, detalles por sala para cuatro cines Renoir e información del edificio en Béjar. Los [enlaces de las cadenas](docs/cadenas.md) permiten comprobar la programación en la web del exhibidor.
+Hay fuentes de tarifas para 13 sedes, incluidas Renoir, Verdi Madrid, Béjar, Broadway, Myrtea, Golem Yamaguchi, Axion Córdoba, NUMAX, Cristal y 7 Infantes. Hay detalles por sala para cuatro cines Renoir e información del edificio en Béjar. Los [enlaces de las cadenas](docs/cadenas.md) permiten comprobar la programación en la web del exhibidor.
 
-[CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) recibe la ubicación de búsqueda, el radio, las localidades, la fecha y, cuando corresponda, el título solicitado. La lista completa de pendientes y tus franjas ocupadas se procesan localmente. El agente recibe los resultados de las herramientas que utiliza.
+[CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) recibe la ubicación de búsqueda, el radio, las localidades, la fecha y, cuando corresponda, el título solicitado. La lista de pendientes se procesa en el equipo. Si usas franjas ocupadas con Cloudflare, el Worker las utiliza para filtrar los pases de esa petición sin enviarlas al proveedor. El agente recibe los resultados de las herramientas que utiliza.
 
 La configuración puede incluir la ubicación, la ruta de exportación y las equivalencias de títulos. Se guarda en `~/Library/Application Support/cines` en macOS, `$XDG_CONFIG_HOME/cines` o `~/.config/cines` en Linux y `%LOCALAPPDATA%\cines` en Windows. `CINES_HOME` permite elegir otra carpeta.
 

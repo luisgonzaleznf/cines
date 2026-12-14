@@ -150,7 +150,8 @@ export async function siteShows(site, q, cached, notices) {
   const source = site.fuente_pases || site.url_cartelera;
   const rows = await cached(`pases-${site.id}-${q.date}`, 1800, async () => {
     const html = await page(source);
-    return (guide ? parseGuide : parseBejar)(html, site, q);
+    const checked = new Date().toISOString();
+    return (guide ? parseGuide : parseBejar)(html, site, q).map((r) => ({ ...r, checked }));
   });
   const result = [],
     details = new Map();
@@ -160,9 +161,7 @@ export async function siteShows(site, q, cached, notices) {
   for (const raw of rows) {
     const known = guide && data.titles[raw.slug];
     const item =
-      known && [key(known.original), key(known.title)].includes(key(raw.title))
-        ? { ...raw, ...known }
-        : raw;
+      known && [key(known.original), key(known.title)].includes(key(raw.title)) ? { ...raw, ...known } : raw;
     if (!passes(q, item)) continue;
     const slug = item.slug;
     if (!details.has(slug)) {

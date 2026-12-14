@@ -1,7 +1,23 @@
 // Consultas acotadas a fuentes públicas. Los filtros de usuario se aplican después.
 import { data, distance, isObject, key, townFor, Unavailable } from "./consulta.mjs";
 
+import { extraUrls } from "./tarifas_extra.mjs";
+
 const MCP = "https://www.carteleracines.es/mcp_server.php";
+const extraPages = new Set([
+  ...extraUrls,
+  "https://www.multicinesbejar.com/precios",
+  "https://www.multicinesbejar.com/contact",
+  "https://cbroadway.net/broadway.html",
+  "https://madrid.cines-verdi.com/precios",
+  "https://madrid.cines-verdi.com/la-bola-negra",
+  "https://madrid.cines-verdi.com/dune-parte-tres",
+  "https://www.cinesrenoir.com/precios/madrid/",
+  "https://www.cinesrenoir.com/precios/barcelona/",
+  ...["cines-princesa", "renoir-plaza-de-espana", "renoir-retiro", "renoir-floridablanca"].map(
+    (slug) => "https://www.cinesrenoir.com/cine/" + slug + "/salas/",
+  ),
+]);
 const UA = `CINES/${data.version} (+https://github.com/mugar123/cines)`;
 const utf8 = new TextEncoder();
 const background = new Map();
@@ -116,6 +132,7 @@ async function read(url, body) {
 
 export function page(url) {
   const valid =
+    extraPages.has(url) ||
     data.venues.some((v) => v.fuente_pases === url) ||
     /^https:\/\/www\.multicinesbejar\.com\/(?:pelicula\/[a-z0-9-]{1,180})?$/.test(url) ||
     /^https:\/\/salamanca\.cinesvandyck\.com\/[a-z0-9-]{1,120}$/.test(url) ||
@@ -146,6 +163,11 @@ async function rpc(name, args) {
 export async function digest(value) {
   const hash = await crypto.subtle.digest("SHA-256", utf8.encode(value));
   return [...new Uint8Array(hash).slice(0, 8)].map((n) => n.toString(16).padStart(2, "0")).join("");
+}
+
+// El título puede proceder de una conversación. No se usa como clave de caché.
+export function movieDetails(title) {
+  return rpc("get_movie_details", { pelicula: title });
 }
 
 export async function normalize(row) {
@@ -210,9 +232,9 @@ export async function directory(q, cached, notices) {
     }
   }
   let rows;
-  const radius = radio <= 10 ? 10 : 25;
+  const radius = radio <= 10 ? 10 : radio <= 25 ? 25 : radio;
   try {
-    rows = await cached(`cines-${town.ine}-${radius}`, 3600, async () => {
+    const readDirectory = async () => {
       const result = await rpc("find_nearby_cines", {
         lat: town.lat,
         lng: town.lng,
@@ -246,7 +268,11 @@ export async function directory(q, cached, notices) {
         clean.push(await normalize(row));
       }
       return clean;
-    });
+    };
+    rows =
+      q.coords || radio > 25
+        ? await readDirectory()
+        : await cached("cines-" + town.ine + "-" + radius, 3600, readDirectory);
   } catch {
     if (!nearby.size)
       throw new Unavailable("El directorio no responde. Vuelve a intentarlo en unos minutos.");
@@ -277,7 +303,7 @@ export async function directory(q, cached, notices) {
   return [...nearby.values()].sort((a, b) => a.distancia_km - b.distancia_km);
 }
 
-export function parseShows(batch, city, date) {
+export function parseShows(batch, city, date, through = date) {
   check(isObject(batch) && key(batch.localidad?.nombre) === key(city) && Array.isArray(batch.peliculas));
   const result = [];
   for (const movie of batch.peliculas) {
@@ -297,13 +323,25 @@ export function parseShows(batch, city, date) {
       check(Number.isSafeInteger(venue?.id) && Array.isArray(venue.sesiones));
       for (const s of venue.sesiones) {
         if (
-          s?.fecha !== date ||
+          !/^\d{4}-\d\d-\d\d$/.test(s?.fecha) ||
+          s.fecha < date ||
+          s.fecha > through ||
           (s.id_cine && s.id_cine !== venue.id) ||
           !/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(s.hora)
         )
           continue;
         const row = { ...item, id: venue.id, hour: s.hora.slice(0, 5), version: text(s.version, 120) };
-        if ([17103630, 17103631].includes(venue.id)) row.ticket = text(s.urlticket, 1024);
+        if (through !== date) row.date = s.fecha;
+        if (typeof s.sala === "string" && text(s.sala, 32)) row.room = text(s.sala, 32);
+        if (Number.isSafeInteger(s.sala) && s.sala > 0) row.room = String(s.sala);
+        if (
+          typeof s.urlticket === "string" &&
+          s.urlticket.length <= 2048 &&
+          /^https:\/\/www\.carteleracines\.es\/tickets\/click\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\/?$/.test(
+            s.urlticket,
+          )
+        )
+          row.ticket = s.urlticket;
         result.push(row);
       }
     }
@@ -311,13 +349,15 @@ export function parseShows(batch, city, date) {
   return result;
 }
 
-export function cityShows(city, date, cached) {
-  return cached(`sesiones-${city}-${date}`, 900, async () => {
+export function cityShows(city, date, cached, releases = false, through = date) {
+  const label = (releases ? "estrenos-" + through + "-" : "sesiones-") + city + "-" + date;
+  return cached(label, 900, async () => {
     const batch = await rpc("get_cartelera_localidad", {
       localidad: city,
       fecha_inicio: date,
-      fecha_fin: date,
+      fecha_fin: through,
+      ...(releases ? { solo_estrenos: true } : {}),
     });
-    return parseShows(batch, city, date);
+    return parseShows(batch, city, date, through);
   });
 }

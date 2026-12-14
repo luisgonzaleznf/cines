@@ -96,7 +96,7 @@ def _fetch(url: str, weekday: int) -> tuple[float, float, str] | None:
 
 
 def compare(cinemas: list[dict], day: str, demo: bool = False) -> list[dict]:
-    from . import programacion, recintos, registro
+    from . import programacion, recintos, registro, tarifas_extra
 
     weekday = date.fromisoformat(day).weekday()
     pages = {}
@@ -109,7 +109,7 @@ def compare(cinemas: list[dict], day: str, demo: bool = False) -> list[dict]:
             price["recinto_id"] = cinema["recinto_id"]
         site = recintos.site_of(cinema) if not demo else None
         local = programacion.site_prices(site, day) if site else None
-        url = _SOURCES.get((key(city), cid))
+        url = _SOURCES.get((key(city), cid)) or tarifas_extra.source(cinema)
         if demo:
             rate = 7.5 if cid == 2 else 8
             price.update(
@@ -128,24 +128,30 @@ def compare(cinemas: list[dict], day: str, demo: bool = False) -> list[dict]:
             price["fuente"] = url
             # Los fallos también se recuerdan, solo durante esta comparación.
             if url not in pages:
-                if cinema.get("recinto_id"):
 
-                    def read(url=url):
-                        if rate := _fetch(url, weekday):
-                            return rate
+                def read(url=url):
+                    if url not in _SOURCES.values():
+                        return tarifas_extra.parse(url, fetch_page(url, timeout=6, limit=512 << 10), day)
+                    rate = _fetch(url, weekday)
+                    if not rate:
                         raise ValueError("Tarifa sin confirmar")
+                    ordinary, holiday, conditions = rate
+                    return dict(euros_no_festivo=ordinary, euros_festivo=holiday, condiciones=conditions)
 
-                    try:
-                        pages[url], timestamps[url] = registro.cached(f"tarifa:{url}:{day}", 86400, read)
-                    except registro.Unavailable:
-                        pages[url] = None
-                else:
-                    pages[url] = _fetch(url, weekday)
+                try:
+                    if cinema.get("recinto_id"):
+                        pages[url], timestamps[url] = registro.cached(
+                            f"tarifa-v2:{url}:{day}", 86400, read
+                        )
+                    else:
+                        pages[url] = read()
+                except (registro.Unavailable, ValueError):
+                    pages[url] = None
             if url in timestamps:
                 price["comprobado_en"] = programacion.checked(timestamps[url])
             if pages[url] is None:
                 price["condiciones"] = "Sin dato. No se pudo consultar o validar la tarifa publicada."
             else:
-                price["euros_no_festivo"], price["euros_festivo"], price["condiciones"] = pages[url]
+                price.update(pages[url])
         result.append(price)
     return sorted(result, key=lambda p: p.get("euros_no_festivo", float("inf")))

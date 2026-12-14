@@ -142,6 +142,31 @@ class ChangedNames(unittest.TestCase):
             self.assertFalse(recintos.selected({"cine": "Cinesa"}, current))
         self.assertEqual(list(identidades.apply(both[:1], [])), [])
 
+    def test_abella_and_loranca_require_the_verified_address(self):
+        closed = dict(
+            id=654,
+            nombre="Abella Cines",
+            localidad_nombre="Lugo",
+            direccion="Rúa Orquidea,",
+            codigo_postal="27001",
+        )
+        luxe = dict(
+            id=2626342,
+            nombre="Cinesa Plaza Loranca 2",
+            localidad_nombre="Fuenlabrada",
+            direccion="Av. de Pablo Iglesias, 17",
+            codigo_postal="28942",
+        )
+        notices = []
+        rows = list(identidades.apply([closed, luxe], notices))
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(notices)
+        self.assertEqual(rows[0]["nombre"], "Cinesa LUXE Plaza Loranca 2")
+        self.assertEqual(rows[0]["url_cartelera"], "https://www.cinesa.es/cines/plaza-loranca-2/")
+        for row in (closed, luxe):
+            moved = dict(row, direccion="Otra dirección")
+            self.assertEqual(list(identidades.apply([moved], [])), [moved])
+
     def test_integrity(self):
         rules = identidades.rules()
         for ident, rule in rules.items():

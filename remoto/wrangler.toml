@@ -12,7 +12,7 @@ enabled = false
 [[ratelimits]]
 name = "LECTURAS"
 namespace_id = "135028241"
-simple = { limit = 60, period = 60 }
+simple = { limit = 120, period = 60 }
 
 [[ratelimits]]
 name = "CONSULTAS"

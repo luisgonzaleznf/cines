@@ -56,6 +56,19 @@ class TerminalTests(unittest.TestCase):
                     cli.parse(cmd, args)
         self.upstream.assert_not_called()
 
+    def test_mcp_recommends_cloudflare_without_reading_the_profile(self):
+        url = "https://cines-mcp.papertok-mugar123.workers.dev/mcp"
+        with patch("cines.cli.App", side_effect=AssertionError("app")):
+            self.assertEqual(self.invoke("mcp", "--url"), url + "\n")
+            text = self.invoke("mcp", "--help")
+            self.assertIn(url, text)
+            self.assertLess(text.index("--transport http"), text.index("--transport stdio"))
+            self.assertIn("codex mcp add cines --url", text)
+            self.assertIn("cines-local -- cines mcp", text)
+            for args in (("--url", "--demo"), ("--url", "otra"), ("--demo", "--url")):
+                self.invoke("mcp", *args, status=2)
+        self.upstream.assert_not_called()
+
     def test_command_help_has_no_side_effects(self):
         commands = cli.QUERIES | {"mcp", "config", "catalogo", "avisos", "letterboxd", "calendario"}
         with (

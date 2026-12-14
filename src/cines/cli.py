@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 from . import __version__, cartelera, catalogo
 from .app import App
-from .ayuda import HELP, guide, query_help
+from .ayuda import HELP, MCP_URL, guide, query_help
 from .catalogo import valid_time
 from .errors import UsageError, status
 
@@ -369,8 +369,11 @@ def run(args):
         print(__version__)
         return
     if cmd == "mcp":
+        if rest == ["--url"]:
+            print(MCP_URL)
+            return
         if rest not in ([], ["--demo"]):
-            raise UsageError("uso: cines mcp [--demo]")
+            raise UsageError("uso: cines mcp [--url | --demo]")
         from .servidor import serve
 
         return asyncio.run(serve(App(demo=bool(rest))))

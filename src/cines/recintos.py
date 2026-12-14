@@ -199,6 +199,11 @@ class Combined:
 
             if vandyck.applies(cinemas):
                 vandyck.reconcile(result, day)
+        if not releases and planes.key(city) == "madrid":
+            from .exhibidores import verdi
+
+            if verdi.applies(cinemas):
+                verdi.reconcile(result, day)
         return result
 
 

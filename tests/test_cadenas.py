@@ -117,13 +117,23 @@ class ChainLinks(unittest.TestCase):
         self.assertEqual(enriquecer(local), local)
 
     def test_fixed_links_and_mk2_homepage(self):
-        self.assertEqual(len(_SITES), 29)
-        self.assertEqual(len({url for *_, url in _SITES.values()}), 22)
+        self.assertEqual(len(_SITES), 36)
+        self.assertEqual(len({url for *_, url in _SITES.values()}), 29)
+        selectors = {
+            "Cine Yelmo Premium Lagoh": ("cineyelmo.com", "cinema=cinepolis-premium-lagoh"),
+            "Cine Yelmo Imaginalia": ("cineyelmo.com", "cinema=imaginalia-albacete"),
+            "Numax": ("www.numax.org", "locale=es"),
+            "Cines Axion Cordoba": ("cordoba.cinesaxion.com", "pag=cartelera"),
+        }
         for name, _, _, url in _SITES.values():
             with self.subTest(name=name):
                 target = urlsplit(url)
                 self.assertEqual(target.scheme, "https")
                 self.assertEqual(target.netloc, target.hostname)
-                self.assertFalse(target.query or target.fragment or "tickets" in target.path)
+                self.assertFalse(target.fragment or "tickets" in target.path)
+                if name in selectors:
+                    self.assertEqual((target.hostname, target.query), selectors[name])
+                else:
+                    self.assertFalse(target.query)
                 if name.startswith("mk2 Cinesur"):
                     self.assertEqual(url, "https://www.mk2cines.es/")

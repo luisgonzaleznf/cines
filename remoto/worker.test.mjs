@@ -53,12 +53,22 @@ test("MCP de lectura, sin cookies ni sesión obligatoria", async () => {
   const list = (await reply.json()).result.tools;
   assert.deepEqual(
     list.map((t) => t.name),
-    ["cines_cerca", "buscar_sesiones", "plan_movie"],
+    [
+      "cines_cerca",
+      "buscar_sesiones",
+      "get_movie",
+      "get_cinema",
+      "get_releases",
+      "plan_movie",
+      "compare_sessions",
+      "get_prices",
+      "get_ticket_link",
+    ],
   );
   for (const t of list) {
     assert.equal(t.annotations.readOnlyHint, true);
     assert.equal(t.inputSchema.additionalProperties, false);
-    for (const blocked of ["coords", "agenda", "perfil", "ocupado", "modo", "url", "api_key", "letterboxd"])
+    for (const blocked of ["perfil", "pendientes", "url", "api_key", "token", "letterboxd"])
       assert(!Object.hasOwn(t.inputSchema.properties, blocked));
   }
   assert.equal(
@@ -124,7 +134,7 @@ test("municipios, fechas, límites y zona horaria en Canarias y la Península", 
     { limite: 0 },
     { ida: 1.6 },
     { formato: "VIP" },
-    { radio: 26 },
+    { radio: 201 },
     { agenda: true },
   ])
     assert.throws(() => query(args), Invalid);

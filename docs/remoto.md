@@ -1,38 +1,52 @@
 # CINES para agentes web
 
-El [servidor público](https://cines-mcp.papertok-mugar123.workers.dev/) responde sin clave y sin conectar el ordenador en el que tengas instalada la CLI. Está alojado en Cloudflare Workers. Consulta la cartelera de España y permite indicar cuánto tardas en ir y volver.
+El [servidor de CINES en Cloudflare Workers](https://cines-mcp.papertok-mugar123.workers.dev/) es la conexión por defecto para agentes. Es de solo lectura, funciona sin clave y puede usarse con el ordenador apagado. Configura [Codex o Claude Code](mcp.md#conectar-un-agente-a-cloudflare) o pega la URL MCP en un cliente que admita Streamable HTTP. Si tienes la CLI, obtén la URL con `cines mcp --url`.
 
 | Transporte | Acceso |
 |---|---|
 | MCP Streamable HTTP | `POST https://cines-mcp.papertok-mugar123.workers.dev/mcp` |
-| Descubrimiento | [Información del servicio](https://cines-mcp.papertok-mugar123.workers.dev/) y [OpenAPI](https://cines-mcp.papertok-mugar123.workers.dev/openapi.json) |
-| HTTPS con JSON | [Cines](https://cines-mcp.papertok-mugar123.workers.dev/v1/cines?ciudad=Madrid), [sesiones](https://cines-mcp.papertok-mugar123.workers.dev/v1/sesiones?ciudad=Salamanca&desde=19:00) y [plan](https://cines-mcp.papertok-mugar123.workers.dev/v1/plan?ciudad=Sevilla&ida=15&vuelta=20&antelacion=10) |
+| Conexión y ejemplos | [Ficha web](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines) y [Markdown para agentes](https://cines-mcp.papertok-mugar123.workers.dev/developers/mcp/cines.md) |
+| Lectura por URL | [Catálogo para Instinct](https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md) y [OpenAPI](https://cines-mcp.papertok-mugar123.workers.dev/openapi.json) |
 
 ## Probar con Instinct
 
-Puedes pegar este mensaje en la conversación con el agente.
+Pega este mensaje en el chat de un agente que sepa abrir enlaces públicos.
 
-> Consulta el servidor MCP público de CINES en https://cines-mcp.papertok-mugar123.workers.dev/mcp. Usa `buscar_sesiones` con `ciudad` igual a Salamanca, `cine` igual a OCINE Tormes y `fecha` igual a hoy. Indica el total, agrupa las horas por película e incluye los avisos. Comprueba que `servidor` sea `cines`. Si solo puedes leer páginas web, consulta https://cines-mcp.papertok-mugar123.workers.dev/v1/sesiones?ciudad=Salamanca&cine=OCINE%20Tormes&fecha=hoy&limite=50
+> Cuando te pregunte por cine en España, consulta las URL de https://cines-mcp.papertok-mugar123.workers.dev/developers/instinct.md y comprueba que la respuesta indica que el servidor es cines. Dime qué ponen mañana en Madrid después de las 19:00. Agrupa las sesiones por cine e incluye los avisos.
 
-Cada consulta funciona por separado. Que un agente pueda consultar el servicio no implica que lo guarde de forma permanente ni que vaya a enviar avisos.
+Si tu agente necesita una URL directa, usa [la cartelera de Madrid](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana&desde=19:00). Poder leer una URL no implica que la conexión se guarde entre conversaciones.
 
 ## Herramientas
 
-| Herramienta | Ruta GET | Parámetros |
-|---|---|---|
-| `cines_cerca` | `/v1/cines` | `ciudad` y, opcionalmente, `radio` y `cine`. |
-| `buscar_sesiones` | `/v1/sesiones` | Los anteriores más fecha, título, formatos, horas, trayectos y paginación. |
-| `plan_movie` | `/v1/plan` | Los mismos que la búsqueda. Recomienda el primer pase compatible de la página. |
+El mismo contrato genera el catálogo, la documentación y los parámetros de OpenAPI. Las tres vías usan una sola validación y el mismo cálculo. La estructura de las rutas sigue el patrón de [Reforma Digital](https://reforma-digital.es/developers/mcp/renfe).
 
-- **Lugar.** Indica un municipio español. Si es ambiguo, añade la provincia tras una coma. El radio va de 0,1 a 25 km y vale 10 km por defecto. Las distancias parten de la referencia municipal.
+- Un cliente MCP usa `POST /mcp` o `POST /mcp/cines`. Se admiten las revisiones `2025-03-26`, `2025-06-18` y `2025-11-25` sin cookies ni sesiones persistentes.
+- Un lector web usa `GET /mcp/cines/{herramienta}` y recibe como texto el JSON de la herramienta. Cada nombre de la tabla abre una consulta real.
+- Una aplicación puede usar la ruta GET de la segunda columna para obtener `application/json`. Si solicita JSON en `/` obtiene la descripción del servicio. En el navegador verá la ficha de conexión.
+
+| Herramienta | Ruta GET | Qué devuelve |
+|---|---|---|
+| [`cines_cerca`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/cines_cerca?ciudad=Sevilla&radio=4) | `/v1/cines` | Cines, identificadores, enlaces y distancia. |
+| [`buscar_sesiones`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/buscar_sesiones?ciudad=Madrid&fecha=manana) | `/v1/sesiones` | Pases, versiones y total antes de paginar. |
+| [`get_movie`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/get_movie?pelicula=La%20bola%20negra) | `/v1/pelicula` | Ficha general por título, con año o identificador opcional. |
+| [`get_cinema`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/get_cinema?ciudad=Madrid&cine=Renoir%20Retiro) | `/v1/cine` | Una sede por nombre o identificador, con instalaciones si están publicadas. |
+| [`get_prices`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/get_prices?ciudad=Madrid&cine=Renoir&fecha=manana) | `/v1/precios` | Tarifas orientativas de adulto, condiciones y fuentes. La ausencia de importe significa que no se pudo confirmar. |
+| [`get_releases`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/get_releases?ciudad=Valencia&dias=3) | `/v1/estrenos` | Estrenos con pases en el intervalo solicitado. |
+| [`plan_movie`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/plan_movie?ciudad=Bilbao&fecha=manana&ida=15&vuelta=15&antes_de=23:30) | `/v1/plan` | Recomendación y alternativas según horarios, preferencias y trayecto. |
+| [`compare_sessions`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/compare_sessions?ciudad=Madrid&fecha=manana&criterio=inicio) | `/v1/comparar` | Diferencias frente a la primera sesión de la página. |
+| [`get_ticket_link`](https://cines-mcp.papertok-mugar123.workers.dev/mcp/cines/get_ticket_link?ciudad=Madrid&pelicula=La%20bola%20negra&fecha=manana) | `/v1/entrada` | Enlace del proveedor solo si el pase es único y tiene venta identificada. |
+
+## Filtros
+
+- **Lugar.** Indica un municipio español. Si es ambiguo, añade la provincia tras una coma. El radio debe ser positivo y de hasta 200 km. El valor inicial es 10 km. Se consultan hasta seis localidades. La distancia parte de la referencia municipal. La ficha de película no requiere ubicación.
 - **Fecha y horario.** `fecha` admite `hoy`, `mañana` o una fecha ISO dentro de los 14 días que empiezan hoy. `desde` y `hasta` acotan la hora de inicio en formato `HH:MM`. Se omiten los pases ya comenzados y aquellos para los que ya es tarde para salir. Se usa la hora local de la Península o de Canarias.
 - **Selección.** `pelicula` y `cine` aceptan texto. `formato` admite `VOSE`, `IMAX`, `4DX`, `Dolby`, `3D` y `doblada`. Las etiquetas separadas por comas se exigen juntas.
 - **Planificación.** `ida` y `vuelta` indican minutos de viaje, entre 0 y 600 por trayecto. `antelacion` y `margen` van de 0 a 180 minutos. El margen para publicidad y tráileres vale 15 por defecto. `antes_de` fija la hora máxima de regreso en formato `HH:MM` o `YYYY-MM-DDTHH:MM`. Si falta la duración, CINES omite la hora de fin y excluye el pase cuando se exige una hora de regreso.
-- **Páginas.** `limite` vale 10 por defecto, con un máximo de 50. `inicio` indica cuántos resultados saltar. Consulta `total_encontrado`, `hay_mas` y `avisos` antes de resumir la respuesta.
+- **Páginas.** `limite` admite hasta 100 resultados. La búsqueda y comparación devuelven 10 por defecto, el plan devuelve 3 y los estrenos 20. `inicio` indica cuántos resultados saltar. Consulta `total_encontrado`, `hay_mas` y `avisos` antes de resumir la respuesta.
 
 ## Ejemplos reproducibles
 
-Los clientes MCP pueden llamar a `initialize`, enviar `notifications/initialized` y consultar `tools/list`. El servidor también acepta una petición de lectura directa sin identificador de sesión. La ruta `/mcp` requiere POST y devuelve HTTP 405 si se abre con GET.
+Los clientes MCP pueden llamar a `initialize`, enviar `notifications/initialized` y consultar `tools/list`. El servidor también acepta una petición de lectura directa sin identificador de sesión. Un navegador que pida HTML en `/mcp` recibe una redirección a la ficha. Un GET de transporte MCP devuelve 405 con `Allow: POST`.
 
 ```sh
 curl -sS 'https://cines-mcp.papertok-mugar123.workers.dev/mcp' \
@@ -51,11 +65,16 @@ Si un cliente de Python recibe HTTP 403 con el [error 1010 de Cloudflare](https:
 
 ## Cobertura y privacidad
 
-La aplicación pública consulta CarteleraCines.es con la referencia del municipio, el radio, el nombre de la localidad y la fecha. Usa también las fichas públicas de Multicines Béjar, Van Dyck Salamanca y Tu Cine para las dos sedes de OCINE indicadas en la [guía del catálogo](recintos.md). Puede consultar fichas de películas para completar la duración. La primera consulta de Salamanca puede tardar varios segundos mientras se comprueban las dos fichas del centro.
+CarteleraCines.es aporta fichas y sesiones. El servidor también contrasta datos concretos con [los exhibidores](recintos.md), entre ellos Multicines Béjar, Broadway, Van Dyck, Verdi Madrid y las dos sedes de OCINE con Tu Cine. Si la duración de la ficha general difiere de la anunciada para un pase, el plan se calcula con el dato de la sesión. Confirma la duración y la hora con el cine.
 
-Se conservan temporalmente datos públicos de las fuentes. El directorio caduca en una hora, los horarios en 15 o 30 minutos y las duraciones en 24 horas. La aplicación no guarda conversaciones ni crea perfiles. Cloudflare procesa la conexión y aplica límites de peticiones por IP. Si recibes HTTP 429, espera un minuto. Para evitar exponer información privada, no envíes credenciales ni datos personales, tampoco en los parámetros de una URL.
+Con autorización, el agente puede enviar mediante MCP una referencia pública en `coords` en lugar de `ciudad`. La búsqueda de cines transmite ese punto al proveedor. Las franjas ocupadas y las duraciones de viaje se usan en el Worker sin incluirlas en las peticiones a los cines. Estos cinco campos solo se aceptan por POST.
 
-Para Letterboxd, agendas, avisos, coordenadas, rutas automáticas, precios, instalaciones y enlaces de compra utiliza el [servidor local](mcp.md). El servicio público no reserva ni confirma butacas.
+- `agenda: true` requiere `ocupado`, por ejemplo `["18:00-19:00"]` o `[]` si el agente ha comprobado que estás libre. Omite títulos, asistentes y detalles.
+- `modo` admite `pie`, `coche` y `transporte`. Requiere `trayectos` calculados por el agente, por ejemplo `[{"cine_id":16988769,"ida":15,"vuelta":20}]`. Puedes añadir `hora` por pase. Para tiempos manuales envía solo `ida` y `vuelta`.
+
+La aplicación guarda temporalmente datos públicos. El directorio y las tarifas caducan en una hora, los horarios en 15 o 30 minutos y las instalaciones en 24 horas. Las peticiones y conversaciones no se guardan en la caché. Cloudflare procesa la conexión. Los límites por IP son 120 lecturas de control y 15 consultas de datos por minuto. Una red compartida puede alcanzar ese límite. Si recibes 429, espera el tiempo de `Retry-After`.
+
+En el [servidor local](mcp.md) puedes usar `get_watchlist`, `create_alert` y el filtro `pendientes` con tu exportación de Letterboxd. Para consultar directamente tus cuentas de Google desde CINES también necesitas el servidor local. El servicio público no reserva ni confirma butacas.
 
 ## Desarrollo
 

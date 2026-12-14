@@ -25,21 +25,27 @@ cines prices "Béjar" -d tomorrow --text
 
 Para explorar el JSON desde PowerShell, usa `$r = cines cinemas Bejar | ConvertFrom-Json` y `$r.cines`. Al convertir fechas ISO, PowerShell puede usar la zona del equipo. La salida original contiene el desfase horario del cine. Si Windows PowerShell clásico muestra mal las tildes al encadenar programas, utiliza PowerShell 7 o establece `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)` en esa sesión.
 
-Elige el cliente que utilices. Usa la ruta completa del ejecutable instalado. Ambas configuraciones utilizan entrada y salida estándar.
+Para conectar tu agente, la opción por defecto es [Cloudflare](remoto.md). Funciona sin instalar la CLI. Elige el bloque de tu cliente. Si ya habías añadido `cines`, revisa la [configuración existente](mcp.md#cambiar-una-conexión-existente) antes de cambiarla.
 
 ```powershell
-$exe = (Get-Command cines.exe).Source
-codex mcp add cines -- "$exe" mcp
+codex mcp add cines --url https://cines-mcp.papertok-mugar123.workers.dev/mcp
 codex mcp get cines
 ```
 
 ```powershell
-$exe = (Get-Command cines.exe).Source
-claude mcp add --transport stdio --scope user cines -- "$exe" mcp
+claude mcp add --transport http --scope user cines https://cines-mcp.papertok-mugar123.workers.dev/mcp
 claude mcp get cines
 ```
 
-Reinicia el cliente después de cambiar la configuración. Las [11 herramientas](mcp.md) comparten el perfil de la terminal. Puedes probarlas sin servicios externos añadiendo `--demo` después de `mcp` en el registro.
+Para las [11 herramientas locales](mcp.md#servidor-local-opcional), instala CINES, guarda la ruta y elige una de las dos últimas órdenes.
+
+```powershell
+$exe = (Get-Command cines.exe).Source
+codex mcp add cines-local -- "$exe" mcp
+claude mcp add --transport stdio --scope user cines-local -- "$exe" mcp
+```
+
+Abre una sesión nueva. El servidor local comparte el perfil de la terminal. Puedes probarlo sin servicios externos añadiendo `--demo` después de `mcp` en el registro local.
 
 ## Perfil y servicios opcionales
 
