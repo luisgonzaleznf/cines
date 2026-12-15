@@ -54,6 +54,7 @@ export function duration(value) {
   return n > 0 && n <= 1440 ? n : 0;
 }
 const part = (html, pattern) => visible(pattern.exec(html)?.[1]);
+const dayPanels = (html) => html.split('<div class="day-panel" data-day-panel="').slice(1);
 export function parseGuide(html, site, q, venue = graph(html)("MovieTheater")) {
   canonical(html, site.fuente_pases);
   check(
@@ -65,11 +66,13 @@ export function parseGuide(html, site, q, venue = graph(html)("MovieTheater")) {
       key(venue.address.addressLocality) === key(site.localidad_nombre) &&
       key(venue.address.streetAddress).includes(key(site.referencia_pases)),
   );
-  const pages = html.split(/<div class="day-panel" data-day-panel="/).slice(1);
+  const pages = dayPanels(html);
   const panels = pages.filter((p) => p.startsWith(q.date + '"'));
   check(pages.length && panels.length <= 1);
-  if (!panels.length) return [];
-  const panel = panels[0];
+  return panels.length ? guidePanel(panels[0], site, q) : [];
+}
+
+function guidePanel(panel, site, q) {
   const heading = part(panel, /<h3 class="day-panel__heading">([^<]+)<\/h3>/);
   check(heading.endsWith(q.date.split("-").reverse().join("/")));
   const rows = [];
@@ -101,6 +104,49 @@ export function parseGuide(html, site, q, venue = graph(html)("MovieTheater")) {
   }
   check(rows.length === (panel.match(/class="time-chip"/g) ?? []).length);
   return rows;
+}
+
+// Solo se calcula el último día si falta la jornada pedida. Los días vacíos
+// del selector no son pases. Se valida el último panel igual que el solicitado.
+export function guideBatch(html, rows, site, q) {
+  if (rows.length) return { rows };
+  const seen = new Set(),
+    start = q.cal.plus(-14),
+    end = q.cal.plus(90);
+  let last = "",
+    latest;
+  for (const panel of dayPanels(html)) {
+    const date = panel.slice(0, 10);
+    check(
+      panel[10] === '"' &&
+        !seen.has(date) &&
+        date >= start &&
+        date <= end &&
+        q.cal.local(date, "12:00") !== null,
+    );
+    seen.add(date);
+    if (!panel.includes('class="time-chip"')) continue;
+    if (date > last) {
+      last = date;
+      latest = panel;
+    }
+  }
+  if (!last || last >= q.date) return { rows };
+  check(guidePanel(latest, site, { ...q, date: last }).length);
+  return { rows, last };
+}
+
+export function noShowtimes(site, q, last) {
+  let info = `Tu Cine no muestra pases de ${site.nombre} el ${q.date}.`;
+  if (last && last < q.date) info += ` El último día con pases en esa guía es el ${last}.`;
+  info += " Puede que la programación esté incompleta.";
+  const target = key(q.pelicula);
+  const matches = Object.values(data.filmLabels?.[site.id] ?? {}).filter(
+    (f) => target && [key(f.title), key(f.title.split(":")[0])].includes(target),
+  );
+  if (matches.length === 1) return `${info} Comprueba «${matches[0].title}» en ${matches[0].source}`;
+  if (site.url_cartelera) return `${info} Consulta el cine en ${site.url_cartelera}`;
+  return `${info} Confirma la fecha con el cine. Guía de sesiones en ${site.fuente_pases}`;
 }
 
 const months = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
@@ -200,10 +246,11 @@ export function guideFilm(raw, id, date) {
 export async function siteShows(site, q, cached, notices) {
   const guide = site.adaptador === "tucine";
   const source = site.fuente_pases || site.url_cartelera;
-  const rows = await cached(`pases-${site.id}-${q.date}`, 1800, async () => {
+  const { rows, last } = await cached(`pases-${site.id}-${q.date}`, 1800, async () => {
     const html = await page(source);
     const checked = new Date().toISOString();
-    return (guide ? parseGuide : parseBejar)(html, site, q).map((r) => ({ ...r, checked }));
+    const rows = (guide ? parseGuide : parseBejar)(html, site, q).map((r) => ({ ...r, checked }));
+    return guide ? guideBatch(html, rows, site, q) : { rows };
   });
   const result = [],
     details = new Map();
@@ -245,14 +292,14 @@ export async function siteShows(site, q, cached, notices) {
     }
     result.push({ ...item, ...details.get(slug), id: site.id, source });
   }
-  if (guide)
+  if (guide && rows.length)
     notices.push(
       `Pases de ${site.nombre} según Tu Cine. Confirma la disponibilidad en ${site.url_cartelera}`,
     );
   if (!rows.length)
     notices.push(
       guide
-        ? `Tu Cine no muestra pases de ${site.nombre} el ${q.date}. Puede que la programación esté incompleta. ${site.url_cartelera}`
+        ? noShowtimes(site, q, last)
         : `Sin pases publicados para ${site.nombre} el ${q.date}. ${site.url_cartelera}`,
     );
   return result;

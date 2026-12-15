@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLE = "La última órbita"
+GO_FORMATS = "VOSE, IMAX, 4DX, Dolby, doblada o 3D"
+CURRENT_FORMATS = "VOSE, SUB ESP, IMAX, 4DX, Dolby, doblada o 3D"
 MCP_CASES = [
     ("cines_cerca", {"radio": 1}),
     ("buscar_sesiones", {"pelicula": TITLE, "desde": "20:00"}),
@@ -222,6 +224,12 @@ def compatible_schema(previous, current):
         if not isinstance(current, dict) or previous.keys() != current.keys():
             return False
         for key, old in previous.items():
+            if (
+                key == "description"
+                and old == f"Exigir todas las etiquetas separadas por coma. {GO_FORMATS}."
+            ):
+                if current[key] == old.replace(GO_FORMATS, CURRENT_FORMATS):
+                    continue
             # Las descripciones de las herramientas cambian al ampliar cobertura
             # y plataformas. Se siguen comparando esquemas y anotaciones.
             if key == "description" and previous.get("name") in {
@@ -253,6 +261,10 @@ def main():
     new = capture(args.candidate)
     bad = []
     for name, value in base.items():
+        # La lista de opciones del error añade un formato. El código de salida,
+        # el valor rechazado y todo el resto del mensaje deben seguir intactos.
+        if name.startswith("cli ") and value[0] and GO_FORMATS in value[2]:
+            value = (value[0], value[1], value[2].replace(GO_FORMATS, CURRENT_FORMATS))
         if name == "tools" and compatible_schema(value, new[name]):
             continue
         if new[name] != value:

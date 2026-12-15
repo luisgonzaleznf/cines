@@ -139,11 +139,11 @@ function occupied(raw, cal, date) {
     throw new Invalid("Intervalo ocupado no válido. Usa HH:MM-HH:MM o RFC3339/RFC3339.");
   return [a, b];
 }
-const formatsAllowed = new Set(["vose", "imax", "4dx", "dolby", "doblada", "3d"]);
+const formatsAllowed = new Set(["vose", "sub esp", "imax", "4dx", "dolby", "doblada", "3d"]);
 function labels(value) {
-  const tags = value ? value.split(",").map(key) : [];
+  const tags = value ? value.split(",").map((v) => key(v).replace(/^v o s e$/, "vose")) : [];
   if (tags.some((t) => !formatsAllowed.has(t)))
-    throw new Invalid("Formato desconocido. Usa VOSE, IMAX, 4DX, Dolby, 3D o doblada.");
+    throw new Invalid("Formato desconocido. Usa VOSE, SUB ESP, IMAX, 4DX, Dolby, 3D o doblada.");
   return tags;
 }
 export function validate(name, args, isGet = false, now = Date.now()) {
@@ -246,10 +246,16 @@ export function matchesCinema(row, filter) {
 
 function hasTags(version, tags) {
   if (!tags.length) return true;
-  const labels = key(version)
+  const normalized = key(version)
     .replace(/\bv o s e\b/g, "vose")
-    .replace(/\bdoblado\b/g, "doblada")
-    .split(" ");
+    .replace(/\bdoblado\b/g, "doblada");
+  const labels = normalized.split(" ");
+  // VOSE implica subtítulos en español. La implicación inversa no es válida.
+  if (
+    tags.includes("sub esp") &&
+    (labels.includes("vose") || /(?:^| )sub (?:esp|espanol)(?: |$)/.test(normalized))
+  )
+    labels.push("sub esp");
   return tags.every((t) => labels.includes(t));
 }
 export function passes(q, x) {

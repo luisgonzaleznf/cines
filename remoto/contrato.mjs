@@ -38,7 +38,10 @@ const pelicula = string("Título en español u original.", 512);
 const pelicula_id = id("Identificador de la película.");
 const cine_id = id("Identificador del cine en la zona solicitada.");
 const cines = ids("Identificadores de cines admitidos.");
-const formato = string("Exige todas las etiquetas. VOSE, IMAX, 4DX, Dolby, 3D o doblada.", 64);
+const formato = string(
+  "Combina con comas. VOSE, SUB ESP, IMAX, 4DX, Dolby, 3D o doblada. SUB ESP incluye VOSE y otros pases con subtítulos en español. Solo VOSE exige audio original.",
+  64,
+);
 const shows = {
   ...place,
   fecha,

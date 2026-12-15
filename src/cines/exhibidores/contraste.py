@@ -275,7 +275,7 @@ class Window:
         today = datetime.now(ZoneInfo("Europe/Madrid")).date()
         return tucine.Guide(site).schedule(today)
 
-    def reconcile(self, rows, cinemas, day):
+    def reconcile(self, rows, cinemas, day, film=""):
         official = {r["cinema_id"] for r in rows if r.get("source_url") and r["date"] == day}
         sites_to_read = [s for c in cinemas if c["id"] not in official and (s := identify(c))]
         seen = {r["cinema_id"] for r in rows}
@@ -310,4 +310,6 @@ class Window:
             if local:
                 merge(rows, local, site, day)
                 supplemented = True
+            else:
+                rows.notices.append(tucine.no_showtimes(site, day, film, items))
         return supplemented

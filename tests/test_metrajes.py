@@ -105,7 +105,8 @@ class EvidenceTest(unittest.TestCase):
             return row
 
         r = read()
-        self.assertEqual(r["version"], "VOSE · 2D")
+        self.assertEqual(r["version"], "SUB ESP · 2D")
+        self.assertNotIn("VOSE", r["version"])
         self.assertIn("version_source", r)
         for change in (
             {"guide_event": "1"},
@@ -121,6 +122,35 @@ class EvidenceTest(unittest.TestCase):
             primary, [r], dict(VENUE, fuente_pases="https://tucine.app/cine/13-imaginalia/"), DAY
         )
         self.assertEqual(primary[0]["version_source"], r["version_source"])
+
+    def test_subtitulos_de_yelmo_solo_en_el_evento_y_titulo_verificados(self):
+        labels = [
+            (188, "1161283", "20:45", "4-la-odisea", "La Odisea"),
+            (188, "1161272", "22:25", "3752-club-kid", "Club Kid"),
+            (
+                188,
+                "1161260",
+                "21:50",
+                "3876-los-juegos-del-hambre-amanecer-en-la-cosecha",
+                "Los Juegos del Hambre: Amanecer en la cosecha",
+            ),
+            (217, "1165020", "20:10", "4-la-odisea", "La Odisea"),
+            (217, "1164991", "20:30", "2026-dune-parte-tres", "Dune: Parte tres"),
+        ]
+        for cid, event, hour, slug, title in labels:
+            version = "SUB ESP · 2D" if cid == 188 else "SUB ESP · 2D PREM"
+            row = dict(
+                ROW, cinema_id=cid, title=title, hour=hour, version=version, slug=slug, guide_event=event
+            )
+            for change in ({"title": "Burundanga"}, {"version": "Español"}, {"date": "2026-12-16"}):
+                other = row | change
+                tucine.enrich(other, cid)
+                self.assertNotIn("version_source", other)
+            tucine.enrich(row, cid)
+            self.assertIn("https://cineyelmo.com/", row["version_source"])
+            self.assertEqual(row["version"], version)
+            self.assertTrue(planes.has_tags(row["version"], planes.check_format("SUB ESP")))
+            self.assertFalse(planes.has_tags(row["version"], planes.check_format("VOSE")))
 
     def test_axion_publishes_only_confirmed_rates_without_requesting_its_site(self):
         c = dict(id=706, nombre="Cines Axion Cordoba", localidad_nombre="Córdoba", distancia_km=1)

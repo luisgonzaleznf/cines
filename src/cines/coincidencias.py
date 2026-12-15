@@ -24,10 +24,12 @@ def check_format(value: str) -> list[str]:
     tags = []
     for part in value.split(","):
         tag = key(part)
-        if tag not in {"vose", "imax", "4dx", "dolby", "doblada", "3d"}:
+        if tag == "v o s e":
+            tag = "vose"
+        if tag not in {"vose", "sub esp", "imax", "4dx", "dolby", "doblada", "3d"}:
             raise UsageError(
                 f"formato no reconocido {dumps(part, ensure_ascii=False)}. "
-                "Usa VOSE, IMAX, 4DX, Dolby, doblada o 3D"
+                "Usa VOSE, SUB ESP, IMAX, 4DX, Dolby, doblada o 3D"
             )
         tags.append(tag)
     return tags
@@ -40,6 +42,11 @@ def has_tags(version: str, tags: list[str]) -> bool:
     words = set(label.split())
     if " v o s e " in f" {label} ":
         words.add("vose")
+    # Los subtítulos en español no acreditan el idioma de la pista de audio.
+    if "sub esp" in tags and (
+        "vose" in words or " sub esp " in f" {label} " or " sub espanol " in f" {label} "
+    ):
+        words.add("sub esp")
     if "doblado" in words:
         words.add("doblada")
     return words.issuperset(tags)

@@ -146,6 +146,28 @@ class CrossCheckTests(unittest.TestCase):
         self.assertTrue(rows[0]["unverified"])
         self.assertFalse(rows[0].get("url"))
 
+    def test_se_indica_hasta_cuando_hay_pases_sin_reutilizarlos(self):
+        day = "2026-12-22"
+        rows = Rows([])
+        with patch.object(registro, "cached", return_value=([{"date": DAY}], 1)):
+            self.assertFalse(contraste.Window().reconcile(rows, [VENUE], day, "Dune"))
+        self.assertEqual(rows, [])
+        self.assertEqual(len(rows.notices), 1)
+        note = rows.notices[0]
+        self.assertIn(f"Megarama Salamanca el {day}", note)
+        self.assertIn(f"último día con pases en esa guía es el {DAY}", note)
+        self.assertIn(URL, note)
+        self.assertNotIn("ocinetormes", note)
+
+    def test_un_hueco_no_recorta_el_calendario_ni_borra_la_fuente_principal(self):
+        rows = Rows([show()])
+        guide_days = [{"date": "2026-12-16"}, {"date": "2026-12-14"}]
+        with patch.object(registro, "cached", return_value=(guide_days, 1)):
+            self.assertFalse(contraste.Window().reconcile(rows, [VENUE], DAY))
+        self.assertEqual(rows, [show()])
+        self.assertIn("incompleta", rows.notices[-1])
+        self.assertNotIn("último día", rows.notices[-1])
+
     def test_wrong_date_venue_or_missing_guide(self):
         rows = Rows([show()])
         contraste.merge(
@@ -347,4 +369,6 @@ class CrossCheckTests(unittest.TestCase):
             window.reconcile(rows, [SITE], DAY)
         self.assertEqual(cache.call_count, 1)
         self.assertIn("guia:42:", cache.call_args.args[0])
-        self.assertEqual(len(rows.notices), 1)
+        self.assertEqual(len(rows.notices), 2)
+        self.assertIn("no muestra pases", rows.notices[0])
+        self.assertIn("Contraste parcial", rows.notices[1])

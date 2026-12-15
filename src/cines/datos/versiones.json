@@ -3,7 +3,7 @@
     "2026-dune-parte-tres": {
       "title": "Dune: Parte tres",
       "source": "https://ocinetormes.es/pelicula/10771",
-      "checked": "2026-12-14T20:32:52Z",
+      "checked": "2026-12-15T09:06:54Z",
       "labels": {
         "1167313": ["2026-12-15T19:00", "9", "2D"],
         "1167314": ["2026-12-15T19:15", "8", "VOSE · 2D"],
@@ -15,7 +15,10 @@
         "1208158": ["2026-12-19T22:00", "9", "2D"],
         "1211982": ["2026-12-20T16:00", "9", "2D"],
         "1211983": ["2026-12-20T19:00", "9", "2D"],
-        "1211984": ["2026-12-20T22:00", "9", "2D"]
+        "1211984": ["2026-12-20T22:00", "9", "2D"],
+        "1218207": ["2026-12-21T16:00", "9", "2D"],
+        "1218208": ["2026-12-21T19:00", "9", "2D"],
+        "1218209": ["2026-12-21T22:00", "9", "2D"]
       }
     }
   },
@@ -61,9 +64,51 @@
     "2026-dune-parte-tres": {
       "title": "Dune: Parte tres",
       "source": "https://cineyelmo.com/es?cinema=imaginalia-albacete",
-      "checked": "2026-12-14T15:06:54Z",
+      "checked": "2026-12-15T09:20:03Z",
       "labels": {
-        "1161257": ["2026-12-15T20:30", "", "VOSE · 2D", "SUB ESP · 2D"]
+        "1161257": ["2026-12-15T20:30", "", "SUB ESP · 2D", "SUB ESP · 2D"]
+      }
+    },
+    "3752-club-kid": {
+      "title": "Club Kid",
+      "source": "https://cineyelmo.com/es?cinema=imaginalia-albacete",
+      "checked": "2026-12-15T09:20:03Z",
+      "labels": {
+        "1161272": ["2026-12-15T22:25", "", "SUB ESP · 2D", "SUB ESP · 2D"]
+      }
+    },
+    "3876-los-juegos-del-hambre-amanecer-en-la-cosecha": {
+      "title": "Los Juegos del Hambre: Amanecer en la cosecha",
+      "source": "https://cineyelmo.com/es?cinema=imaginalia-albacete",
+      "checked": "2026-12-15T09:20:03Z",
+      "labels": {
+        "1161260": ["2026-12-15T21:50", "", "SUB ESP · 2D", "SUB ESP · 2D"]
+      }
+    },
+    "4-la-odisea": {
+      "title": "La Odisea",
+      "source": "https://cineyelmo.com/es?cinema=imaginalia-albacete",
+      "checked": "2026-12-15T09:20:03Z",
+      "labels": {
+        "1161283": ["2026-12-15T20:45", "", "SUB ESP · 2D", "SUB ESP · 2D"]
+      }
+    }
+  },
+  "217": {
+    "2026-dune-parte-tres": {
+      "title": "Dune: Parte tres",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-premium-lagoh",
+      "checked": "2026-12-15T09:18:28Z",
+      "labels": {
+        "1164991": ["2026-12-15T20:30", "", "SUB ESP · 2D PREM", "SUB ESP · 2D PREM"]
+      }
+    },
+    "4-la-odisea": {
+      "title": "La Odisea",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-premium-lagoh",
+      "checked": "2026-12-15T09:18:28Z",
+      "labels": {
+        "1165020": ["2026-12-15T20:10", "", "SUB ESP · 2D PREM", "SUB ESP · 2D PREM"]
       }
     }
   }

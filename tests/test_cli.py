@@ -117,6 +117,15 @@ class TerminalTests(unittest.TestCase):
             self.invoke("search", *scenario, "--arrive-early", "181", status=2)["code"], "usage"
         )
 
+    def test_subtitulos_incluyen_los_pases_vose_en_ambos_idiomas_de_la_cli(self):
+        phrase = ["Madrid", "--demo", "-d", "tomorrow"]
+        expected = json.loads(self.invoke("search", *phrase, "--vose"))
+        self.assertGreater(expected["total_encontrado"], 0)
+        for flag in ("--format", "--formato"):
+            result = json.loads(self.invoke("search", *phrase, flag, "SUB ESP"))
+            self.assertEqual(result["sesiones"], expected["sesiones"])
+        self.assertIn('cines search Sevilla --format "SUB ESP"', self.invoke("search", "--help"))
+
     def test_search_help_explains_positional_arguments_and_planning(self):
         text = self.invoke("search", "--help")
         self.assertIn('cines search [CIUDAD] ["PELÍCULA"]', text)

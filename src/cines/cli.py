@@ -119,7 +119,9 @@ def parser(cmd: str) -> Parser:
     p.add_argument("--antes-de", "--arrive-by", help="regreso máximo en HH:MM o YYYY-MM-DDTHH:MM")
     p.add_argument("--vose", action="store_true", help="exigir VOSE")
     p.add_argument(
-        "--formato", "--format", help="VOSE, IMAX, 4DX, Dolby, doblada o 3D. Combina con comas"
+        "--formato",
+        "--format",
+        help='VOSE, "SUB ESP", IMAX, 4DX, Dolby, doblada o 3D. Combina con comas',
     )
     p.add_argument(
         "--limite", "--limit", type=int, default=10, help="de 1 a 100 sesiones, 10 por defecto"

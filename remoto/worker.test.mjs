@@ -23,14 +23,16 @@ const query = (args = {}) => validate("buscar_sesiones", { ciudad: "Salamanca", 
 const site = data.venues.find((v) => v.id === 17103632);
 
 test("una sesión se puede buscar por su título en español o en inglés", async () => {
-  const cached = async () => [
-    {
-      slug: "3893-a-mouse-hunt-for-christmas",
-      title: "A Mouse Hunt for Christmas",
-      hour: "16:15",
-      version: "",
-    },
-  ];
+  const cached = async () => ({
+    rows: [
+      {
+        slug: "3893-a-mouse-hunt-for-christmas",
+        title: "A Mouse Hunt for Christmas",
+        hour: "16:15",
+        version: "",
+      },
+    ],
+  });
   for (const pelicula of ["Ratones al ataque", "A Mouse Hunt for Christmas"]) {
     const q = query({ pelicula });
     const items = await siteShows(site, q, cached, []);
@@ -266,6 +268,31 @@ test("valida la sede, el día y la hora visible de la guía", () => {
   assert.equal(parseGuide(page, site, query({ fecha: "mañana" })).length, 0);
 });
 
+test("el aviso para cada película se compone después de leer la misma jornada de la caché", async () => {
+  const movie = "https://ocinetormes.es/pelicula/10771";
+  const shared = Object.freeze({ rows: [], last: "2026-12-21" });
+  const keys = new Set();
+  const cached = async (k) => {
+    keys.add(k);
+    return shared;
+  };
+  for (const [pelicula, expected] of [
+    ["Dune", movie],
+    ["Dune: Parte tres", movie],
+    ["Dune II", site.url_cartelera],
+    ["du", site.url_cartelera],
+    [undefined, site.url_cartelera],
+  ]) {
+    const notes = [];
+    const ask = query({ fecha: "2026-12-22", ...(pelicula ? { pelicula } : {}) });
+    assert.deepEqual(await siteShows(site, ask, cached, notes), []);
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /el 2026-12-22/);
+    assert.match(notes[0], /último día con pases en esa guía es el 2026-12-21/);
+    assert.ok(notes[0].endsWith(expected), notes[0]);
+  }
+  assert.equal(keys.size, 1);
+});
 test("solo añade idioma y sala al pase con identificador y hora aún vigentes", async () => {
   const item = {
     slug: "2026-dune-parte-tres",
@@ -275,15 +302,15 @@ test("solo añade idioma y sala al pase con identificador y hora aún vigentes",
     hour: "19:15",
   };
   const q = query({ fecha: "2026-12-15", pelicula: "Dune", formato: "VOSE" });
-  const result = await siteShows(site, q, async () => [item], []);
+  const result = await siteShows(site, q, async () => ({ rows: [item] }), []);
   const [row] = sessions(q, result, [site], []).sesiones;
   assert.equal(row.version, "VOSE · 2D");
   assert.equal(row.sala, "8");
   assert.equal(row.fuente_sesion, site.fuente_pases);
   assert.equal(row.fuente_version, "https://ocinetormes.es/pelicula/10771");
-  assert.equal(row.version_comprobada_en, "2026-12-14T20:32:52Z");
+  assert.equal(row.version_comprobada_en, "2026-12-15T09:06:54Z");
   assert(!row.entrada && !item.version);
-  assert.deepEqual(await siteShows(site, q, async () => [], []), []);
+  assert.deepEqual(await siteShows(site, q, async () => ({ rows: [] }), []), []);
   for (const change of [
     { hour: "19:16" },
     { guide_event: "1167313" },
@@ -300,6 +327,12 @@ test("solo añade idioma y sala al pase con identificador y hora aún vigentes",
   const regular = guideFilm({ ...item, hour: "19:00", guide_event: "1167313" }, site.id, q.date);
   assert.equal(regular.version, "2D");
   assert.equal(regular.room, "9");
+  const latest = { ...item, hour: "16:00", guide_event: "1218207" };
+  const monday = guideFilm(latest, site.id, "2026-12-21");
+  assert.equal(monday.room, "9");
+  assert.equal(monday.version, "2D");
+  assert(!guideFilm(latest, site.id, "2026-12-22").version_source);
+  assert(!guideFilm({ ...latest, guide_event: "1218209" }, site.id, "2026-12-21").version_source);
 });
 test("no traslada al lunes los pases del martes", () => {
   const site = data.venues.find((v) => v.adaptador === "bejar");

@@ -97,6 +97,28 @@ def fingerprint(*values):
     return hashlib.sha256("|".join(key(str(v or "")) for v in values).encode()).hexdigest()[:16]
 
 
+def no_showtimes(site, day, film, rows):
+    """Acotar lo que falta en esta guía sin atribuir un cierre al cine."""
+    last = max((row["date"] for row in rows), default="")
+    info = f"Tu Cine no muestra pases de {site['nombre']} el {day}."
+    if last and last < day:
+        info += f" El último día con pases en esa guía es el {last}."
+    info += " Puede que la programación esté incompleta."
+    # La ficha ayuda a comprobar otros días, pero nunca acredita un pase por sí sola.
+    target = key(film or "")
+    matches = [
+        f
+        for f in LABELS.get(str(site.get("id")), {}).values()
+        if target and target in {key(f["title"]), key(f["title"].partition(":")[0])}
+    ]
+    if len(matches) == 1:
+        match = matches[0]
+        return f"{info} Comprueba «{match['title']}» en {match['source']}"
+    if site.get("url_cartelera"):
+        return f"{info} Consulta el cine en {site['url_cartelera']}"
+    return f"{info} Confirma la fecha con el cine. Guía de sesiones en {site['fuente_pases']}"
+
+
 def _label(row, venue):
     # La ficha del cine puede aclarar una versión que falta en la guía.
     # No genera sesiones. El ID, sede, obra, día y minuto deben seguir coincidiendo.

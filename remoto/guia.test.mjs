@@ -13,6 +13,9 @@ test("Instinct recibe instrucciones para no perder sesiones si cambia la cartele
   const markdown = await (await request("/developers/instinct.md")).text();
   assert.match(markdown, /Si cambia total_encontrado.*inicio=0/);
   assert.match(markdown, /sin_confirmar/);
+  assert.match(markdown, /formato=SUB%20ESP/);
+  assert.match(markdown, /SUB ESP por sí solo no confirma el audio original/);
+  assert.match(markdown, /No extrapoles horarios de otros días/);
 });
 test("la guía conserva los enlaces y los comandos sin JavaScript y carga el script con la política original", async () => {
   const page = await request(GUIDE);

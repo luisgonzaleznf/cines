@@ -104,9 +104,9 @@ def programmed(site, venue_id, day, film, notices):
     target = planes.key(film)
     selected = []
     details = {}
-    if getattr(connector, "NOTICE", None):
-        notices.append(connector.NOTICE)
     matches = [dict(raw) for raw in rows if raw["date"] == day]
+    if getattr(connector, "NOTICE", None) and (matches or site.get("adaptador") != "tucine"):
+        notices.append(connector.NOTICE)
     if hasattr(connector, "normalize"):
         for raw in matches:
             getattr(connector, "prepare", connector.normalize)(raw)
@@ -153,10 +153,9 @@ def programmed(site, venue_id, day, film, notices):
     if not selected:
         dates = {r["date"] for r in rows}
         if site.get("adaptador") == "tucine" and not matches:
-            notices.append(
-                f"Tu Cine no muestra pases de {site['nombre']} el {day}. "
-                f"Puede que la programación esté incompleta. {site['url_cartelera']}"
-            )
+            from .exhibidores import tucine
+
+            notices.append(tucine.no_showtimes(site, day, film, rows))
         elif site.get("adaptador") in {"filmoteca", "cineteca", "donostia"} and not matches:
             notices.append(
                 f"Sin proyecciones verificadas en {site['nombre']} para el {day}. {site['url_cartelera']}"

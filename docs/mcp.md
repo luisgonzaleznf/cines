@@ -68,6 +68,8 @@ El agente puede llamar a `plan_movie` con estos argumentos.
 
 Con los datos ficticios solo encaja el pase de Salas Mirador de las **20:30**. Saldrías a las 20:15, la película terminaría sobre las 22:33 y volverías a las 22:53. El cálculo incluye 15 minutos de anuncios y tráileres.
 
+Para buscar subtítulos en español, pide `"formato": "SUB ESP"`. El filtro incluye las sesiones VOSE. Si quieres que la película se proyecte en versión original con subtítulos en español, usa `"formato": "VOSE"`.
+
 ## Las 11 herramientas locales
 
 Las entradas y las respuestas están en español. Las diez primeras herramientas son de lectura. Solo `create_alert` puede cambiar la programación de avisos del equipo.

@@ -221,7 +221,7 @@ class Combined:
             if vandyck.applies(cinemas):
                 official = vandyck.reconcile(result, day, film) or official
         if not releases:
-            official = self.contrast.reconcile(result, cinemas, day) or official
+            official = self.contrast.reconcile(result, cinemas, day, film) or official
             metrajes.reconcile(result, cinemas, day)
         if failure and not official:
             raise failure

@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from cines import catalogo, identidades, recintos, registro
+from cines import catalogo, identidades, programacion, recintos, registro
 from cines.app import App
 from cines.errors import SchemaError
 from cines.exhibidores import tucine
@@ -105,7 +105,7 @@ class ChangedNames(unittest.TestCase):
             self.assertEqual(row["sala"], "8")
             self.assertEqual(row["fuente_sesion"], HOME)
             self.assertEqual(row["fuente_version"], "https://ocinetormes.es/pelicula/10771")
-            self.assertEqual(row["version_comprobada_en"], "2026-12-14T20:32:52Z")
+            self.assertEqual(row["version_comprobada_en"], "2026-12-15T09:06:54Z")
             self.assertNotIn("entrada", row)
             self.assertEqual(
                 self.app.find(dict(QUERY, cine="OCINE", fecha="2026-12-18"))["sesiones"], []
@@ -265,6 +265,44 @@ class ChangedNames(unittest.TestCase):
 
 
 class TormesSource(unittest.TestCase):
+    def test_misma_cache_avisa_de_la_fecha_y_solo_enlaza_el_titulo_correcto(self):
+        records = [{"date": "2026-12-21"}, {"date": "2026-12-15"}]
+        cinemas = SITE["url_cartelera"]
+        movie = "https://ocinetormes.es/pelicula/10771"
+        with patch.object(programacion, "_read", return_value=(records, 1)):
+            for film, target in (
+                ("Dune", movie),
+                ("Dune: Parte tres", movie),
+                ("Dune II", cinemas),
+                ("du", cinemas),
+                ("", cinemas),
+            ):
+                notices = []
+                result = programacion.programmed(SITE, SITE["id"], "2026-12-22", film, notices)
+                self.assertEqual(result, [])
+                self.assertEqual(len(notices), 1)
+                self.assertIn("el 2026-12-22", notices[0])
+                self.assertIn("último día con pases en esa guía es el 2026-12-21", notices[0])
+                self.assertTrue(notices[0].endswith(target), notices[0])
+
+    def test_el_ultimo_dia_tambien_exige_identificador_y_minuto(self):
+        original = dict(
+            date="2026-12-21",
+            slug="2026-dune-parte-tres",
+            title="Dune: Parte tres",
+            hour="16:00:00",
+            guide_event="1218207",
+            version="",
+        )
+        for change in ({}, {"date": "2026-12-22"}, {"guide_event": "1218209"}):
+            item = original | change
+            tucine.enrich(item, SITE["id"])
+            if change:
+                self.assertNotIn("room", item)
+                self.assertNotIn("version_source", item)
+            else:
+                self.assertEqual((item["room"], item["version"]), ("9", "2D"))
+
     def test_spanish_title_requires_exact_guide_identifier_and_name(self):
         film = {"title": "A Mouse Hunt for Christmas", "slug": "3893-a-mouse-hunt-for-christmas"}
         translated = film.copy()

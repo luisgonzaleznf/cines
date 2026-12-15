@@ -48,7 +48,7 @@
           },
           "formato": {
             "type": "string",
-            "description": "Exigir todas las etiquetas separadas por coma. VOSE, IMAX, 4DX, Dolby, doblada o 3D."
+            "description": "Exigir todas las etiquetas separadas por coma. VOSE, SUB ESP, IMAX, 4DX, Dolby, doblada o 3D."
           },
           "ocupado": {
             "type": [
@@ -415,7 +415,7 @@
           },
           "formato": {
             "type": "string",
-            "description": "Exigir todas las etiquetas separadas por coma. VOSE, IMAX, 4DX, Dolby, doblada o 3D."
+            "description": "Exigir todas las etiquetas separadas por coma. VOSE, SUB ESP, IMAX, 4DX, Dolby, doblada o 3D."
           },
           "ocupado": {
             "type": [
@@ -1692,7 +1692,7 @@
           },
           "formato": {
             "type": "string",
-            "description": "Exigir todas las etiquetas separadas por coma. VOSE, IMAX, 4DX, Dolby, doblada o 3D."
+            "description": "Exigir todas las etiquetas separadas por coma. VOSE, SUB ESP, IMAX, 4DX, Dolby, doblada o 3D."
           },
           "ocupado": {
             "type": [

@@ -209,6 +209,51 @@ test("la guía verifica ambas fichas, el enlace canónico y el instante local", 
     await assert.rejects(guided(markup().replaceAll(a, b), site, q));
   assert.deepEqual(await guided(markup(), site, { ...q, date: "2026-12-16" }), []);
 });
+test("solo avisa del último día con pases si la petición lo supera y la fecha está verificada", async (t) => {
+  const day = "2026-12-22";
+  const later = validate(
+    "buscar_sesiones",
+    { ciudad: "Salamanca", fecha: day, pelicula: "Dune" },
+    false,
+    q.now,
+  );
+  const empty = `<div class="day-panel" data-day-panel="2026-12-23"><h3 class="day-panel__heading">Miércoles 23/12/2026</h3></div>`;
+  const panel = markup().slice(markup().indexOf('<div class="day-panel"'));
+  const future = panel.replaceAll(date, "2026-12-24").replace("Martes 15/12", "Jueves 24/12");
+  let html = markup() + empty;
+  const fetch = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(html, { headers: { "Content-Type": "text/html" } }),
+  );
+  async function check(rows = []) {
+    const notes = [];
+    const original = structuredClone(rows);
+    assert.equal(await supplement(rows, [cinema], later, (_key, _ttl, read) => read(), notes), false);
+    assert.deepEqual(rows, original);
+    assert.equal(notes.length, 1);
+    return notes[0];
+  }
+  const notice = await check();
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.match(notice, /Megarama Salamanca el 2026-12-22/);
+  assert.match(notice, /último día con pases en esa guía es el 2026-12-15/);
+  assert.ok(notice.endsWith(url));
+  assert.doesNotMatch(notice, /ocinetormes/);
+  html += future;
+  const inside = await check([main({ date: day })]);
+  assert.match(inside, /incompleta/);
+  assert.doesNotMatch(inside, /último día/);
+  for (const invalid of [
+    markup().replace("15/12/2026", "16/12/2026"),
+    markup().replace("19:00</button>", "19:05</button>"),
+    markup() + panel,
+    markup() + empty.replace("2026-12-23", "2026-11-31"),
+  ]) {
+    html = invalid;
+    assert.match(await check(), /No se pudo contrastar/);
+  }
+});
 test("no reutiliza una guía en otra sede y verifica las fichas del catálogo integrado", async () => {
   const list = Object.values(data.guides);
   assert.equal(new Set(list.map((v) => v[1])).size, list.length);

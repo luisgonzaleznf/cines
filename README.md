@@ -180,6 +180,7 @@ cines search --movie "La odisea" -d tomorrow
 | `-d`, `--date` | `today`, `tomorrow`, `hoy`, `mañana` o `YYYY-MM-DD`, según la hora local del cine. |
 | `--after 18:00 --before 21:00` | Franja de inicio de la sesión. |
 | `--format VOSE,IMAX` | Exige las dos etiquetas. Se admiten también `4DX`, `Dolby`, `3D` y `doblada`. |
+| `--format "SUB ESP"` | Busca subtítulos en español. Incluye VOSE y pases en los que solo se conoce el idioma de los subtítulos. Usa `--vose` si quieres exigir audio original. |
 | `--busy 17:00-19:00` | Evita solapamientos con el plan completo. Admite varios intervalos y pares de instantes RFC 3339 separados por `/`. |
 | `--outbound 15 --return 20` | Minutos de viaje en cada sentido. El valor inicial es cero. |
 | `--arrive-early 10` | Llegar al cine diez minutos antes del pase. Admite de 0 a 180 minutos, con 0 por defecto. |
@@ -278,6 +279,7 @@ cines search "Santa Marta de Tormes" --cinema "OCINE Tormes" -d tomorrow
 ```
 
 - **Horarios.** CINES consulta directamente las [webs de varios exhibidores](docs/cobertura.md) y puede contrastar la fuente general con Tu Cine en 208 recintos identificados. En una búsqueda amplia revisa hasta cinco de esas fichas, empezando por los cines sin pases. El campo `sin_confirmar` señala sesiones que conviene verificar con el cine.
+- **Fechas sin pases.** El cine puede anunciar sesiones antes de que aparezcan en la guía. Si pides una fecha posterior al último día con pases en Tu Cine, encontrarás ese día y un enlace de consulta en `avisos`. Un resultado vacío por sí solo no confirma que el cine cierre.
 - **Versiones y salas.** Dos sesiones a la misma hora pueden tener distinto idioma, sala o taquilla. Si falta la versión, no presupongas que está doblada. Selecciona un pase concreto para pedir el enlace de compra.
 - **Duración.** Si la ficha actual del cine confirma el metraje de la sesión, CINES usa ese dato. Si quedan cifras distintas, las muestra en `duraciones_publicadas` y estima la vuelta con la mayor. Sin duración, no calcula la hora de fin.
 - **Cobertura.** La fuente general devuelve hasta 50 cines cercanos y se consultan hasta seis localidades. Algunas salas solo tienen ficha y enlace oficial. Los [criterios del directorio](docs/recintos.md) explican cómo se identifican cambios de nombre y posibles duplicados como los de Van Dyck en Salamanca.

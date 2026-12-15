@@ -73,7 +73,8 @@ test("una etiqueta completa solo la versión exacta que se comprobó", () => {
     date: day,
   };
   const label = guideFilm(ref, 188, day);
-  assert.equal(label.version, "VOSE · 2D");
+  assert.equal(label.version, "SUB ESP · 2D");
+  assert.match(label.version_source, /cineyelmo\.com/);
   for (const change of [
     { version: "Doblada" },
     { version: "2D" },
@@ -86,6 +87,39 @@ test("una etiqueta completa solo la versión exacta que se comprobó", () => {
   const rows = [{ ...show, title: ref.title, film: 11128, hour: "20:30" }];
   mergeGuide(rows, [label], { ...cinema, fuente_pases: "https://tucine.app/cine/13-imaginalia/" }, day, []);
   assert.equal(rows[0].version_source, label.version_source);
+});
+test("en Yelmo se pueden buscar subtítulos sin atribuir audio original a otros pases", () => {
+  const lagoh = { ...cinema, id: 217, nombre: "Cine Yelmo Premium Lagoh", localidad_nombre: "Sevilla" };
+  const film = {
+    ...show,
+    id: 217,
+    title: "Dune: Parte tres",
+    slug: "2026-dune-parte-tres",
+    guide_event: "1164991",
+    hour: "20:30",
+    version: "SUB ESP · 2D PREM",
+  };
+  const entry = guideFilm(film, lagoh.id, day);
+  assert.equal(entry.version, film.version);
+  assert.match(entry.version_source, /premium-lagoh/);
+  for (const change of [{ title: "Burundanga" }, { hour: "20:10" }, { version: "Español" }])
+    assert.ok(!guideFilm({ ...film, ...change }, lagoh.id, day).version_source);
+  const find = (formato, version = entry.version) =>
+    sessions(
+      validate("buscar_sesiones", { ciudad: "Sevilla", fecha: day, formato }, false, now),
+      [{ ...entry, version }],
+      [lagoh],
+      [],
+    ).sesiones.length;
+  assert.equal(find("SUB ESP"), 1);
+  assert.equal(find("VOSE"), 0);
+  assert.equal(find("SUB ESP,VOSE"), 0);
+  assert.equal(find("SUB ESP,IMAX"), 0);
+  assert.equal(find("sub esp,imax", "V.O.S.E. · IMAX"), 1);
+  assert.equal(find("V.O.S.E.", "VOSE"), 1);
+  assert.equal(find("SUB ESP", "INGLÉS SUB ESPAÑOL"), 1);
+  for (const label of ["VOS", "VO", "VOSCAT", "2D", "SUB CAT · ESP", "Español"])
+    assert.equal(find("SUB ESP", label), 0);
 });
 test("el dato de edificio depende de la dirección, la sede y la vigencia, sin consultas de red", async () => {
   const cine = {

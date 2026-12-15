@@ -2,7 +2,7 @@
 // permite añadir horarios, nunca generar o reasignar una URL de compra.
 import { data, key, screeningKey } from "./consulta.mjs";
 import { check, digest, page } from "./fuentes.mjs";
-import { graph, guideFilm, parseGuide } from "./exhibidores.mjs";
+import { graph, guideBatch, guideFilm, noShowtimes, parseGuide } from "./exhibidores.mjs";
 
 const root = "https://tucine.app/cine/";
 const priority = new Set(data.preferredGuides);
@@ -283,15 +283,16 @@ export async function supplement(rows, cinemas, q, cached, notices) {
     used++;
     const url = site.fuente_pases;
     try {
-      const local = await cached("guia-" + site.id + "-" + q.date, 900, async () => {
+      const { rows: local, last } = await cached("guia-" + site.id + "-" + q.date, 900, async () => {
         if (next > Date.now()) await new Promise((r) => setTimeout(r, next - Date.now()));
         next = Date.now() + 1000;
-        return guided(await page(url), site, q);
+        const html = await page(url);
+        return guideBatch(html, await guided(html, site, q), site, q);
       });
       if (local.length) {
         mergeGuide(rows, local, site, q.date, notices);
         any = true;
-      }
+      } else notices.push(noShowtimes(site, q, last));
     } catch (e) {
       notices.push("No se pudo contrastar " + site.nombre + " con Tu Cine. " + url);
       if (e.retryAfter || e.quota) break;

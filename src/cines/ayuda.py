@@ -31,6 +31,7 @@ Cartelera y entradas
 
   cines search Madrid "La odisea" -d tomorrow --after 20:00 --limit 5
   cines search Barcelona --format VOSE,IMAX --arrive-by 23:30 --text
+  cines search Sevilla --format "SUB ESP" --text
   cines search --coords 40.4168,-3.7038 --radius 3 --before 21:00
   cines releases Valencia -d tomorrow
   cines open Madrid "La odisea" --cinema Renoir --time 20:30 --no-browser
@@ -268,6 +269,7 @@ _NOTES = {
 el título completo. La hora de regreso incluye anuncios, película y vuelta.
 
   cines search Barcelona --format VOSE,IMAX --arrive-by 23:30 --text
+  cines search Sevilla --format "SUB ESP" --text
   cines search Madrid --busy 17:00-19:00 --outbound 15 --return 20
   cines search Madrid "La última órbita" --demo --vose --text""",
     "watch": """La primera consulta se imprime siempre. Después solo se emiten los cambios.

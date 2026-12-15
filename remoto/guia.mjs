@@ -41,6 +41,8 @@ export function markdown(origin, webOnly) {
     "Horarios en la zona del cine. Solo lectura, sin cuenta. Los pases ya empezados se omiten. Una lista vacía no confirma que el cine esté cerrado.",
     "Los precios son orientativos. Los enlaces no acreditan disponibilidad y no se realizan compras.",
     "Antes de responder, comprueba fecha, zona, fuente y avisos. Revisa las páginas restantes si hay_mas es true. Si sin_confirmar es true, indica qué guía propone el pase y enlaza la cartelera del cine. No deduzcas el idioma a partir de 2D ni una hora de fin sin duración.",
+    "Si Tu Cine aún no muestra la fecha solicitada, sigue el enlace del aviso y comprueba el día en la web del cine. Si no puedes confirmarlo, indica que la cobertura es parcial. No extrapoles horarios de otros días.",
+    "Para subtítulos en español usa SUB ESP en formato (formato=SUB%20ESP en la URL). Incluye VOSE. Para exigir también audio original usa VOSE. SUB ESP por sí solo no confirma el audio original.",
     "Si duraciones_publicadas incluye Cine, indica esos minutos con fuente_duracion_cine y fecha_duracion_cine. Para planificar el regreso usa fin_estimado, que ante discrepancias sin resolver toma la duración más larga.",
     "fuente_sesion identifica la procedencia del horario. Si hay una fuente_version, se refiere a esa sala y a ese pase. Respeta las versiones simultáneas. posible_duplicado es una advertencia, no una confirmación.",
     "",
