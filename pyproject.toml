@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "cines"
-version = "0.6.9"
+version = "0.6.10"
 requires-python = ">=3.12"
 description = "Cartelera y planes de cine desde la terminal"
 readme = "README.md"

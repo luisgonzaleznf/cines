@@ -84,6 +84,8 @@ En el [servidor local](mcp.md) puedes usar `get_watchlist`, `create_alert` y el 
 
 El adaptador HTTP se ejecuta en el entorno JavaScript de Workers. El paquete Python genera sus datos de municipios, enlaces y correcciones sin leer el perfil del usuario. La instalación de la CLI solo requiere las dependencias de Python.
 
+Para leer una cartelera grande, el Worker reutiliza un bloque de 64 KiB por fuente mediante un [lector de bytes](https://developers.cloudflare.com/workers/runtime-apis/streams/readablestreambyobreader/). Si el flujo no lo admite, usa el lector habitual. El límite se aplica a los bytes recibidos, aunque falte la cabecera de tamaño. Si se supera el límite o el texto contiene una secuencia UTF-8 inválida, se cancela la lectura y se descarta la respuesta.
+
 El despliegue usa la caché HTTP y dos límites de frecuencia por IP. No necesita una base de datos en la nube, claves privadas ni acceso al ordenador del usuario. Los límites por IP son independientes de las [cuotas de Cloudflare Workers](https://developers.cloudflare.com/workers/platform/limits/). Si alojas tu propia instancia, comprueba el plan y el consumo de tu cuenta antes de compartir la URL.
 
 Con las dependencias de desarrollo y Node.js 22.12 o posterior, ejecuta `make check-remoto`. Para probar con Wrangler en tu equipo, después de generar los datos, usa `cd remoto` y `wrangler dev --local`. La prueba local de consultas reales usa Internet. El despliegue no se ejecuta al instalar CINES ni al pasar las pruebas.

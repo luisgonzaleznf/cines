@@ -38,6 +38,8 @@ Los precios son orientativos y dependen de la tarifa publicada por cada cine. CI
 
 Para ajustar el plan, indica minutos de ida y vuelta y franjas ocupadas. Con tu permiso, el agente también puede aportarlos desde sus propias herramientas. El [MCP local](docs/mcp.md#servidor-local-opcional) permite usar tu lista de Letterboxd, programar avisos y conectar Google Calendar y Google Routes en tu equipo.
 
+**Si el agente solo te enseña diez pases**, pídele que compruebe `total_encontrado`, lea las páginas restantes mientras `hay_mas` sea verdadero y revise los avisos. Para buscar una sesión concreta, indica el cine y la fecha desde el principio. [Cómo recorrer la cartelera](docs/remoto.md#filtros).
+
 ## Codex y Claude Code
 
 Usa el bloque de tu agente en macOS, Linux o Windows. Si ya hay un servidor llamado `cines`, comprueba el transporte con `mcp get` y sigue la [guía de cambio a Cloudflare](docs/mcp.md#cambiar-una-conexión-existente).
@@ -281,6 +283,7 @@ cines search "Santa Marta de Tormes" --cinema "OCINE Tormes" -d tomorrow
 - **Horarios.** CINES consulta directamente las [webs de varios exhibidores](docs/cobertura.md) y puede contrastar la fuente general con Tu Cine en 213 recintos identificados. En una búsqueda amplia revisa hasta cinco de esas fichas, empezando por los cines sin pases. El campo `sin_confirmar` señala sesiones que conviene verificar con el cine.
 - **Canarias.** Las horas se expresan en la zona del cine. En [Multicines Tenerife](https://multicinestenerife.com/cartelera-tenerife) se distingue el inicio de una charla del horario de un pase ordinario. La duración de la película puede dejar fuera el coloquio.
 - **Fechas sin pases.** El cine puede anunciar sesiones antes de que aparezcan en la guía. Si pides una fecha posterior al último día con pases en Tu Cine, encontrarás ese día y un enlace de consulta en `avisos`. Un resultado vacío por sí solo no confirma que el cine cierre.
+- **Consultas desde una red compartida.** El servicio público admite 15 consultas de datos por minuto y dirección IP. Si recibes `429`, espera el tiempo indicado en `Retry-After` antes de volver a intentarlo. [Límites y caché del servicio](docs/remoto.md#cobertura-y-privacidad).
 - **Versiones y salas.** Dos sesiones a la misma hora pueden tener distinto idioma, sala o taquilla. Si falta la versión, no presupongas que está doblada. Selecciona un pase concreto para pedir el enlace de compra.
 - **Duración.** Si la ficha actual del cine confirma el metraje de la sesión, CINES usa ese dato. Si quedan cifras distintas, las muestra en `duraciones_publicadas` y estima la vuelta con la mayor. Sin duración, no calcula la hora de fin.
 - **Cobertura.** La fuente general devuelve hasta 50 cines cercanos y se consultan hasta seis localidades. Algunas salas solo tienen ficha y enlace oficial. Los [criterios del directorio](docs/recintos.md) explican cómo se identifican cambios de nombre y posibles duplicados como los de Van Dyck en Salamanca.

@@ -36,23 +36,38 @@ export function text(value, size = 240) {
   return value.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").trim();
 }
 
+const chunkSize = 64 * 1024;
 export async function bounded(stream, max) {
   if (!stream) return "";
-  const reader = stream.getReader();
+  // El cuerpo de la petición MCP es pequeño. Para las carteleras grandes,
+  // dejar que el entorno llene bloques mayores cuando admita flujos de bytes.
+  let reader, view;
+  if (max >= chunkSize) {
+    try {
+      reader = stream.getReader({ mode: "byob" });
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+    }
+    if (reader) view = new Uint8Array(chunkSize);
+  }
+  reader ??= stream.getReader();
   const dec = new TextDecoder("utf-8", { fatal: true });
   let size = 0,
     body = "";
   try {
     for (;;) {
-      const { value, done } = await reader.read();
+      const { value, done } = view ? await reader.read(view) : await reader.read();
       if (done) return body + dec.decode();
       size += value.byteLength;
-      if (size > max) {
-        await reader.cancel();
-        throw new RangeError();
-      }
+      if (size > max) throw new RangeError();
       body += dec.decode(value, { stream: true });
+      // read transfiere el búfer. La vista devuelta permite reutilizarlo.
+      // Al alcanzar el límite se lee un byte más para distinguirlo del final.
+      if (view) view = new Uint8Array(value.buffer, 0, Math.min(value.buffer.byteLength, max - size + 1));
     }
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
   } finally {
     reader.releaseLock();
   }
