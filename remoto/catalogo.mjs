@@ -134,6 +134,15 @@ export function ticket(result, notices) {
       out.estado = "sin_enlace";
       notices.push("No hay un enlace de venta verificado para este pase. Consulta la web del cine.");
     }
+  } else if (result.titulos_sugeridos?.length) {
+    out.titulos_sugeridos = result.titulos_sugeridos;
+    notices.push(
+      "Hay coincidencias parciales. Confirma la película y vuelve a pedir la entrada con el título completo.",
+    );
+  } else {
+    notices.push(
+      "No hay coincidencias exactas con esos filtros. Comprueba el título completo, el cine y la hora en buscar_sesiones.",
+    );
   }
   return out;
 }

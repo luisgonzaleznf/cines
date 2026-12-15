@@ -76,6 +76,7 @@ Preferencias e integraciones
 Fechas y salida
   -d, --date   today, tomorrow, hoy, mañana o una fecha YYYY-MM-DD.
   --limit      Máximo de sesiones visibles, de 1 a 100. Por defecto se ven 10.
+  --offset     Omite las sesiones ya leídas. Usa 0 para la primera página.
   --text       Muestra un horario legible. La salida habitual es JSON.
   --demo       Prueba la cartelera ficticia de Madrid sin conexión.
 
@@ -293,7 +294,18 @@ _GROUPS = (
     ("Ubicación y cine", ("ciudad", "coords", "radio", "cine", "cine_id", "recinto_id")),
     (
         "Película y horario",
-        ("pelicula", "fecha", "desde", "hasta", "time", "vose", "formato", "limite", "estrenos"),
+        (
+            "pelicula",
+            "fecha",
+            "desde",
+            "hasta",
+            "time",
+            "vose",
+            "formato",
+            "limite",
+            "inicio",
+            "estrenos",
+        ),
     ),
     (
         "Disponibilidad y trayectos",
@@ -319,6 +331,7 @@ _VALUES = {
     "time": "HH:MM",
     "formato": "LISTA",
     "limite": "N",
+    "inicio": "N",
     "ida": "MIN",
     "vuelta": "MIN",
     "antelacion": "MIN",

@@ -252,6 +252,14 @@ def valid_time(value: str) -> bool:
     return re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value) is not None
 
 
+def ticket_available(session: dict) -> bool:
+    return (
+        not session.get("sin_confirmar")
+        and not session.get("posible_duplicado")
+        and cartelera.valid_ticket(session.get("entrada", ""))
+    )
+
+
 def ticket(app: App, q: dict) -> dict:
     title = q.get("pelicula", "").strip()
     cid, mid = q.get("cine_id", 0), q.get("pelicula_id", 0)
@@ -287,9 +295,17 @@ def ticket(app: App, q: dict) -> dict:
             "Se muestran hasta diez opciones. Elige un cine, hora y versión antes de pedir el enlace."
         )
     elif matches:
-        url = matches[0].get("entrada", "")
-        if cartelera.valid_ticket(url):
-            out.update(estado="disponible", entrada=url)
+        if ticket_available(matches[0]):
+            out.update(estado="disponible", entrada=matches[0]["entrada"])
         else:
             out["estado"] = "sin_enlace"
+    elif data.get("titulos_sugeridos"):
+        out["titulos_sugeridos"] = data["titulos_sugeridos"]
+        out.setdefault("avisos", []).append(
+            "Hay coincidencias parciales. Confirma la película y vuelve a pedir la entrada con el título completo."
+        )
+    else:
+        out.setdefault("avisos", []).append(
+            "No hay coincidencias exactas con esos filtros. Comprueba el título completo, el cine y la hora en buscar_sesiones."
+        )
     return out

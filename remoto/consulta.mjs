@@ -258,12 +258,11 @@ function hasTags(version, tags) {
     labels.push("sub esp");
   return tags.every((t) => labels.includes(t));
 }
-export function passes(q, x) {
+export function passes(q, x, allowPartial = q.name !== "get_ticket_link") {
   if ((q.desde && x.hour < q.desde) || (q.hasta && x.hour > q.hasta)) return false;
   if (q.pelicula) {
     const wanted = q.titleKey ?? key(q.pelicula);
-    const check = (title) =>
-      q.name === "get_ticket_link" ? key(title) === wanted : key(title).includes(wanted);
+    const check = (title) => (allowPartial ? key(title).includes(wanted) : key(title) === wanted);
     if (!check(x.title) && !check(x.original)) return false;
   }
   return hasTags(x.version, q.tags);
@@ -351,11 +350,13 @@ export function sessions(q, rows, cinemas, notices) {
     overlap = 0,
     missingRoute = 0;
   const movieIds = new Set(q.peliculas ?? []);
+  const wanted = q.name === "get_ticket_link" ? (q.titleKey ?? key(q.pelicula)) : "";
+  const suggestions = new Set();
   for (const x of rows) {
     const site = byId.get(x.id);
     if (
       !site ||
-      !passes(q, x) ||
+      !passes(q, x, true) ||
       (q.pelicula_id && q.pelicula_id !== x.film) ||
       (movieIds.size && !movieIds.has(x.film))
     )
@@ -368,6 +369,11 @@ export function sessions(q, rows, cinemas, notices) {
     }
     const { start, seen } = group;
     if (start === null || start < q.now) continue;
+    // Los títulos parciales sirven como pista, nunca como autorización para elegir el pase.
+    if (wanted && key(x.title) !== wanted && key(x.original) !== wanted) {
+      if (x.title && x.title.length <= 512) suggestions.add(x.title);
+      continue;
+    }
     const route = q.modo && (q.routes.get(x.id + "@" + x.hour) ?? q.routes.get(x.id + "@"));
     if (q.modo && !route) {
       missingRoute++;
@@ -502,7 +508,7 @@ export function sessions(q, rows, cinemas, notices) {
     if (x.refs) out.fichas_origen = x.refs;
     if (x.unverified) out.sin_confirmar = true;
     if (x.duplicate) out.posible_duplicado = true;
-    if (x.ticket && !x.unverified) out.entrada = x.ticket;
+    if (x.ticket && !x.unverified && !x.duplicate) out.entrada = x.ticket;
     return out;
   });
   if (items.some((s) => !s.version))
@@ -518,6 +524,8 @@ export function sessions(q, rows, cinemas, notices) {
     hay_mas: valid.length > q.inicio + items.length,
     sesiones: items,
   };
+  if (!valid.length && suggestions.size)
+    result.titulos_sugeridos = [...suggestions].sort().slice(0, 3);
   if (planning) {
     result.criterio = q.criterio;
     result.orden =

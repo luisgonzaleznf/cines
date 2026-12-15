@@ -15,6 +15,7 @@ from . import __version__, cartelera, catalogo
 from .app import App
 from .ayuda import HELP, MCP_URL, guide, query_help
 from .catalogo import valid_time
+from .coincidencias import key
 from .errors import UsageError, status
 
 ENGLISH = {"search", "cinemas", "releases", "watchlist", "alerts", "open", "watch"}
@@ -91,6 +92,7 @@ def parser(cmd: str) -> Parser:
     if cmd not in {"watch", "open"}:
         p.add_argument("--texto", "--text", action="store_true", help="salida legible en la terminal")
     if cmd in {"cerca", "cinemas"}:
+        p.add_argument("--cine", "--cinema", help="parte del nombre del cine")
         return p
     if cmd == "watch":
         p.add_argument("--interval", default="10m", help="cada 10m por defecto, mínimo 5m")
@@ -126,6 +128,8 @@ def parser(cmd: str) -> Parser:
     p.add_argument(
         "--limite", "--limit", type=int, default=10, help="de 1 a 100 sesiones, 10 por defecto"
     )
+    if cmd not in {"watch", "open", "alerts", "alertas"}:
+        p.add_argument("--inicio", "--offset", type=int, help="sesiones que se saltan, de 0 a 10000")
     p.add_argument("--ida", "--outbound", type=int, help="minutos para llegar al cine")
     p.add_argument("--vuelta", "--return", type=int, help="minutos para volver")
     p.add_argument(
@@ -267,7 +271,7 @@ def ticket(app, q):
     browser, disabled = q.pop("browser", False), q.pop("no_browser", False)
     if browser and disabled:
         raise UsageError("elige --browser o --no-browser")
-    if not q.get("pelicula", "").strip():
+    if not key(q.get("pelicula", "")):
         raise UsageError("indica la película para buscar entradas")
     if at := q.pop("time", ""):
         if not valid_time(at):
@@ -278,10 +282,14 @@ def ticket(app, q):
     data = app.find(dict(q, _titulo_exacto=True))
     data["abierto"] = False
     for s in data["sesiones"]:
-        if not cartelera.valid_ticket(s.get("entrada", "")):
+        if not catalogo.ticket_available(s):
             s.pop("entrada", None)
     if not data["total_encontrado"]:
-        data["mensaje"] = "No hay sesiones que coincidan con los filtros."
+        data["mensaje"] = (
+            "Hay coincidencias parciales. Elige un título completo antes de pedir la entrada."
+            if data.get("titulos_sugeridos")
+            else "No hay sesiones que coincidan con los filtros. Comprueba el título completo, el cine y la hora."
+        )
     elif data["total_encontrado"] != 1 or len(data["sesiones"]) != 1:
         data["mensaje"] = "Hay varias sesiones. Elige un pase con --cinema y --time HH:MM."
     elif not data["sesiones"][0].get("entrada"):

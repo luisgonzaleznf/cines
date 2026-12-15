@@ -246,6 +246,33 @@ class TerminalTests(unittest.TestCase):
         self.invoke("letterboxd", "desvincular")
         self.assertTrue(file.is_file())
 
+    def test_pagination_and_cinema_name(self):
+        first = json.loads(self.invoke("search", "Madrid", "--demo", "--limit", "2", "--offset", "0"))
+        last = json.loads(self.invoke("cartelera", "--demo", "--limite", "2", "--inicio", "2"))
+        self.assertEqual((first["inicio"], first["hay_mas"]), (0, True))
+        self.assertEqual((last["inicio"], last["hay_mas"]), (2, False))
+        self.assertEqual(first["total_encontrado"], 4)
+        self.assertEqual(
+            first["sesiones"] + last["sesiones"], json.loads(self.invoke("search", "--demo"))["sesiones"]
+        )
+        for value in ("-1", "10001"):
+            self.invoke("search", "--demo", "--offset", value, status=2)
+        filtered = json.loads(self.invoke("cinemas", "Madrid", "--cinema", "mirador", "--demo"))
+        self.assertEqual([c["id"] for c in filtered["cines"]], [2])
+        self.invoke("open", "Madrid", "!!!", "--demo", status=2)
+
+    def test_uncertain_ticket_never_opens(self):
+        link = "https://www.carteleracines.es/tickets/click/demo/"
+        for flag in ("sin_confirmar", "posible_duplicado"):
+            data = {"total_encontrado": 1, "sesiones": [{"entrada": link, flag: True}]}
+            with (
+                patch.object(App, "find", return_value=data),
+                patch("cines.cli._open_ticket") as browser,
+            ):
+                raw = self.invoke("open", "Madrid", "Título", "--browser")
+            browser.assert_not_called()
+            self.assertNotIn(link, raw)
+
     def test_open_ticket(self):
         link = "https://www.carteleracines.es/tickets/click/h/1234567890abcdef1234567890abcdef/s/mcp/l/madrid/"
         for found, url, launch, expected in [

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from . import cartelera, perfil, planes
 from .errors import UsageError
 from .plazo import budget, remaining
-from .recintos import Combined
+from .recintos import Combined, selected
 
 
 def config() -> dict:
@@ -40,8 +40,17 @@ class App:
         return planes.validate_place(q)
 
     def near(self, q: dict) -> dict:
+        if q.get("cine") and not planes.key(q["cine"]):
+            raise UsageError("indica parte del nombre del cine")
         with budget(30):
-            return planes.nearby(self.place(q, config()), self.source, self.demo)
+            data = planes.nearby(self.place(q, config()), self.source, self.demo)
+            if q.get("cine"):
+                data["cines"] = [c for c in data["cines"] if selected(q, c)]
+                if not data["cines"]:
+                    data.setdefault("avisos", []).append(
+                        "No hay cines verificados con esos filtros y radio."
+                    )
+            return data
 
     def area(self, q: dict, *, prices=False):
         place = self.place(q, config())

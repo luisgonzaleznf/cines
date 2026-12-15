@@ -104,6 +104,12 @@
             "minimum": 0,
             "maximum": 180,
             "description": "Minutos para estar en el cine antes del pase. Por defecto 0. No modifica el fin ni el margen de anuncios."
+          },
+          "inicio": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Sesiones que se saltan. Usa 0 en la primera página para recibir hay_mas."
           }
         },
         "additionalProperties": false
@@ -228,6 +234,52 @@
                 "llegar_antes_de": {
                   "type": "string",
                   "description": "Hora límite para estar en el cine con la antelación solicitada. Es un objetivo de llegada, no una garantía de puntualidad."
+                },
+                "sala": {
+                  "type": "string"
+                },
+                "ciclo": {
+                  "type": "string"
+                },
+                "ficha_cine": {
+                  "type": "string"
+                },
+                "fuente_version": {
+                  "type": "string"
+                },
+                "version_comprobada_en": {
+                  "type": "string"
+                },
+                "fuente_duracion": {
+                  "type": "string"
+                },
+                "fuente_contraste": {
+                  "type": "string"
+                },
+                "fuente_duracion_cine": {
+                  "type": "string"
+                },
+                "fecha_duracion_cine": {
+                  "type": "string"
+                },
+                "duraciones_publicadas": {
+                  "type": "object",
+                  "description": "Minutos por fuente. Para planificar el regreso usa el fin estimado de la sesión.",
+                  "properties": {
+                    "CarteleraCines.es": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "Tu Cine": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "Cine": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -254,6 +306,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "inicio": {
+            "type": "integer"
+          },
+          "hay_mas": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -291,6 +349,10 @@
           "recinto_id": {
             "type": "string",
             "description": "Identificador estable de la sede, devuelto por cines_cerca."
+          },
+          "cine": {
+            "type": "string",
+            "description": "Nombre completo o parcial del cine. También admite el nombre anterior completo."
           }
         },
         "additionalProperties": false
@@ -522,6 +584,12 @@
             "minimum": 0,
             "maximum": 180,
             "description": "Minutos para estar en el cine antes del pase. Por defecto 0. No modifica el fin ni el margen de anuncios."
+          },
+          "inicio": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Sesiones que se saltan. Usa 0 en la primera página para recibir hay_mas."
           }
         },
         "additionalProperties": false
@@ -719,6 +787,52 @@
                 "llegar_antes_de": {
                   "type": "string",
                   "description": "Hora límite para estar en el cine con la antelación solicitada. Es un objetivo de llegada, no una garantía de puntualidad."
+                },
+                "sala": {
+                  "type": "string"
+                },
+                "ciclo": {
+                  "type": "string"
+                },
+                "ficha_cine": {
+                  "type": "string"
+                },
+                "fuente_version": {
+                  "type": "string"
+                },
+                "version_comprobada_en": {
+                  "type": "string"
+                },
+                "fuente_duracion": {
+                  "type": "string"
+                },
+                "fuente_contraste": {
+                  "type": "string"
+                },
+                "fuente_duracion_cine": {
+                  "type": "string"
+                },
+                "fecha_duracion_cine": {
+                  "type": "string"
+                },
+                "duraciones_publicadas": {
+                  "type": "object",
+                  "description": "Minutos por fuente. Para planificar el regreso usa el fin estimado de la sesión.",
+                  "properties": {
+                    "CarteleraCines.es": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "Tu Cine": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "Cine": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -733,6 +847,12 @@
               ],
               "additionalProperties": false
             }
+          },
+          "inicio": {
+            "type": "integer"
+          },
+          "hay_mas": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -997,6 +1117,13 @@
               },
               "direccion": {
                 "type": "string"
+              },
+              "tipo_fuente": {
+                "type": "string"
+              },
+              "aforo_total": {
+                "type": "integer",
+                "minimum": 1
               }
             },
             "additionalProperties": false
@@ -1204,6 +1331,18 @@
                 },
                 "suplemento_gafas_3d_euros": {
                   "type": "number"
+                },
+                "suplemento_dolby_atmos_euros": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "suplemento_3d_euros": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "suplemento_screen_x_euros": {
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "required": [
@@ -1531,6 +1670,52 @@
                 "sin_confirmar": {
                   "type": "boolean",
                   "description": "El cine no ha confirmado el horario o la versión del proveedor. Avisa al usuario antes de recomendarlo."
+                },
+                "sala": {
+                  "type": "string"
+                },
+                "ciclo": {
+                  "type": "string"
+                },
+                "ficha_cine": {
+                  "type": "string"
+                },
+                "fuente_version": {
+                  "type": "string"
+                },
+                "version_comprobada_en": {
+                  "type": "string"
+                },
+                "fuente_duracion": {
+                  "type": "string"
+                },
+                "fuente_contraste": {
+                  "type": "string"
+                },
+                "fuente_duracion_cine": {
+                  "type": "string"
+                },
+                "fecha_duracion_cine": {
+                  "type": "string"
+                },
+                "duraciones_publicadas": {
+                  "type": "object",
+                  "description": "Minutos por fuente. Para planificar el regreso usa el fin estimado de la sesión.",
+                  "properties": {
+                    "CarteleraCines.es": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "Tu Cine": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "Cine": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -1557,6 +1742,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "titulos_sugeridos": {
+            "type": "array",
+            "description": "Títulos parecidos si falta el título completo. Confirma la película antes de volver a pedir el enlace.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "uniqueItems": true
           }
         },
         "required": [
@@ -1799,6 +1993,12 @@
             "minimum": 0,
             "maximum": 180,
             "description": "Minutos para estar en el cine antes del pase. Por defecto 0. No modifica el fin ni el margen de anuncios."
+          },
+          "inicio": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Sesiones que se saltan. Usa 0 en la primera página para recibir hay_mas."
           }
         },
         "additionalProperties": false
@@ -1996,6 +2196,52 @@
                 "llegar_antes_de": {
                   "type": "string",
                   "description": "Hora límite para estar en el cine con la antelación solicitada. Es un objetivo de llegada, no una garantía de puntualidad."
+                },
+                "sala": {
+                  "type": "string"
+                },
+                "ciclo": {
+                  "type": "string"
+                },
+                "ficha_cine": {
+                  "type": "string"
+                },
+                "fuente_version": {
+                  "type": "string"
+                },
+                "version_comprobada_en": {
+                  "type": "string"
+                },
+                "fuente_duracion": {
+                  "type": "string"
+                },
+                "fuente_contraste": {
+                  "type": "string"
+                },
+                "fuente_duracion_cine": {
+                  "type": "string"
+                },
+                "fecha_duracion_cine": {
+                  "type": "string"
+                },
+                "duraciones_publicadas": {
+                  "type": "object",
+                  "description": "Minutos por fuente. Para planificar el regreso usa el fin estimado de la sesión.",
+                  "properties": {
+                    "CarteleraCines.es": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "Tu Cine": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "Cine": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -2010,6 +2256,12 @@
               ],
               "additionalProperties": false
             }
+          },
+          "inicio": {
+            "type": "integer"
+          },
+          "hay_mas": {
+            "type": "boolean"
           }
         },
         "required": [

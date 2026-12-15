@@ -243,7 +243,7 @@ class _Candidate:
                 row["fuente_duracion"] = self.show["duration_source"]
         if self.end and arrival:
             row.update(fin_estimado=stamp(self.end), regreso_estimado=stamp(arrival))
-        if self.show.get("url") and not self.show.get("unverified"):
+        if self.show.get("url") and not row.get("sin_confirmar") and not row.get("posible_duplicado"):
             row["entrada"] = self.show["url"]
         return row
 
@@ -257,23 +257,20 @@ def _candidates(
     now: datetime,
     tz: ZoneInfo,
     notices: list[str],
-) -> list[_Candidate]:
+) -> tuple[list[_Candidate], set[str]]:
     match = match_listings(watchlist, rows) if q.get("pendientes") else None
     ids = set(q.get("pelicula_ids", []))
     needs_end = rules.busy or q.get("agenda") or rules.deadline or q.get("modo")
     seen = set()
     options = []
+    wanted = key(q["pelicula"]) if q.get("_titulo_exacto") else ""
+    suggestions = set()
     invalid = unknown = 0
     for show in rows:
         if ids and show.get("film_id") not in ids:
             continue
         cinema = cinemas.get(show.get("cinema_id"))
         if not cinema or show.get("date") != rules.date:
-            continue
-        if q.get("_titulo_exacto") and key(q["pelicula"]) not in {
-            key(show.get("title", "")),
-            key(show.get("original", "")),
-        }:
             continue
         version = show.get("version", "")
         if not has_tags(version, rules.tags) or (match and not match(show)):
@@ -292,6 +289,14 @@ def _candidates(
             or (rules.latest and start > rules.latest)
         ):
             continue
+        if wanted:
+            names = (key(show["title"]), key(show.get("original", "")))
+            if wanted not in names:
+                # El filtro de título puede devolver secuelas o títulos más largos.
+                # Nunca convertir una sugerencia en una sesión ni abrir su entrada.
+                if any(wanted in name for name in names) and len(show["title"]) <= 512:
+                    suggestions.add(show["title"])
+                continue
         slot = show_key(show)
         if slot in seen:
             continue
@@ -312,7 +317,7 @@ def _candidates(
         subject = "Una sesión omitida" if unknown == 1 else f"{unknown} sesiones omitidas"
         notices.append(f"{subject} por falta de duración confirmada.")
     options.sort(key=_Candidate.order)
-    return options
+    return options, suggestions
 
 
 def _sessions(
@@ -383,6 +388,15 @@ def _sessions(
     return sessions
 
 
+def page(sessions: list[dict], q: dict, limit: int) -> dict:
+    """Paginar solo después de ordenar. Sin inicio se conserva la salida de la CLI anterior."""
+    offset = q.get("inicio", 0)
+    result = {"total_encontrado": len(sessions), "sesiones": sessions[offset : offset + limit]}
+    if "inicio" in q:
+        result.update(inicio=offset, hay_mas=offset + limit < len(sessions))
+    return result
+
+
 def search(
     q: dict,
     source: Source,
@@ -412,10 +426,11 @@ def search(
     ids = set(q.get("cine_ids", []))
     cinemas = {c["id"]: c for c in area["cines"] if (not ids or c["id"] in ids) and selected(q, c)}
     sessions = []
+    suggestions = set()
     if cinemas:
         cities = list(dict.fromkeys(query_city(c) for c in cinemas.values()))
         rows = _listings(q, scoped(source, cinemas.values()), cities, rules.date, notices)
-        options = _candidates(q, cinemas, rows, watchlist, rules, now, tz, notices)
+        options, suggestions = _candidates(q, cinemas, rows, watchlist, rules, now, tz, notices)
         sessions = _sessions(q, options, rules, now, services, notices)
         for opt in options:
             note = opt.show.get("after_note")
@@ -449,9 +464,13 @@ def search(
         "zona": str(tz),
         "fecha": rules.date,
         "margen_min": rules.extra,
-        "total_encontrado": len(sessions),
-        "sesiones": sessions if all_results else sessions[: q.get("limite") or 10],
     }
+    if all_results:
+        result.update(total_encontrado=len(sessions), sesiones=sessions)
+    else:
+        result.update(page(sessions, q, q.get("limite") or 10))
+    if not sessions and suggestions:
+        result["titulos_sugeridos"] = sorted(suggestions)[:3]
     if q.get("pendientes") and watchlist.get("updated"):
         result["fecha_exportacion_local"] = stamp(watchlist["updated"])
     # La demostración reproduce el contrato publicado, incluido el aviso de ejemplo.

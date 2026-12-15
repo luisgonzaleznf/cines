@@ -226,6 +226,51 @@ test("enlaces estrictos y una sola sesión antes de revelar la entrada", () => {
   assert.equal(result([{ ...base, unverified: true, ticket: ticketURL }]).estado, "sin_enlace");
 });
 
+test("una petición parcial de taquilla sugiere el título sin revelar entradas ni cambiar el total", () => {
+  const rows = [
+    { ...base, title: "Faro: la vuelta", original: "Lighthouse Returns", ticket: ticketURL },
+    { ...base, title: "Faro dos", version: "Doblada" },
+    { ...base, title: "Faro tres", hour: "17:45" },
+    { ...base, title: "Faro cuatro", id: 70003 },
+    { ...base, title: "Faro cinco", film: 813 },
+  ];
+  const call = (pelicula) => {
+    const q = query("get_ticket_link", { pelicula, hora: "17:30", formato: "VOSE", pelicula_id: 812 });
+    const notices = [];
+    return { ...ticket(sessions(q, rows, sample, notices), notices), notices };
+  };
+  const partial = call("FÁRO");
+  assert.equal(partial.estado, "sin_sesiones");
+  assert.equal(partial.total_encontrado, 0);
+  assert.deepEqual(partial.sesiones, []);
+  assert.deepEqual(partial.titulos_sugeridos, ["Faro: la vuelta"]);
+  assert(!JSON.stringify(partial).includes(ticketURL));
+  assert.match(partial.notices.join(" "), /título completo/);
+  for (const exact of ["Faro, la vuelta", "Lighthouse returns"]) {
+    const result = call(exact);
+    assert.equal(result.entrada, ticketURL);
+    assert(!("titulos_sugeridos" in result));
+  }
+  const none = call("Sin coincidencia");
+  assert.match(none.notices.join(" "), /buscar_sesiones/);
+  assert(!("titulos_sugeridos" in none));
+});
+
+test("la taquilla prioriza el título exacto y limita las sugerencias a tres películas distintas", () => {
+  const q = query("get_ticket_link", { pelicula: "Faro" });
+  const rows = ["C", "B", "A", "A", "D"].map((suffix) => ({
+    ...base, title: "Faro " + suffix, ticket: ticketURL,
+  }));
+  const result = ticket(sessions(q, rows, sample, []), []);
+  assert.deepEqual(result.titulos_sugeridos, ["Faro A", "Faro B", "Faro C"]);
+  rows.push({ ...base, ticket: ticketURL, duplicate: true });
+  const only = ticket(sessions(q, rows, sample, []), []);
+  assert.equal(only.estado, "sin_enlace");
+  assert.equal(only.total_encontrado, 1);
+  assert(!("titulos_sugeridos" in only));
+  assert(!JSON.stringify(only).includes(ticketURL));
+});
+
 test("Un recinto solo del directorio enlaza su agenda sin confirmar un cero", async () => {
   const cached = async (name) => {
     assert(name.startsWith("cines-"));

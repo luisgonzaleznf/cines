@@ -34,11 +34,11 @@ El servidor público de Cloudflare es de solo lectura y funciona con tu ordenado
 | Si salgo a las 19:00, ¿qué sesión me viene mejor? | `plan_movie`, `compare_sessions` |
 | ¿Me pasas el enlace para comprar la entrada de las 20:30? | `get_ticket_link` |
 
-Los precios son orientativos y dependen de la tarifa publicada por cada cine. CINES muestra el enlace de taquilla cuando identifica un único pase y dispone de una URL válida. La compra se completa en la web del vendedor.
+Los precios son orientativos y dependen de la tarifa publicada por cada cine. Para pedir una entrada, usa el título completo de la cartelera. Si solo recuerdas parte del nombre, CINES puede sugerirte hasta tres títulos. El enlace de taquilla aparece cuando se identifica un único pase con una URL válida. La compra se completa en la web del vendedor.
 
 Para ajustar el plan, indica minutos de ida y vuelta y franjas ocupadas. Con tu permiso, el agente también puede aportarlos desde sus propias herramientas. El [MCP local](docs/mcp.md#servidor-local-opcional) permite usar tu lista de Letterboxd, programar avisos y conectar Google Calendar y Google Routes en tu equipo.
 
-**Si el agente solo te enseña diez pases**, pídele que compruebe `total_encontrado`, lea las páginas restantes mientras `hay_mas` sea verdadero y revise los avisos. Para buscar una sesión concreta, indica el cine y la fecha desde el principio. [Cómo recorrer la cartelera](docs/remoto.md#filtros).
+**Si el agente solo te enseña diez pases**, pídele que empiece con `inicio=0`, compruebe `total_encontrado` y lea las páginas restantes mientras `hay_mas` sea verdadero. Para buscar una sesión concreta, indica el cine y la fecha desde el principio. [Cómo recorrer la cartelera](docs/remoto.md#filtros).
 
 ## Codex y Claude Code
 
@@ -162,7 +162,7 @@ cines cinema Madrid --cinema "Renoir Retiro" --text
 cines search --coords 40.4168,-3.7038 --radius 3 --limit 5
 ```
 
-`--cinema` admite parte del nombre. Para elegir un recinto sin ambigüedad, pasa su `recinto_id` de `cinemas` a `--venue`. Para las películas, usa el título completo en castellano o en el idioma original. Si omites el título, verás la cartelera disponible.
+`--cinema` admite parte del nombre. Para elegir un recinto sin ambigüedad, pasa su `recinto_id` de `cinemas` a `--venue`. Puedes buscar por una parte del título. Para abrir la taquilla con `cines open`, escribe el título completo en castellano o en el idioma original. Si omites el título en `cines search`, verás la cartelera disponible.
 
 Puedes guardar una ubicación para las siguientes consultas. Una ciudad o unas coordenadas explícitas tienen prioridad.
 
@@ -176,6 +176,13 @@ cines search --movie "La odisea" -d tomorrow
 ### Fechas, formatos y hora de vuelta
 
 **¿Por qué salen tan pocas películas esta noche?** Al buscar para hoy, CINES solo muestra los pases a los que aún puedes llegar. Usa `cines cinemas Salamanca` para ver las fichas cercanas y `cines search Salamanca -d tomorrow --limit 100` para consultar hasta 100 sesiones de mañana. El límite habitual es 10. En JSON, `total_encontrado` indica cuántas sesiones cumplen los filtros antes de aplicar ese límite.
+
+Para recorrer una cartelera grande, usa `--offset` o `--inicio`. Si la primera página indica `hay_mas: true`, aumenta el desplazamiento con el número de sesiones que ya has leído.
+
+```sh
+cines search Madrid -d tomorrow --limit 100 --offset 0
+cines search Madrid -d tomorrow --limit 100 --offset 100
+```
 
 | Opción | Cómo se interpreta |
 | --- | --- |

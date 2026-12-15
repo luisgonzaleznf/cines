@@ -154,8 +154,16 @@ export const tools = [
   ],
   [
     "get_ticket_link",
-    "Devuelve un enlace solo si queda una sesión inequívoca. No abre enlaces ni compra entradas.",
-    { ...place, pelicula, pelicula_id, cine_id, fecha, hora: hour("Hora de inicio de la sesión."), formato },
+    "Busca una entrada por título completo y pase único. Si recibes títulos sugeridos, confirma la película antes de volver a pedir el enlace. No compra entradas.",
+    {
+      ...place,
+      pelicula: string("Título completo en español u original. Puedes obtenerlo de buscar_sesiones.", 512),
+      pelicula_id,
+      cine_id,
+      fecha,
+      hora: hour("Hora de inicio de la sesión."),
+      formato,
+    },
     ["pelicula"],
   ],
 ].map(([name, description, properties, required = []]) => ({

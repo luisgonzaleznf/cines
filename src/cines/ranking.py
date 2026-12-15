@@ -92,13 +92,14 @@ def plan(app: App, q: dict, *, compare=False) -> dict:
     options.sort(key=rank)
     order = (f"Primero las sesiones con {preferred}. " if tags else "") + ORDERS[criterion]
     order += " En caso de empate, primero el inicio más temprano y después la menor distancia."
-    data.update(sesiones=options[:limit], total_encontrado=len(options), orden=order, criterio=criterion)
-    if options:
+    data.update(planes.page(options, q, limit), orden=order, criterio=criterion)
+    if data["sesiones"]:
+        first = data["sesiones"][0]
         if compare:
             for option in data["sesiones"]:
-                option["diferencia_con_primera"] = difference(option, options[0])
+                option["diferencia_con_primera"] = difference(option, first)
         else:
-            data["recomendacion"] = explain(options[0], criterion)
+            data["recomendacion"] = explain(first, criterion)
     return data
 
 

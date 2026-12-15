@@ -75,6 +75,11 @@ export function markdown(origin, webOnly) {
     out.push("### " + title + " · " + tool.name, "", tool.description, "", origin + path + "?" + query, "");
     if (tool.name === "get_cinema")
       out.push("Es necesario indicar cine, cine_id o recinto_id además del municipio.", "");
+    if (tool.name === "get_ticket_link")
+      out.push(
+        "Si hay titulos_sugeridos, aclara qué película quiere el usuario. sin_sesiones indica que no hubo una coincidencia exacta. sin_enlace indica que existe el pase, pero falta un enlace de venta verificado. Solo usa entrada si el estado es disponible.",
+        "",
+      );
     for (const [name, spec] of Object.entries(tool.inputSchema.properties)) {
       if (postOnly.has(name)) continue;
       const required = tool.inputSchema.required.includes(name) || name === "ciudad";

@@ -16,6 +16,8 @@ test("Instinct recibe instrucciones para no perder sesiones si cambia la cartele
   assert.match(markdown, /formato=SUB%20ESP/);
   assert.match(markdown, /SUB ESP por sí solo no confirma el audio original/);
   assert.match(markdown, /No extrapoles horarios de otros días/);
+  assert.match(markdown, /titulos_sugeridos.*sin_sesiones.*sin_enlace/);
+  assert.match(markdown, /Título completo en español u original/);
 });
 test("la guía conserva los enlaces y los comandos sin JavaScript y carga el script con la política original", async () => {
   const page = await request(GUIDE);

@@ -76,14 +76,14 @@ Las entradas y las respuestas están en español. Las diez primeras herramientas
 
 | Herramienta | Cuándo usarla | Argumentos de ejemplo |
 |---|---|---|
-| `cines_cerca` | Obtener salas y distancias desde la referencia de una localidad o unas coordenadas. | `{"ciudad":"Sevilla","radio":4}` |
+| `cines_cerca` | Obtener salas y distancias. El filtro opcional `cine` admite parte del nombre o un nombre anterior completo. | `{"ciudad":"Salamanca","cine":"OCINE Tormes"}` |
 | `buscar_sesiones` | Consultar pases, filtrar por horarios, formatos y agenda. | `{"ciudad":"Madrid","fecha":"mañana","desde":"20:00","formato":"VOSE"}` |
 | `get_movie` | Consultar sinopsis, dirección, reparto, géneros, país, año, duración y clasificación. Si no coincide el título, año o ID, pide una aclaración. | `{"pelicula":"La odisea","anio":2026}` |
 | `get_cinema` | Identificar un cine. Si hay varias coincidencias, elegir `cine_id`. Devuelve dirección y, si están disponibles, versiones de la fecha e instalaciones por sala. | `{"ciudad":"Madrid","cine":"Renoir Retiro","fecha":"mañana"}` |
 | `get_releases` | Agrupar estrenos por película y distinguir fecha oficial y primera sesión publicada. Admite de 1 a 14 días. | `{"ciudad":"Madrid","dias":7,"solo_proximos":true}` |
 | `get_watchlist` | Leer una página de la exportación local vinculada. Filtra por parte del título. El índice empieza en cero, con 20 resultados por defecto y 100 como máximo. | `{"titulo":"Orbit","inicio":0,"limite":10}` |
 | `plan_movie` | Recomendar y explicar la primera opción. Devuelve tres por defecto. | `{"ciudad":"Madrid","fecha":"mañana","pendientes":true,"formato_preferido":"VOSE","criterio":"cercania"}` |
-| `compare_sessions` | Comparar opciones de una fecha con la primera de la clasificación. Devuelve diez por defecto. | `{"ciudad":"Madrid","fecha":"mañana","vuelta":20,"criterio":"regreso","limite":4}` |
+| `compare_sessions` | Comparar opciones de una fecha con la primera de la página. Devuelve diez por defecto. | `{"ciudad":"Madrid","fecha":"mañana","vuelta":20,"criterio":"regreso","limite":4}` |
 | `get_prices` | Comparar tarifas orientativas de adulto no socio publicadas por las salas. | `{"ciudad":"Madrid","fecha":"mañana","radio":5}` |
 | `get_ticket_link` | Localizar el enlace de una sesión inequívoca. Nunca abre el navegador ni compra entradas. | `{"ciudad":"Madrid","pelicula":"La odisea","cine":"Yelmo Ideal","fecha":"mañana","hora":"20:10"}` |
 | `create_alert` | Previsualizar o instalar el aviso diario de novedades de la lista en macOS o Windows. | `{"hora":"10:00","silencio":"22:00-08:00","estrenos":true}` |
@@ -98,6 +98,8 @@ Las entradas y las respuestas están en español. Las diez primeras herramientas
 - Para [planificar el viaje con Google Maps](rutas.md), pide a `plan_movie`, `compare_sessions` o `buscar_sesiones` que use `antelacion` en minutos. Por ejemplo, con `{"coords":"40.4168,-3.7038","fecha":"mañana","desde":"19:00","modo":"transporte","antelacion":10,"antes_de":"23:30"}` comprueba `salir`, `llegar_antes_de`, `inicio`, `fin_estimado` y `regreso_estimado`. La antelación adelanta la salida. El margen de anuncios se suma al final.
 
 ### Fichas y tarifas locales
+
+En `buscar_sesiones`, `plan_movie` y `compare_sessions`, indica `inicio: 0` para recibir `inicio` y `hay_mas` también en el servidor local. Usa hasta 100 sesiones por página. Conserva los filtros, el orden y la fecha. Suma el número de sesiones leídas a `inicio` mientras queden páginas. Si cambia `total_encontrado`, vuelve a empezar una vez. Si sigue cambiando, indica que el resultado es parcial.
 
 Para Béjar, empieza por `cines_cerca` con `{"ciudad":"Béjar","radio":10}`. Usa el identificador de la respuesta en `get_cinema`, `get_prices` o `buscar_sesiones` con `{"ciudad":"Béjar","recinto_id":"es-bejar-multicines","fecha":"mañana"}`. Las herramientas de planificación, comparación y enlaces también admiten `recinto_id`.
 
@@ -123,7 +125,7 @@ Cuando la consulta incluye las dos fichas de Van Dyck en Salamanca, CINES contra
 - [CarteleraCines.es](https://www.carteleracines.es/mcp-privacy.html) aporta la cartelera. `get_releases` solo puede descubrir estrenos etiquetados con pases anunciados dentro del radio y las fechas. `solo_proximos` requiere una fecha de estreno posterior al día local de la consulta. Una preventa puede figurar antes del estreno.
 - `get_cinema` consulta aforo, sonido e información de movilidad reducida por sala en [Princesa](https://www.cinesrenoir.com/cine/cines-princesa/salas/), [Renoir Retiro](https://www.cinesrenoir.com/cine/renoir-retiro/salas/), [Renoir Plaza de España](https://www.cinesrenoir.com/cine/renoir-plaza-de-espana/salas/) y [Renoir Floridablanca](https://www.cinesrenoir.com/cine/renoir-floridablanca/salas/). Es necesario confirmar qué sala corresponde a cada pase.
 - `get_prices` admite [quince sedes](../README.md#cobertura-y-privacidad), incluidas [Renoir Madrid](https://www.cinesrenoir.com/precios/madrid/), [Renoir Barcelona](https://www.cinesrenoir.com/precios/barcelona/) y [Verdi Madrid](https://madrid.cines-verdi.com/precios). Ordena por tarifa no festiva. Los suplementos de formato se devuelven aparte. Antes de calcular un total comprueba las condiciones de la sesión, en especial las matinales y los estrenos. Muestra las condiciones y la tarifa de festivos cuando se publica. Si no se conoce el precio o cambia el formato de la web, omite el importe. El precio final lo determina la taquilla.
-- `get_ticket_link` devuelve `disponible`, `varias_sesiones`, `sin_enlace` o `sin_sesiones`. Solo incluye `entrada` en el primer caso. Los enlaces pueden ser de afiliación.
+- `get_ticket_link` exige el título completo en español o en su idioma original. `sin_sesiones` indica que ninguna opción coincidió exactamente con los filtros. Si recibes `titulos_sugeridos`, confirma la película con el usuario antes de repetir la consulta. En `varias_sesiones`, concreta el cine, la hora y la versión. En `sin_enlace` hay un pase, pero falta un enlace verificado. Solo `disponible` incluye `entrada`. Los enlaces pueden ser de afiliación.
 - Los conectores de exhibidores comparten con la CLI una caché SQLite con caducidad de 15 o 30 minutos para pases, 24 horas para tarifas y 30 días para instalaciones. El cliente de CarteleraCines.es conserva en memoria hasta doce respuestas de consultas públicas durante 30 segundos, sin escribirlas en disco. No almacena respuestas de Google ni la lista privada en esa caché. Si la fuente limita las solicitudes, deja pasar un tiempo antes de reintentar.
 
 ### Pendientes y avisos

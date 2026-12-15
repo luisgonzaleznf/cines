@@ -116,6 +116,9 @@ def constraints(q: dict, tz: tzinfo, now: datetime | None = None) -> Constraints
         raise UsageError("antelación de 0 a 180 min")
     if not 0 <= q.get("limite", 0) <= 100:
         raise UsageError("límite de 1 a 100")
+    offset = q.get("inicio", 0)
+    if type(offset) is not int or not 0 <= offset <= 10000:
+        raise UsageError("inicio de 0 a 10000 sesiones")
     if mode := q.get("modo"):
         if mode not in ("pie", "coche", "transporte"):
             raise UsageError("usa pie, coche o transporte")
