@@ -62,6 +62,11 @@ class Inputs(unittest.TestCase):
         self.assertEqual(planes.zone({"coords": "28,-16"}, [CINEMA]), canary)
         self.assertEqual(planes.zone({}, [{}, {"codigo_postal": "38001"}]), canary)
         self.assertEqual(planes.zone({}, [CINEMA, {"codigo_postal": "38001"}]), MADRID)
+        place = {"ciudad": "Las Palmas de Gran Canaria"}
+        for code in ("", None, "00000", "xxxxx", 35019, " 35019 "):
+            with self.subTest(code=code):
+                self.assertEqual(planes.zone(place, [{"codigo_postal": code}]), canary)
+        self.assertEqual(planes.zone(PLACE, [{"codigo_postal": None}]), MADRID)
         midnight = datetime(2026, 12, 31, 23, 30, tzinfo=UTC)
         for word in ("", "hoy", "today"):
             self.assertEqual(planes.day(word, MADRID, midnight), "2027-01-01")

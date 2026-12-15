@@ -21,6 +21,14 @@ VENUE = dict(
 )
 SITE = contraste.identify(VENUE)
 URL = "https://tucine.app/cine/1894-megarama-salamanca/"
+ISLAND = dict(
+    id=179,
+    nombre="Cine Yelmo Meridiano",
+    direccion="Avda. La Salle",
+    codigo_postal="38005",
+    localidad_nombre="Santa Cruz de Tenerife",
+    distancia_km=1,
+)
 
 
 def html():
@@ -45,6 +53,23 @@ def html():
     <div class="show-variant"><span class="show-variant__label">VOSE</span>
     <div class="show-times"><button class="time-chip" datetime="{DAY}T19:00:00+01:00">19:00</button></div>
     </div></article></div>"""
+
+
+def island_page(day=DAY, hour="19:00", offset="+01:00"):
+    return (
+        html()
+        .replace(URL, contraste.identify(ISLAND)["fuente_pases"])
+        .replace("Megarama Salamanca", "Meridiano")
+        .replace(
+            "Centro Comercial Vialia, Plaza de la Estación, 37004 Salamanca",
+            "Centro Comercial Meridiano, Santa Cruz de Tenerife",
+        )
+        .replace("Salamanca", "Santa Cruz de Tenerife")
+        .replace(DAY, day)
+        .replace("15/12/2026", date.fromisoformat(day).strftime("%d/%m/%Y"))
+        .replace("19:00", hour)
+        .replace("+01:00", offset)
+    )
 
 
 def show(title="Faro", hour="19:00", version="", **extra):
@@ -80,6 +105,69 @@ def parallel():
 
 
 class CrossCheckTests(unittest.TestCase):
+    def test_guia_insular_valida_la_hora_visible_y_el_desfase_de_cada_fecha(self):
+        site = contraste.identify(ISLAND)
+
+        def clock(day=DAY, **kw):
+            page = island_page(day, **kw)
+            (row,) = tucine.parse_schedule(page, date.fromisoformat(day), site)
+            self.assertEqual(row["hour"], "19:00:00")
+            return row.get("peninsula_clock", False)
+
+        self.assertTrue(clock())
+        self.assertFalse(clock(offset="Z"))
+        self.assertFalse(clock(offset="+00:00"))
+        self.assertFalse(clock("2026-07-14"))
+        self.assertTrue(clock("2026-07-14", offset="+02:00"))
+        for day, h, offset in [
+            (DAY, "19:00", "+02:00"),
+            ("2026-07-14", "19:00", "Z"),
+            ("2026-03-29", "01:30", "+01:00"),
+            ("2026-10-25", "01:30", "+00:00"),
+        ]:
+            with self.subTest(day=day), self.assertRaises(SchemaError):
+                clock(day, hour=h, offset=offset)
+        self.assertIsNone(contraste.identify(dict(ISLAND, codigo_postal="28005")))
+        with self.assertRaises(SchemaError):
+            tucine.parse_schedule(
+                island_page().replace("19:00<", "18:00<"), date.fromisoformat(DAY), site
+            )
+
+    def test_reloj_peninsular_necesita_coincidencias_de_la_misma_sede_y_jornada(self):
+        site = contraste.identify(ISLAND)
+        first = show(cinema_id=179)
+        second = show("Sol", "20:15", cinema_id=179)
+        third = show("Mar", "21:45", cinema_id=179)
+        local = [dict(r, peninsula_clock=True, version="VOSE") for r in (first, second, third)]
+        for base in (
+            [],
+            [first, dict(second, date="2026-12-16")],
+            [first, dict(second, cinema_id=207)],
+            [first, dict(second, hour="19:15:00")],
+            [first, second, dict(first, hour="18:00:00"), dict(second, hour="19:15:00")],
+        ):
+            with self.subTest(count=len(base)):
+                rows = Rows([r.copy() for r in base])
+                self.assertFalse(contraste.merge(rows, local, site, DAY))
+                self.assertIn("hora local", rows.notices[0])
+                self.assertEqual(rows, base)
+        rows = Rows([first.copy(), second.copy()])
+        mixed = [*local[:2], dict(local[2], peninsula_clock=False)]
+        self.assertFalse(contraste.merge(rows, mixed, site, DAY))
+        self.assertTrue(contraste.merge(rows, local, site, DAY))
+        self.assertEqual([x["hour"] for x in rows], ["19:00:00", "20:15:00", "21:45:00"])
+        self.assertTrue(rows[-1]["unverified"])
+        self.assertFalse(rows[-1]["url"])
+
+    def test_una_hora_no_corrobora_el_reloj_de_toda_la_sede(self):
+        site = contraste.identify(ISLAND)
+        local = tucine.parse_schedule(island_page(), date.fromisoformat(DAY), site)
+        rows = Rows()
+        with patch.object(contraste.registro, "cached", return_value=(local, 1)):
+            self.assertFalse(contraste.Window().reconcile(rows, [ISLAND], DAY))
+        self.assertIn("hora local", rows.notices[0])
+        self.assertFalse(rows)
+
     def test_two_independent_proofs_and_canonical_link(self):
         self.assertEqual(SITE["fuente_pases"], URL)
         for k in ("id", "nombre", "direccion", "localidad_nombre", "codigo_postal"):

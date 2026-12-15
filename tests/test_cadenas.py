@@ -67,7 +67,27 @@ class ChainLinks(unittest.TestCase):
                     "Crta. Del Rincon",
                     "35010",
                 ),
-                "https://www.yelmocines.es/cartelera/las-palmas/yelmo-cines-las-arenas",
+                "https://cineyelmo.com/es?cinema=cinepolis-las-arenas",
+            ),
+            (
+                cinema(
+                    16940462,
+                    "Multicines Artesiete Las Terrazas",
+                    "Telde",
+                    "Autovía de Gran Canarias, km 5,5",
+                    "35220",
+                ),
+                "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+            ),
+            (
+                cinema(
+                    17226228,
+                    "Multicines Tenerife",
+                    "San Cristóbal de La Laguna",
+                    "CC Alcampo, Camino de la Hornera s/n",
+                    "38208",
+                ),
+                "https://multicinestenerife.com/cartelera-tenerife",
             ),
             (
                 cinema(161, "mk2 Cinesur Nervión Plaza", "Sevilla", "Avda. Luis De Morales", "41005"),
@@ -149,9 +169,12 @@ class ChainLinks(unittest.TestCase):
         self.assertEqual(enriquecer(local), local)
 
     def test_fixed_links_and_mk2_homepage(self):
-        self.assertEqual(len(_SITES), 36)
-        self.assertEqual(len({url for *_, url in _SITES.values()}), 29)
+        self.assertEqual(len(_SITES), 38)
+        self.assertEqual(len({url for *_, url in _SITES.values()}), 31)
         selectors = {
+            "Cine Yelmo Las Arenas 3D": ("cineyelmo.com", "cinema=cinepolis-las-arenas"),
+            "Cine Yelmo Meridiano": ("cineyelmo.com", "cinema=meridiano-santa-cruz-tenerife"),
+            "Cine Yelmo Premium Alisios": ("cineyelmo.com", "cinema=premium-alisios-las-palmas"),
             "Cine Yelmo Premium Lagoh": ("cineyelmo.com", "cinema=cinepolis-premium-lagoh"),
             "Cine Yelmo Imaginalia": ("cineyelmo.com", "cinema=imaginalia-albacete"),
             "Numax": ("www.numax.org", "locale=es"),

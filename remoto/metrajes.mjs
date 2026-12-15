@@ -8,7 +8,12 @@ export function reconcileLengths(rows, cinemas, day) {
   const selected = new Map();
   for (const c of cinemas) {
     const site = sites[c.id];
-    if (site && key(c.nombre) === key(site.name) && key(c.localidad_nombre) === key(site.city))
+    if (
+      site &&
+      day >= (site.checked ?? checked) &&
+      key(c.nombre) === key(site.name) &&
+      key(c.localidad_nombre) === key(site.city)
+    )
       selected.set(c.id, site);
   }
   if (!selected.size) return;
@@ -34,7 +39,7 @@ export function reconcileLengths(rows, cinemas, day) {
       durations: { ...values, Cine: film.minutes },
       minutes: Math.max(film.minutes, ...Object.values(values)),
       cinema_minutes_source: film.source ?? site.source,
-      cinema_minutes_date: checked,
+      cinema_minutes_date: site.checked ?? checked,
     };
   }
 }

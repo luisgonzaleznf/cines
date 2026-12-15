@@ -2,7 +2,7 @@
 
 import json
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from cines import recintos, registro
@@ -37,6 +37,55 @@ CRISTAL = dict(
 G_URL = "https://www.golem.es/golem/golem-yamaguchi/20280101"
 N_URL = "https://www.numax.org/cinema?locale=es"
 C_URL = "https://www.cristalcines.com/peliculas/cartelera"
+TENERIFE = dict(
+    id=17226228,
+    recinto_id="cc-17226228",
+    nombre="Multicines Tenerife",
+    codigo_postal="38208",
+    direccion="CC Alcampo, Camino de la Hornera s/n",
+    localidad_nombre="San Cristóbal de La Laguna",
+)
+T_URL = "https://multicinestenerife.com/cartelera-tenerife"
+
+
+def tenerife_page(first=TODAY):
+    week = [(first + timedelta(days=n)) for n in range(7)]
+    labels = "lunes martes miércoles jueves viernes sábado domingo".split()
+    head = "".join(
+        f'<div class="amy-movie-showtimews-cell"><h5>{labels[d.weekday()]}</h5>'
+        f'<div class="showtimes-day">{d:%d/%m/%Y}</div></div>'
+        for d in week
+    )
+
+    def card(title, slug, lang, times):
+        url = f"https://multicinestenerife.com/pelicula/{slug}"
+        cells = ""
+        for day, slots in zip(week, times + [()] * (7 - len(times)), strict=True):
+            hours = "".join(f'<div class="amy-movie-intro-times"><span>{h}</span></div>' for h in slots)
+            cells += f"""<div class="amy-movie-showtimews-cell">
+            <div class="intro-date-time"><div class="th">{labels[day.weekday()]}</div>
+            <div class="date">{day:%d/%m/%Y}</div></div>
+            <div class="amy-movie-intro-list">{hours}<a href="https://venta.example/">Entradas</a></div>
+            </div>"""
+        return f"""<div class="amy-movie-showtimews-row">
+        <div class="amy-movie-showtimews-cell"><div class="amy-movie-item">
+        <div class="amy-movie-item-poster"><a href="{url}"><img alt="{title}"></a></div>
+        <h3 class="amy-movie-field-title"><a href="{url}">{title}</a></h3>
+        <div class="amy-movie-field-language"><div class="amy-movie-custom-field-content">{lang}</div></div>
+        <span class="amy-movie-field-duration">01 horas 35 minutos</span>
+        <div class="amy-movie-field-release_date">30/12/2030</div></div></div>{cells}</div>"""
+
+    return (
+        f"""<title>Cartelera Tenerife - Multicines Tenerife - Cartelera - Tu cine en Alcampo La Laguna</title>
+        <link rel="canonical" href="{T_URL}-2"><meta property="og:url" content="{T_URL}-2">
+        <div class="amy-movie-showtimews-wrapper"><div class="amy-movie-showtimews-row header">
+        <h3 class="showtimes-title">Horario semanal</h3>{head}</div>"""
+        + card("Charlas de Cine: Faro &amp; Piedra (VOSE)", "ciclo-faro", "", [(), ("19:00",)])
+        + card("Faro &amp; Piedra", "faro", "Castellano", [("16:45",), ("21:15", "22:30")])
+        + "</div>"
+    )
+
+
 G_PAGE = """
 <title>Cartelera Golem Yamaguchi</title>Plaza Yamaguchi, 9 · 31008 Pamplona
 <a href="/golem/golem-yamaguchi"><span class="txtNegNoDia">Viernes<br>31/12/2027</span></a>
@@ -214,7 +263,14 @@ class Daily(unittest.TestCase):
     def cached(self, label, seconds, load, *, domain):
         self.assertEqual(seconds, 1800)
         self.assertIn(
-            domain, ("www.golem.es", "www.numax.org", "www.cristalcines.com", "cinesbabel.com")
+            domain,
+            (
+                "www.golem.es",
+                "www.numax.org",
+                "www.cristalcines.com",
+                "cinesbabel.com",
+                "multicinestenerife.com",
+            ),
         )
         if label not in self.cache:
             self.cache[label] = load(), 1800000000
@@ -564,12 +620,135 @@ class Daily(unittest.TestCase):
                     date.fromisoformat(DAY) if venue is GOLEM else TODAY,
                 )
 
+    def test_tenerife_week_and_cycle_do_not_move_tickets_or_copy_minutes(self):
+        self.pages[T_URL] = tenerife_page()
+        old = dict(
+            cinema_id=TENERIFE["id"],
+            date=DAY,
+            hour="21:15:00",
+            title="Faro y Piedra",
+            minutes=108,
+            version="",
+            film_id=42,
+            url="venta",
+            room=3,
+        )
+        other = dict(old, cinema_id=123, hour="19:00:00")
+        rows = recintos.Rows([old, other])
+        self.assertTrue(diarias.reconcile(rows, [TENERIFE], DAY, ""))
+        self.assertEqual(diarias.datetime.now.call_args.args[0].key, "Atlantic/Canary")
+        self.assertIn(other, rows)
+        self.assertEqual(len(rows), 4)
+        cycle, ordinary, late = sorted(
+            (x for x in rows if x["cinema_id"] == TENERIFE["id"]), key=lambda x: x["hour"]
+        )
+        self.assertEqual(
+            (cycle["hour"], cycle["version"], cycle["cycle"], cycle["url"]),
+            ("19:00:00", "VOSE", "Charlas de Cine", ""),
+        )
+        self.assertNotEqual(cycle["film_id"], 42)
+        self.assertIn("coloquio", cycle["after_note"])
+        self.assertEqual(
+            (ordinary["film_id"], ordinary["minutes"], ordinary["room"], ordinary["url"]),
+            (42, 108, 3, "venta"),
+        )
+        self.assertEqual(ordinary["durations"], {"CarteleraCines.es": 108, "Cine": 95})
+        self.assertEqual(ordinary["cinema_minutes_source"], T_URL)
+        self.assertNotIn("duration_source", ordinary)
+        self.assertEqual((late["minutes"], late["version"], late["url"]), (95, "Castellano", ""))
+        self.assertEqual(old["version"], "")
+        self.assertNotIn("venta.example", str(rows))
+        today = recintos.Rows()
+        self.assertTrue(diarias.reconcile(today, [TENERIFE], TODAY.isoformat(), ""))
+        self.assertEqual([(x["hour"], x["duration_source"]) for x in today], [("16:45:00", T_URL)])
+        self.assertFalse(diarias.reconcile(recintos.Rows(), [TENERIFE], "2028-01-03", ""))
+        self.read.assert_called_once_with(T_URL)
+
+    def test_tenerife_simultaneous_versions_do_not_inherit_ambiguous_sale_or_sequel(self):
+        self.pages[T_URL] = tenerife_page().replace("19:00", "21:15")
+        ambiguous = dict(
+            cinema_id=TENERIFE["id"],
+            date=DAY,
+            hour="21:15:00",
+            title="Faro y Piedra",
+            version="",
+            minutes=80,
+            film_id=42,
+            url="venta-sin-version",
+        )
+        sequel = dict(ambiguous, film_id=43, title="Faro y Piedra: El regreso", url="venta-secuela")
+        rows = recintos.Rows([ambiguous, sequel])
+        self.assertTrue(diarias.reconcile(rows, [TENERIFE], DAY, ""))
+        matched = [x for x in rows if x.get("source_url") == T_URL]
+        self.assertIn(sequel, rows)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(
+            sorted((x["hour"], x["version"]) for x in matched),
+            [("21:15:00", "Castellano"), ("21:15:00", "VOSE"), ("22:30:00", "Castellano")],
+        )
+        self.assertTrue(all(not x["url"] and x["minutes"] == 95 for x in matched))
+        self.assertTrue(any("varios pases" in n for n in rows.notices))
+
+    def test_tenerife_canary_clock_includes_local_two_and_rejects_gap_or_fold(self):
+        for day in (date(2028, 3, 26), date(2028, 10, 29)):
+            page = tenerife_page(day)
+            with self.assertRaises(SchemaError):
+                diarias.parse_schedule(TENERIFE["id"], page.replace("16:45", "01:30"), day)
+            rows = diarias.parse_schedule(TENERIFE["id"], page.replace("16:45", "02:30"), day)
+            self.assertIn("02:30:00", [x["hour"] for x in rows])
+
+    def test_tenerife_unknown_metadata_and_explicit_languages(self):
+        page = (
+            tenerife_page()
+            .replace("Castellano", "Catalán (sin subtítulos)")
+            .replace("01 horas 35 minutos", "01 horas 66 minutos")
+        )
+        rows = diarias.parse_schedule(TENERIFE["id"], page, TODAY)
+        self.assertEqual({x["version"] for x in rows}, {"VOSE", "Catalán (sin subtítulos)"})
+        self.assertTrue(all(not x["minutes"] for x in rows))
+        rows = diarias.parse_schedule(
+            TENERIFE["id"], tenerife_page().replace("Castellano", "Sin confirmar"), TODAY
+        )
+        self.assertEqual({x["version"] for x in rows}, {"VOSE", ""})
+
+    def test_tenerife_refuses_mixed_films_days_or_broken_tables_without_erasing_provider(self):
+        page = tenerife_page()
+        for before, after in (
+            ("Alcampo La Laguna", "Otro cine"),
+            ("cartelera-tenerife-2", "otra-pagina"),
+            ('alt="Charlas', 'alt="Otra'),
+            ("/pelicula/ciclo-faro", "/pelicula/otra"),
+            ('class="date">01/01/2028', 'class="date">02/01/2028'),
+            ("viernes", "domingo"),
+            ("21:15", "24:00"),
+            ('class="amy-movie-intro-times"', 'hidden class="amy-movie-intro-times"'),
+            (
+                'class="amy-movie-custom-field-content"></div>',
+                'class="amy-movie-custom-field-content">Castellano</div>',
+            ),
+        ):
+            with self.subTest(field=before), self.assertRaises(SchemaError):
+                diarias.parse_schedule(TENERIFE["id"], page.replace(before, after, 1), TODAY)
+        self.pages[T_URL] = tenerife_page(TODAY - timedelta(days=1))
+        provider = dict(
+            cinema_id=TENERIFE["id"], date=DAY, title="Otro título", hour="19:00:00", url="venta"
+        )
+        rows = recintos.Rows([provider])
+        self.assertFalse(diarias.reconcile(rows, [TENERIFE], DAY, ""))
+        self.assertEqual(rows, [provider])
+        self.assertIn("contrastar", rows.notices[0])
+
     def test_identity_failures_skip_fetch(self):
-        for venue in (GOLEM, NUMAX, CRISTAL, BABEL):
+        for venue in (GOLEM, NUMAX, CRISTAL, BABEL, TENERIFE):
             for field in ("nombre", "codigo_postal", "direccion", "localidad_nombre", "recinto_id"):
                 other = {**venue, field: "otra"}
                 self.assertFalse(diarias.reconcile(recintos.Rows(), [other], DAY, ""))
             self.assertFalse(diarias.reconcile(recintos.Rows(), [venue, venue], DAY, ""))
+        for other in (
+            dict(TENERIFE, zona="Europe/Madrid"),
+            {k: v for k, v in TENERIFE.items() if k != "recinto_id"},
+        ):
+            self.assertFalse(diarias.reconcile(recintos.Rows(), [other], DAY, ""))
         self.read.assert_not_called()
 
     def test_partial_failures_and_unmatched_rows_are_retained(self):

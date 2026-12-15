@@ -465,6 +465,193 @@ test("Una duración del cine o del proveedor conserva su fuente y prevalece sobr
   assert(!rows[0].duration_source);
 });
 
+const TENERIFE = {
+  id: 17226228,
+  recinto_id: "cc-17226228",
+  nombre: "Multicines Tenerife",
+  codigo_postal: "38208",
+  direccion: "CC Alcampo, Camino de la Hornera s/n",
+  localidad_nombre: "San Cristóbal de La Laguna",
+};
+const T_URL = "https://multicinestenerife.com/cartelera-tenerife";
+const island = { cal: calendar("38", now), date: day };
+function tenerifePage(first = island.cal) {
+  const week = Array.from({ length: 7 }, (_, i) => first.plus(i)).map((date) => [
+    "domingo lunes martes miércoles jueves viernes sábado".split(" ")[new Date(date).getUTCDay()],
+    date.split("-").reverse().join("/"),
+  ]);
+  const head = week
+    .map(
+      ([name, date]) => `<div class="amy-movie-showtimews-cell"><h5>${name}</h5>
+    <div class="showtimes-day">${date}</div></div>`,
+    )
+    .join("");
+  function card(title, slug, lang, times) {
+    const url = "https://multicinestenerife.com/pelicula/" + slug;
+    const cells = week
+      .map(([name, date], i) => {
+        const hours = (times[i] ?? [])
+          .map((h) => `<div class="amy-movie-intro-times"><span>${h}</span></div>`)
+          .join("");
+        return `<div class="amy-movie-showtimews-cell">
+            <div class="intro-date-time"><div class="th">${name}</div>
+            <div class="date">${date}</div></div>
+            <div class="amy-movie-intro-list">${hours}<a href="https://venta.example/">Entradas</a></div>
+            </div>`;
+      })
+      .join("");
+    return `<div class="amy-movie-showtimews-row">
+        <div class="amy-movie-showtimews-cell"><div class="amy-movie-item">
+        <div class="amy-movie-item-poster"><a href="${url}"><img alt="${title}"></a></div>
+        <h3 class="amy-movie-field-title"><a href="${url}">${title}</a></h3>
+        <div class="amy-movie-field-language"><div class="amy-movie-custom-field-content">${lang}</div></div>
+        <span class="amy-movie-field-duration">01 horas 35 minutos</span>
+        <div class="amy-movie-field-release_date">30/12/2030</div></div></div>${cells}</div>`;
+  }
+  return (
+    `<title>Cartelera Tenerife - Multicines Tenerife - Cartelera - Tu cine en Alcampo La Laguna</title>
+        <link rel="canonical" href="${T_URL}-2"><meta property="og:url" content="${T_URL}-2">
+        <div class="amy-movie-showtimews-wrapper"><div class="amy-movie-showtimews-row header">
+        <h3 class="showtimes-title">Horario semanal</h3>${head}</div>` +
+    card("Charlas de Cine: Faro &amp; Piedra (VOSE)", "ciclo-faro", "", [[], ["19:00"]]) +
+    card("Faro &amp; Piedra", "faro", "Castellano", [["16:45"], ["21:15", "22:30"]]) +
+    "</div>"
+  );
+}
+
+test("Tenerife conserva el ciclo, el horario canario y las duraciones sin trasladar la venta", async (t) => {
+  const { pages, cached, calls } = fixture(t);
+  pages.set(T_URL, tenerifePage());
+  const old = {
+    id: TENERIFE.id,
+    date: day,
+    hour: "21:15",
+    title: "Faro y Piedra",
+    minutes: 108,
+    version: "",
+    film: 42,
+    ticket: "venta",
+    room: 3,
+  };
+  const other = { ...old, id: 123, hour: "19:00" };
+  const rows = [old, other];
+  assert.ok(await diarias(rows, [TENERIFE], island, cached, []));
+  assert.ok(rows.includes(other));
+  assert.equal(rows.length, 4);
+  const [cycle, ordinary, late] = rows
+    .filter((x) => x.id === TENERIFE.id)
+    .sort((a, b) => a.hour.localeCompare(b.hour));
+  assert.deepEqual(
+    [cycle.hour, cycle.version, cycle.cycle, cycle.ticket],
+    ["19:00", "VOSE", "Charlas de Cine", undefined],
+  );
+  assert.notEqual(cycle.film, 42);
+  assert.match(cycle.after_note, /coloquio/);
+  assert.deepEqual([ordinary.film, ordinary.minutes, ordinary.room, ordinary.ticket], [42, 108, 3, "venta"]);
+  assert.deepEqual(ordinary.durations, { "CarteleraCines.es": 108, Cine: 95 });
+  assert.equal(ordinary.cinema_minutes_source, T_URL);
+  assert.equal(ordinary.duration_source, undefined);
+  assert.deepEqual([late.minutes, late.version, late.ticket], [95, "Castellano", undefined]);
+  assert.equal(old.version, "");
+  assert.doesNotMatch(JSON.stringify(rows), /venta\.example/);
+  const today = [];
+  assert.ok(await diarias(today, [TENERIFE], { ...island, date: island.cal.today }, cached, []));
+  assert.deepEqual(
+    today.map((x) => [x.hour, x.duration_source]),
+    [["16:45", T_URL]],
+  );
+  assert.equal(await diarias([], [TENERIFE], { ...island, date: "2028-01-03" }, cached, []), false);
+  assert.deepEqual(calls, [T_URL]);
+});
+
+test("Tenerife no asigna una venta ambigua a pases simultáneos ni a una secuela", async (t) => {
+  const { pages, cached } = fixture(t);
+  pages.set(T_URL, tenerifePage().replace("19:00", "21:15"));
+  const ambiguous = {
+    id: TENERIFE.id,
+    date: day,
+    hour: "21:15",
+    title: "Faro y Piedra",
+    version: "",
+    minutes: 80,
+    film: 42,
+    ticket: "venta-sin-version",
+  };
+  const sequel = { ...ambiguous, film: 43, title: "Faro y Piedra: El regreso", ticket: "venta-secuela" };
+  const rows = [ambiguous, sequel],
+    notices = [];
+  assert.ok(await diarias(rows, [TENERIFE], island, cached, notices));
+  const matched = rows.filter((x) => x.source === T_URL);
+  assert.ok(rows.includes(sequel));
+  assert.equal(rows.length, 4);
+  assert.deepEqual(matched.map((x) => [x.hour, x.version]).sort(), [
+    ["21:15", "Castellano"],
+    ["21:15", "VOSE"],
+    ["22:30", "Castellano"],
+  ]);
+  assert.ok(matched.every((x) => !x.ticket && x.minutes === 95));
+  assert.ok(notices.some((n) => n.includes("varios pases")));
+});
+
+test("Tenerife valida el cambio de hora de Canarias y descarta firmas incompletas", async (t) => {
+  for (const date of ["2028-03-26", "2028-10-29"]) {
+    const cal = calendar("38", Date.parse(date + "T10:00:00Z")),
+      html = tenerifePage(cal);
+    await assert.rejects(parseDaily(TENERIFE.id, html.replace("16:45", "01:30"), { cal, date }));
+    const rows = await parseDaily(TENERIFE.id, html.replace("16:45", "02:30"), { cal, date });
+    assert.ok(rows.some((x) => x.hour === "02:30"));
+  }
+  const { cached, calls } = fixture(t);
+  for (const field of ["nombre", "direccion", "codigo_postal", "localidad_nombre", "recinto_id", "zona"])
+    assert.equal(await diarias([], [{ ...TENERIFE, [field]: "otra" }], island, cached, []), false);
+  assert.equal(await diarias([], [TENERIFE, TENERIFE], island, cached, []), false);
+  assert.equal(await diarias([], [{ ...TENERIFE, recinto_id: undefined }], island, cached, []), false);
+  assert.equal(await diarias([], [TENERIFE], q, cached, []), false);
+  assert.deepEqual(calls, []);
+});
+
+test("Tenerife solo enriquece con idiomas y metrajes explícitos", async () => {
+  const page = tenerifePage()
+    .replace("Castellano", "Catalán (sin subtítulos)")
+    .replaceAll("01 horas 35 minutos", "01 horas 66 minutos");
+  const rows = await parseDaily(TENERIFE.id, page, island);
+  assert.deepEqual(new Set(rows.map((x) => x.version)), new Set(["VOSE", "Catalán (sin subtítulos)"]));
+  assert.ok(rows.every((x) => !x.minutes));
+  const unknown = await parseDaily(
+    TENERIFE.id,
+    tenerifePage().replace("Castellano", "Sin confirmar"),
+    island,
+  );
+  assert.deepEqual(new Set(unknown.map((x) => x.version)), new Set(["VOSE", ""]));
+});
+
+test("Tenerife rechaza páginas antiguas, carteles o fechas incoherentes y conserva los pases anteriores", async (t) => {
+  const html = tenerifePage();
+  for (const [before, after] of [
+    ["Alcampo La Laguna", "Otro cine"],
+    ["cartelera-tenerife-2", "otra-pagina"],
+    ['alt="Charlas', 'alt="Otra'],
+    ["/pelicula/ciclo-faro", "/pelicula/otra"],
+    ['class="date">01/01/2028', 'class="date">02/01/2028'],
+    ["viernes", "domingo"],
+    ["21:15", "24:00"],
+    ['class="amy-movie-intro-times"', 'hidden class="amy-movie-intro-times"'],
+    [
+      'class="amy-movie-custom-field-content"></div>',
+      'class="amy-movie-custom-field-content">Castellano</div>',
+    ],
+  ])
+    await assert.rejects(parseDaily(TENERIFE.id, html.replace(before, after), island));
+  const { pages, cached } = fixture(t);
+  pages.set(T_URL, tenerifePage(calendar("38", now - 86400000)));
+  const provider = { id: TENERIFE.id, date: day, title: "Otro título", hour: "19:00", ticket: "venta" };
+  const rows = [provider],
+    notices = [];
+  assert.equal(await diarias(rows, [TENERIFE], island, cached, notices), false);
+  assert.deepEqual(rows, [provider]);
+  assert.match(notices[0], /contrastar/);
+});
+
 test("Rechaza otras sedes, fechas, horas e identificadores incoherentes", async () => {
   for (const [site, page, before, after] of [
     [GOLEM, G_PAGE, "idCine=2", "idCine=3"],

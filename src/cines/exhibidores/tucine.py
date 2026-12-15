@@ -18,6 +18,7 @@ from .util import fetch, listing, text
 FILMS = "https://tucine.app/pelicula/"
 _SLUG = r"[1-9][0-9]{0,9}-[a-z0-9]+(?:-[a-z0-9]+)*"
 _ZONE = ZoneInfo("Europe/Madrid")
+_CANARY = ZoneInfo("Atlantic/Canary")
 
 # El expediente del ICAA confirma el título de distribución en España,
 # el año de producción y la duración de la misma obra.
@@ -193,8 +194,22 @@ def _page(html, canonical, kind):
     return soup, entries[0]
 
 
+def schedule_zone(site):
+    # La huella del directorio incluye el código postal. Nunca se deduce
+    # la zona del texto de la guía ni de la ubicación de quien consulta.
+    if site.get("huella_guia") and re.fullmatch(r"(35|38)[0-9]{3}", site.get("codigo_postal") or ""):
+        return _CANARY
+    return _ZONE
+
+
+def _matches_zone(moment, zone):
+    local = moment.replace(tzinfo=zone)
+    return local.utcoffset() == local.replace(fold=1).utcoffset() == moment.utcoffset()
+
+
 def parse_schedule(html: str, today: date, site: dict) -> list[dict]:
     url = site["fuente_pases"]
+    zone = schedule_zone(site)
     soup, venue = _page(html, url, "MovieTheater")
     address = venue.get("address")
     _require(
@@ -246,8 +261,9 @@ def parse_schedule(html: str, today: date, site: dict) -> list[dict]:
                 for button in group.select(".show-times button.time-chip"):
                     count += 1
                     hour = text(button)
+                    stamp = button.get("datetime", "")
                     try:
-                        moment = datetime.fromisoformat(button.get("datetime", ""))
+                        moment = datetime.fromisoformat(stamp)
                     except ValueError:
                         raise SchemaError("Horario incompleto en Tu Cine.") from None
                     _require(
@@ -255,9 +271,14 @@ def parse_schedule(html: str, today: date, site: dict) -> list[dict]:
                         and moment.date() == day
                         and moment.second == moment.microsecond == 0
                         and moment.strftime("%H:%M") == hour
-                        and moment.astimezone(_ZONE).isoformat() == moment.isoformat()
+                        and moment.isoformat() == stamp.replace("Z", "+00:00")
                     )
-                    show = listing("tucine", slug, title, day, hour, version=version)
+                    show = listing("tucine", slug, title, day, hour, version=version, zone=zone)
+                    if not _matches_zone(moment, zone):
+                        # Algunos cines canarios muestran horas locales en pantalla
+                        # y el desfase peninsular en el HTML. Falta validar la jornada.
+                        _require(zone == _CANARY and _matches_zone(moment, _ZONE))
+                        show["peninsula_clock"] = True
                     event = button.get("data-showtime-id", "")
                     if re.fullmatch(r"[1-9][0-9]{0,15}", event):
                         show["guide_event"] = event

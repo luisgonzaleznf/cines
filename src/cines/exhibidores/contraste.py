@@ -7,7 +7,6 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from functools import lru_cache
 from importlib.resources import files
-from zoneinfo import ZoneInfo
 
 from .. import programacion, registro
 from ..coincidencias import key
@@ -147,18 +146,41 @@ def _compare_minutes(row, other, url):
     row["guide_url"] = url
 
 
+def _local_clock(main, guide, common):
+    """Un desfase incorrecto en el HTML no puede mover una sesión de hora."""
+    if len({title for title, _ in common}) < 2 or len({hour for _, hour in common}) < 2:
+        return False
+    if 2 * len(common) <= min(len(main), len(guide)):
+        return False
+    # La hora visible debe explicar más coincidencias que adelantar o
+    # retrasar una hora la guía. No se cruzan los límites de la jornada.
+    for delta in (-1, 1):
+        shifted = sum((title, f"{int(hour[:2]) + delta:02d}{hour[2:]}") in main for title, hour in guide)
+        if shifted >= len(common):
+            return False
+    return True
+
+
 def merge(rows, local, site, day):
     """La guía solo completa huecos. Nunca mover el enlace del proveedor a otro pase."""
     cid = site["id"]
     name, url = site["nombre"], site["fuente_pases"]
     group = [r for r in rows if r["cinema_id"] == cid and r["date"] == day]
     if any(r.get("source_url") for r in group):
-        return
+        return False
     main = _index(group)
-    guide = _index((r for r in local if r["cinema_id"] == cid and r["date"] == day), main)
+    candidates = [r for r in local if r["cinema_id"] == cid and r["date"] == day]
+    guide = _index(candidates, main)
     if not guide:
-        return
+        return False
     common = main.keys() & guide.keys()
+    marked = sum(bool(r.get("peninsula_clock")) for r in candidates)
+    if marked and (marked != len(candidates) or not _local_clock(main, guide, common)):
+        rows.notices.append(
+            f"No se pudo confirmar la hora local de {name} en Tu Cine el {day}. "
+            f"Comprueba los pases en {site.get('url_cartelera') or url}"
+        )
+        return False
     prefer = (
         cid in PREFER_GUIDE
         # En Axion exigimos además una sustitución, nunca una mera ausencia.
@@ -176,16 +198,18 @@ def merge(rows, local, site, day):
         if len(others) == len(items) == 1:
             orig, ref = others[0], items[0]
             a, b = _language(orig.get("version", "")), _language(ref.get("version", ""))
+            same_room = not ref.get("room") or orig.get("room") in (None, "", ref["room"])
             conflict = a and b and a != b
             if conflict:
                 orig.update(version="", unverified=True, url="")
                 rows.notices.append(f"Las fuentes discrepan sobre la versión en {name} a las {slot[1]}.")
-            elif ref.get("version") and not orig.get("version"):
+            elif same_room and ref.get("version") and not orig.get("version"):
                 orig.update(version=ref["version"], source_url=url, checked=ref["checked"])
                 compared = True
             if (
                 ref.get("version_source")
                 and not conflict
+                and same_room
                 and (
                     orig.get("version") == ref["version"]
                     or (key(orig.get("version") or "") in {"vose", "v o s e"} and b == "vose")
@@ -196,6 +220,8 @@ def merge(rows, local, site, day):
                     version_source=ref["version_source"],
                     version_checked=ref["version_checked"],
                 )
+                if ref.get("room"):
+                    orig["room"] = ref["room"]
             remote, other = orig.get("minutes"), ref.get("minutes")
             if not conflict and ref.get("after_note"):
                 orig["after_note"] = ref["after_note"]
@@ -257,6 +283,7 @@ def merge(rows, local, site, day):
         rows.notices.append(
             f"Datos de {name} según Tu Cine. Los pases de una sola guía requieren confirmación del cine. {url}"
         )
+    return True
 
 
 class Window:
@@ -272,7 +299,7 @@ class Window:
         if delay > 0:
             time.sleep(remaining(delay))
         self.next_read = time.monotonic() + 1
-        today = datetime.now(ZoneInfo("Europe/Madrid")).date()
+        today = datetime.now(tucine.schedule_zone(site)).date()
         return tucine.Guide(site).schedule(today)
 
     def reconcile(self, rows, cinemas, day, film=""):
@@ -308,8 +335,7 @@ class Window:
                     tucine.enrich(record, site["id"])
                     local.append(record)
             if local:
-                merge(rows, local, site, day)
-                supplemented = True
+                supplemented = merge(rows, local, site, day) or supplemented
             else:
                 rows.notices.append(tucine.no_showtimes(site, day, film, items))
         return supplemented

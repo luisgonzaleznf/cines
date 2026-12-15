@@ -8,7 +8,7 @@ La CLI y los dos servidores MCP parten del mismo directorio y aplican las mismas
 | --- | --- |
 | ¿Qué cines hay cerca? | [CarteleraCines.es](https://www.carteleracines.es/) localiza hasta 50 cines. El [directorio complementario](recintos.md) identifica otras sedes y corrige nombres y municipios. |
 | ¿Qué ponen ese día? | CINES cruza la fecha y el identificador de cada cine. Consulta hasta seis localidades y, cuando existe un lector para el recinto, busca pases en la programación del propio cine. |
-| ¿Faltan horarios? | El [mapa de correspondencias](../src/cines/datos/contrastes.json) identifica 208 recintos de ambas guías mediante el nombre y la ubicación. Si cambia la identidad, se descarta ese cruce. Una consulta contrasta hasta cinco sedes con [Tu Cine](https://tucine.app/), empezando por las que no tienen pases. |
+| ¿Faltan horarios? | El [mapa de correspondencias](../src/cines/datos/contrastes.json) identifica 213 recintos de ambas guías mediante el nombre y la ubicación. Si cambia la identidad, se descarta ese cruce. Una consulta contrasta hasta cinco sedes con [Tu Cine](https://tucine.app/), empezando por las que no tienen pases. |
 | ¿Se puede comprar? | Cuando hay una única sesión y un enlace de venta válido, CINES puede mostrarlo. Los pases añadidos desde una segunda guía se marcan `sin_confirmar` y no reciben una entrada de otra sesión. La disponibilidad la confirma la taquilla. |
 
 ## Programación publicada por los cines
@@ -17,6 +17,7 @@ CINES consulta la programación de estos recintos según el lugar, la fecha y el
 
 - [Multicines Béjar](https://www.multicinesbejar.com/), [Broadway Valladolid](https://cbroadway.net/broadway.html), [Van Dyck Salamanca](https://salamanca.cinesvandyck.com/cartelera), [Cine Juventud](https://cinejuventud.com/) y [Palacio de Congresos de Jaca](https://congresosjaca.es/programas/cine-en-jaca/).
 - [Renoir](https://www.cinesrenoir.com/) en Princesa, Retiro, Plaza de España y Floridablanca, [Verdi Madrid](https://madrid.cines-verdi.com/cartelera), [7 Infantes](https://www.cines7infantes.com/), [Golem Yamaguchi](https://www.golem.es/golem/golem-yamaguchi/) y [Cine Albéniz](https://cinealbeniz.com/cartelera/).
+- [Multicines Tenerife](https://multicinestenerife.com/cartelera-tenerife) en La Laguna. Se lee el horario semanal de la web del cine. Una actividad de «Charlas de Cine» conserva su hora de inicio y su idioma. El metraje de la película excluye el tiempo que pueda durar el coloquio.
 - [Cines Babel](https://cinesbabel.com/cartelera/), [NUMAX](https://www.numax.org/cinema?locale=es), [Cristal](https://www.cristalcines.com/peliculas/cartelera) y [Multicines Norte](https://multicinesnorte.eu/).
 - [Cineteca Madrid](https://www.cinetecamadrid.com/programacion?to=today), [Filmoteca de Zaragoza](https://filmotecazaragoza.com/programacion/) y el [Teatro Principal de Donostia](https://www.donostiakultura.eus/es/visitanos/teatros-salas/teatro-principal) a través de [Kulturklik](https://opendata.euskadi.eus/catalogo/-/kulturklik-agenda-cultural/). Consulta las [fuentes locales y su atribución](recintos.md#fuentes-locales-y-atribución).
 
@@ -29,6 +30,14 @@ Una consulta por ciudad puede agotar el límite de fuentes antes de revisar toda
 - **Versión.** Una sala puede publicar el formato de imagen y omitir el idioma. Una etiqueta 2D no implica doblaje. Si CINES ha podido verificar el idioma por separado, muestra `fuente_version` y `version_comprobada_en`.
 - **Regreso.** Ante dos duraciones distintas sin una respuesta concluyente del cine, consulta `duraciones_publicadas`. Se calcula la vuelta con la mayor. Un pase sin duración puede aparecer en la cartelera pero queda fuera de una búsqueda con hora máxima de regreso.
 - **Lista vacía.** Para hoy se excluyen los pases comenzados y aquellos a los que ya no se llega. Para fechas futuras, comprueba si el cine ya ha publicado ese día. La falta de datos no demuestra un cierre.
+
+### Horarios en Canarias
+
+Las sesiones de las islas se expresan en `Atlantic/Canary`. En invierno una hora terminada en `Z` equivale a la hora local de Canarias. En verano el desfase es `+01:00`. El agente debe conservar la zona que devuelve CINES.
+
+En [Meridiano](https://cineyelmo.com/es?cinema=meridiano-santa-cruz-tenerife), [Las Arenas](https://cineyelmo.com/es?cinema=cinepolis-las-arenas), [Alisios](https://cineyelmo.com/es?cinema=premium-alisios-las-palmas), [Las Terrazas](https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas) y [7 Palmas](https://ocinepremium7palmas.es/cartellera), la guía puede mostrar la hora correcta con el desfase peninsular en los datos de la página. Para usar esas horas se exige que todas las etiquetas sigan el mismo criterio y que coincidan al menos dos películas y dos horas distintas en la misma sede y fecha. Debe coincidir más de la mitad de la lista más corta y haber más coincidencias que al desplazar la guía una hora en cualquier sentido.
+
+Si falla la comprobación, CINES conserva los datos de la fuente principal y avisa. Nunca mueve la sesión una hora para hacerla coincidir. Las horas ambiguas o inexistentes al cambiar de horario se descartan.
 
 ## Salas y aforo
 
@@ -48,6 +57,8 @@ La programación se actualiza al consultar. Los horarios de los exhibidores y de
 | Instalaciones consultadas en directo | Hasta 30 días | Hasta 24 horas |
 
 Las tarifas de [Myrtea](https://www.neocine.es/cine/5/premium-myrtea) y [Axion Córdoba](https://cordoba.cinesaxion.com/index?pag=promociones) caducan a los 30 días. Hasta la siguiente revisión se conserva el enlace y se indica que el precio está sin confirmar. Por las condiciones de [Neocine](https://www.neocine.es/w/35/aviso-legal) y [Axion](https://cordoba.cinesaxion.com/index?pag=aviso-legal), CINES evita descargar sus páginas automáticamente. Para las sesiones de esos recintos contrasta las guías y enlaza la cartelera oficial.
+
+[Multicines Tenerife](https://multicinestenerife.com/precios-cine-en-tenerife) y [OCINE Premium 7 Palmas](https://ocinepremium7palmas.es/precios-y-promociones) también usan referencias de 30 días. En La Laguna se indica por separado la tarifa reducida de ciertos horarios. En 7 Palmas los suplementos por Dolby Atmos, 3D y Screen X no se suman automáticamente. Los estrenos del miércoles pueden quedar fuera del descuento.
 
 Los cambios de operador, las equivalencias de recintos y las verificaciones puntuales de duración o idioma se revisan aparte. CINES vuelve a comprobar la identidad de la película o del pase antes de usarlos. Las comprobaciones puntuales no crean sesiones.
 

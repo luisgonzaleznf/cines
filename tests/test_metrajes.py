@@ -5,11 +5,27 @@ from datetime import UTC, datetime
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-from cines import planes, precios
+from cines import identidades, planes, precios
 from cines.exhibidores import contraste, metrajes, tucine
 from cines.recintos import Rows
 
 DAY = "2026-12-15"
+ISLANDS = (
+    (
+        17226228,
+        "Multicines Tenerife",
+        "San Cristóbal de La Laguna",
+        "38208",
+        "CC Alcampo, Camino de la Hornera s/n",
+    ),
+    (
+        33228,
+        "OCINE 7 Palmas Premium",
+        "Las Palmas de Gran Canaria",
+        "35019",
+        "Av Pintor Felo Monzón, 44",
+    ),
+)
 VENUE = dict(id=188, nombre="Cine Yelmo Imaginalia", localidad_nombre="Albacete", distancia_km=1.5)
 ROW = dict(
     cinema_id=188,
@@ -24,6 +40,40 @@ ROW = dict(
 
 
 class EvidenceTest(unittest.TestCase):
+    def test_islas_precios_sin_descargar_ni_asumir_suplementos(self):
+        def prices(day, **updates):
+            cinemas = [
+                dict(
+                    id=i,
+                    recinto_id=f"cc-{i}",
+                    nombre=n,
+                    localidad_nombre=city,
+                    codigo_postal=cp,
+                    direccion=street,
+                    distancia_km=1,
+                )
+                | updates
+                for i, n, city, cp, street in ISLANDS
+            ]
+            with patch("cines.precios.fetch_page", side_effect=AssertionError("Lectura inesperada")):
+                return precios.compare(list(identidades.apply(cinemas, [])), day)
+
+        for day, expected in [(DAY, [8.8, 9.9]), ("2026-12-16", [6.1, 6.9])]:
+            values = prices(day)
+            self.assertEqual([x["euros_no_festivo"] for x in values], expected)
+            tenerife, palmas = values
+            self.assertIn("17:30", tenerife["condiciones"])
+            self.assertNotIn("euros_festivo", tenerife)
+            self.assertEqual(tenerife["suplemento_gafas_3d_euros"], 1.5)
+            self.assertEqual(palmas["euros_festivo"], 9.9)
+            self.assertEqual(palmas["suplemento_screen_x_euros"], 2.5)
+            self.assertEqual(palmas["suplemento_dolby_atmos_euros"], 1)
+            self.assertEqual(palmas["suplemento_3d_euros"], 2)
+            self.assertIn("estrenos", palmas["condiciones"])
+        for pair in (prices(DAY, direccion="Otra"), prices("2026-12-14"), prices("2027-01-15")):
+            for item in pair:
+                self.assertFalse(any("euros" in k for k in item))
+
     def test_return_and_provenance(self):
         class Source:
             def nearby(self, q):
@@ -89,6 +139,103 @@ class EvidenceTest(unittest.TestCase):
                 self.assertTrue(0 < film["minutes"] <= 1440)
                 self.assertEqual(url.scheme, "https")
                 self.assertTrue(url.hostname and not url.username)
+
+    def test_islas_metraje_de_la_edicion_y_solo_desde_su_revision(self):
+        site = dict(
+            id=204, nombre="Cine Yelmo Las Arenas 3D", localidad_nombre="Las Palmas de Gran Canaria"
+        )
+        row = dict(
+            ROW,
+            cinema_id=204,
+            film_id=8099655224385423,
+            slug="4861-spider-man-brand-new-brand-new-day",
+            title="Spider-Man: Brand New Day",
+            minutes=152,
+        )
+        earlier = [dict(row, date="2026-12-14")]
+        metrajes.reconcile(earlier, [site], "2026-12-14")
+        self.assertNotIn("durations", earlier[0])
+        current = [row]
+        metrajes.reconcile(current, [site], DAY)
+        self.assertEqual(current[0]["durations"], {"Tu Cine": 152, "Cine": 153})
+        self.assertEqual(current[0]["cinema_minutes_date"], DAY)
+        self.assertEqual(current[0]["minutes"], 153)
+
+    def test_vuelta_en_canarias_con_tres_duraciones_y_un_minuto_de_diferencia(self):
+        city = "Las Palmas de Gran Canaria"
+        site = dict(id=33228, nombre="OCINE Premium 7 Palmas", localidad_nombre=city, distancia_km=4)
+        published = {"CarteleraCines.es": 131, "Tu Cine": 135}
+        show = dict(
+            ROW,
+            cinema_id=33228,
+            film_id=11794,
+            title="The Holiday (Vacaciones)",
+            hour="17:15:00",
+            minutes=135,
+            durations=published,
+        )
+
+        class Source:
+            def nearby(self, q):
+                return [site]
+
+            def listings(self, city, day, film, releases):
+                shows = Rows([show])
+                metrajes.reconcile(shows, [site], day)
+                return shows
+
+        now = datetime(2026, 12, 14, 9, tzinfo=UTC)
+        args = dict(ciudad=city, fecha=DAY, ida=20, vuelta=20)
+        result = planes.search(dict(args, antes_de="20:09"), Source(), now=now)
+        self.assertEqual(result["zona"], "Atlantic/Canary")
+        (item,) = result["sesiones"]
+        self.assertEqual(item["duraciones_publicadas"], dict(published, Cine=139))
+        self.assertEqual(item["regreso_estimado"], "2026-12-15T20:09:00Z")
+        early = planes.search(dict(args, antes_de="20:08"), Source(), now=now)
+        self.assertEqual(early["sesiones"], [])
+        self.assertNotIn("Cine", published)
+
+    def test_sala_acreditada_solo_para_el_evento_y_sin_pisar_otra_sala(self):
+        site = dict(
+            id=33228,
+            nombre="OCINE Premium 7 Palmas",
+            fuente_pases="https://tucine.app/cine/750-ocine-premium-7-palmas/",
+        )
+        ref = dict(
+            ROW,
+            cinema_id=33228,
+            title="Dune: Parte tres",
+            slug="2026-dune-parte-tres",
+            guide_event="1166967",
+            hour="19:15:00",
+            version="Sesiones",
+            checked="2026-12-15T10:00:00Z",
+        )
+        wrong = dict(ref, guide_event="1166966")
+        tucine.enrich(wrong, 33228)
+        self.assertNotIn("room", wrong)
+        tucine.enrich(ref, 33228)
+        for room, version in (("", "VOSE"), ("4", ""), ("8", "")):
+            primary = Rows(
+                [
+                    dict(
+                        ROW,
+                        cinema_id=33228,
+                        title=ref["title"],
+                        hour=ref["hour"],
+                        room=room,
+                        version=version,
+                    )
+                ]
+            )
+            contraste.merge(primary, [ref], site, DAY)
+            self.assertEqual(primary[0]["room"], room or "4")
+            if room == "8":
+                self.assertNotIn("version_source", primary[0])
+                self.assertFalse(primary[0]["version"])
+            else:
+                self.assertEqual(primary[0]["version"], "VOSE · Atmos · 2D")
+                self.assertEqual(primary[0]["version_source"], ref["version_source"])
 
     def test_version_evidence_matches_only_the_same_event_and_prior_label(self):
         def read(**changes):

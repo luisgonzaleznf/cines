@@ -5,11 +5,155 @@ import { guideFilm } from "./exhibidores.mjs";
 import { mergeGuide } from "./contraste.mjs";
 import { sessions, validate } from "./consulta.mjs";
 import { prices, facilities } from "./salas.mjs";
+import { normalize } from "./fuentes.mjs";
 
 const day = "2026-12-15";
 const cinema = { id: 188, nombre: "Cine Yelmo Imaginalia", localidad_nombre: "Albacete", distancia_km: 1.5 };
 const show = { id: 188, film: 11755, title: "Desposados", minutes: 99, hour: "19:00", version: "" };
 const now = Date.parse("2026-12-14T08:00:00Z");
+test("tarifas canarias por fecha y dirección, sin sumar suplementos ni descargar páginas", async () => {
+  const islands = [
+    [
+      17226228,
+      "Multicines Tenerife",
+      "San Cristóbal de La Laguna",
+      "38208",
+      "CC Alcampo, Camino de la Hornera s/n",
+    ],
+    [33228, "OCINE 7 Palmas Premium", "Las Palmas de Gran Canaria", "35019", "Av Pintor Felo Monzón, 44"],
+  ];
+  const read = async (date, overrides = {}) => {
+    const sites = await Promise.all(
+      islands.map(([id, nombre, localidad_nombre, codigo_postal, direccion]) =>
+        normalize({
+          id,
+          recinto_id: "cc-" + id,
+          nombre,
+          localidad_nombre,
+          codigo_postal,
+          direccion,
+          distancia_km: 1,
+          ...overrides,
+        }),
+      ),
+    );
+    const q = validate(
+      "get_prices",
+      { ciudad: "Telde", fecha: date },
+      false,
+      Date.parse(date + "T09:00:00Z"),
+    );
+    const answer = await prices(q, sites, () => assert.fail("Lectura inesperada"), []);
+    assert.equal(answer.zona, "Atlantic/Canary");
+    return answer.precios;
+  };
+  for (const [date, expected] of [
+    [day, [8.8, 9.9]],
+    ["2026-12-16", [6.1, 6.9]],
+  ]) {
+    const result = await read(date);
+    assert.deepEqual(
+      result.map((x) => x.euros_no_festivo),
+      expected,
+    );
+    const [tenerife, palmas] = result;
+    assert.match(tenerife.condiciones, /17:30/);
+    assert.equal(tenerife.euros_festivo, undefined);
+    assert.equal(tenerife.suplemento_gafas_3d_euros, 1.5);
+    assert.equal(palmas.euros_festivo, 9.9);
+    assert.equal(palmas.suplemento_screen_x_euros, 2.5);
+    assert.equal(palmas.suplemento_dolby_atmos_euros, 1);
+    assert.equal(palmas.suplemento_3d_euros, 2);
+    assert.match(palmas.condiciones, /estrenos/);
+  }
+  for (const pair of [
+    await read(day, { direccion: "Otra" }),
+    await read("2026-12-14"),
+    await read("2027-01-15"),
+  ])
+    for (const item of pair) assert.ok(!Object.keys(item).some((key) => key.includes("euros")));
+});
+
+test("el metraje de la edición insular vale desde la fecha de su revisión", () => {
+  const site = {
+    id: 204,
+    nombre: "Cine Yelmo Las Arenas 3D",
+    localidad_nombre: "Las Palmas de Gran Canaria",
+  };
+  const row = {
+    ...show,
+    id: 204,
+    film: 8099655224385423,
+    slug: "4861-spider-man-brand-new-brand-new-day",
+    title: "Spider-Man: Brand New Day",
+    minutes: 152,
+  };
+  const rows = [row];
+  reconcileLengths(rows, [site], "2026-12-14");
+  assert.equal(rows[0].durations, undefined);
+  reconcileLengths(rows, [site], day);
+  assert.deepEqual(rows[0].durations, { "Tu Cine": 152, Cine: 153 });
+  assert.equal(rows[0].cinema_minutes_date, day);
+  assert.equal(rows[0].minutes, 153);
+});
+
+test("la vuelta en Canarias respeta tres duraciones y un límite que cambia en un minuto", () => {
+  const ciudad = "Las Palmas de Gran Canaria";
+  const site = { id: 33228, nombre: "OCINE Premium 7 Palmas", localidad_nombre: ciudad, distancia_km: 4 };
+  const durations = { "CarteleraCines.es": 131, "Tu Cine": 135 };
+  const rows = [
+    {
+      ...show,
+      id: site.id,
+      film: 11794,
+      title: "The Holiday (Vacaciones)",
+      hour: "17:15",
+      minutes: 135,
+      durations,
+    },
+  ];
+  reconcileLengths(rows, [site], day);
+  const search = (antes_de) => {
+    const args = { ciudad, fecha: day, ida: 20, vuelta: 20, antes_de };
+    const plan = validate("plan_movie", args, false, now);
+    assert.equal(plan.cal.zone, "Atlantic/Canary");
+    return sessions(plan, rows, [site], []).sesiones;
+  };
+  const [item] = search("20:09");
+  assert.deepEqual(item.duraciones_publicadas, { ...durations, Cine: 139 });
+  assert.equal(item.regreso_estimado, "2026-12-15T20:09:00Z");
+  assert.deepEqual(search("20:08"), []);
+  assert.ok(!("Cine" in durations));
+});
+
+test("la sala del evento solo se incorpora si no contradice a la del proveedor", () => {
+  const site = {
+    id: 33228,
+    nombre: "OCINE Premium 7 Palmas",
+    fuente_pases: "https://tucine.app/cine/750-ocine-premium-7-palmas/",
+  };
+  const row = { ...show, id: site.id, title: "Dune: Parte tres", hour: "19:15" };
+  const raw = { ...row, slug: "2026-dune-parte-tres", guide_event: "1166967" };
+  assert.equal(guideFilm({ ...raw, guide_event: "1166966" }, site.id, day).room, undefined);
+  const ref = guideFilm(raw, site.id, day);
+  for (const [room, version] of [
+    ["", "VOSE"],
+    ["4", ""],
+    ["8", ""],
+  ]) {
+    const rows = [{ ...row, room, version }];
+    mergeGuide(rows, [ref], site, day, []);
+    assert.equal(rows[0].room, room || "4");
+    if (room === "8") {
+      assert.equal(rows[0].version_source, undefined);
+      assert.equal(rows[0].version, "");
+    } else {
+      assert.equal(rows[0].version_source, ref.version_source);
+      assert.equal(rows[0].version, "VOSE · Atmos · 2D");
+    }
+  }
+});
+
 test("la duración publicada y el cálculo de regreso se distinguen", () => {
   const rows = [show];
   reconcileLengths(rows, [cinema], day);

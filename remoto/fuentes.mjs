@@ -188,6 +188,7 @@ export function page(url) {
       url,
     ) ||
     /^https:\/\/cinealbeniz\.com\/cartelera\/\?fecha_sesion=\d{4}-\d\d-\d\d$/.test(url) ||
+    url === "https://multicinestenerife.com/cartelera-tenerife" ||
     data.venues.some((v) => v.fuente_pases === url) ||
     /^https:\/\/www\.multicinesbejar\.com\/(?:pelicula\/[a-z0-9-]{1,180})?$/.test(url) ||
     /^https:\/\/salamanca\.cinesvandyck\.com\/[a-z0-9-]{1,120}$/.test(url) ||

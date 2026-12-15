@@ -7,8 +7,19 @@ import { durationFor, mergeSchedule } from "./programacion.mjs";
 const GOLEM = 17097802,
   NUMAX = 16746220,
   CRISTAL = 689,
+  TENERIFE = 17226228,
   BABEL = 593;
 const sites = new Map([
+  [
+    TENERIFE,
+    [
+      "Multicines Tenerife",
+      "San Cristóbal de La Laguna",
+      "CC Alcampo, Camino de la Hornera s/n",
+      "38208",
+      "https://multicinestenerife.com/cartelera-tenerife",
+    ],
+  ],
   [
     BABEL,
     ["Cines Babel", "Valencia", "C/ Vte Sancho Tello, 10", "46021", "https://cinesbabel.com/cartelera/"],
@@ -56,14 +67,19 @@ function attr(tag, name) {
   const match = new RegExp("\\s" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "i").exec(tag);
   return visible(match?.[1] ?? match?.[2]);
 }
-const has = (tag, cls) => attr(tag, "class").split(" ").includes(cls);
+// Descartar las clases ausentes antes de decodificar miles de celdas del horario semanal.
+const has = (tag, cls) =>
+  (tag.includes(cls) || tag.includes("&")) &&
+  (tag === '<div class="' + cls + '">' || attr(tag, "class").split(" ").includes(cls));
 
 // Respetar los límites de las celdas y div anidados, incluso cuando hay otros
 // recintos o películas en la página. Solo se reconocen etiquetas conocidas.
 function elements(html, tag, cls) {
   const stack = [],
     result = [];
-  for (const match of html.matchAll(new RegExp("</?" + tag + "\\b[^>]*>", "gi"))) {
+  const pattern = new RegExp("</?" + tag + "\\b[^>]*>", "gi");
+  let match;
+  while ((match = pattern.exec(html))) {
     if (match[0][1] === "/") {
       const open = stack.pop();
       check(open);
@@ -349,6 +365,148 @@ function cristal(html, q, add, { movies, events }) {
   }
 }
 
+function tenerifeMovie(card) {
+  const link = one(elements(one(elements(card, "h3", "amy-movie-field-title")).body, "a"));
+  const slug = /^https:\/\/multicinestenerife\.com\/pelicula\/([a-z0-9-]{1,180})$/.exec(
+    attr(link.tag, "href"),
+  );
+  const poster = one(elements(one(elements(card, "div", "amy-movie-item-poster")).body, "a"));
+  const raw = visible(link.body);
+  check(
+    slug &&
+      attr(poster.tag, "href") === slug[0] &&
+      attr(one(poster.body.match(/<img\b[^>]*>/gi) ?? []), "alt") === raw,
+  );
+  const cycle = raw.startsWith("Charlas de Cine: ") ? "Charlas de Cine" : "";
+  const vose = raw.endsWith(" (VOSE)");
+  let title = raw.replace(/^Charlas de Cine: /, "").replace(/ \(VOSE\)$/, "");
+  const labels = elements(card, "div", "amy-movie-field-language");
+  const lengths = elements(card, "span", "amy-movie-field-duration");
+  check(labels.length <= 1 && lengths.length <= 1);
+  const language = labels.length ? part(labels[0].body, "div", "amy-movie-custom-field-content") : "";
+  check(!vose || !language || language === "VOSE");
+  let version = ["VOSE", "Castellano", "Catalán (sin subtítulos)"].includes(language) ? language : "";
+  if (vose) version = "VOSE";
+  if (title.endsWith(" 3D")) {
+    title = title.slice(0, -3);
+    version = (version + " 3D").trim();
+  }
+  const length = /^(\d{1,2}) horas? ([0-5]?\d) minutos?$/.exec(visible(lengths[0]?.body));
+  const total = length ? Number(length[1]) * 60 + Number(length[2]) : 0;
+  const info = { minutes: total > 0 && total <= 1440 ? total : 0 };
+  if (cycle) info.cycle = cycle;
+  check(key(title));
+  return { slug: slug[1], title, version, info };
+}
+
+function tenerife(html, q, add) {
+  check(
+    q.cal.zone === "Atlantic/Canary" &&
+      key(part(html, "title")) ===
+        "cartelera tenerife multicines tenerife cartelera tu cine en alcampo la laguna",
+  );
+  // La página pública no lleva sufijo, pero WordPress declara la variante -2.
+  const source = sites.get(TENERIFE)[4];
+  const canonical = attr(
+    one((html.match(/<link\b[^>]*>/gi) ?? []).filter((x) => attr(x, "rel") === "canonical")),
+    "href",
+  );
+  check([source, source + "-2"].includes(canonical));
+  for (const meta of html.match(/<meta\b[^>]*>/gi) ?? [])
+    if (attr(meta, "property") === "og:url") check(attr(meta, "content") === canonical);
+  const table = one(elements(html, "div", "amy-movie-showtimews-wrapper"));
+  check(
+    !/<(?:del|s)\b|<[^>]*\s(?:hidden\b|aria-hidden=["']?true\b)|display\s*:\s*none|visibility\s*:\s*hidden/i.test(
+      table.tag + table.body,
+    ),
+  );
+  const rows = elements(table.body, "div", "amy-movie-showtimews-row");
+  check(rows.length > 1 && rows.length <= 101 && one(rows.filter((x) => has(x.tag, "header"))) === rows[0]);
+  check(key(part(rows[0].body, "h3", "showtimes-title")) === "horario semanal");
+  const dates = Array.from({ length: 7 }, (_, i) => {
+    const date = q.cal.plus(i);
+    return { date, label: dateLabel(date), name: weekday(date) };
+  });
+  const cells = (row) => elements(row.body, "div", "amy-movie-showtimews-cell");
+  const header = cells(rows[0]).filter((c) => c.body.includes("showtimes-day"));
+  check(header.length === dates.length);
+  for (const [i, { label, name }] of dates.entries()) {
+    check(part(header[i].body, "div", "showtimes-day") === label);
+    check(key(part(header[i].body, "h5")) === name);
+  }
+  const seen = new Set();
+  let count = 0;
+  for (const row of rows.slice(1)) {
+    const columns = cells(row);
+    const movie = one(columns.filter((c) => c.body.includes("amy-movie-item-poster")));
+    const film = tenerifeMovie(one(elements(movie.body, "div", "amy-movie-item")).body);
+    check(!seen.has(film.slug));
+    seen.add(film.slug);
+    const group = columns.filter((c) => c.body.includes("intro-date-time"));
+    check(group.length === dates.length);
+    for (const [i, { date, label, name }] of dates.entries()) {
+      const stamp = one(elements(group[i].body, "div", "intro-date-time"));
+      check(part(stamp.body, "div", "date") === label);
+      check(key(part(stamp.body, "div", "th")) === name);
+      const times = one(elements(group[i].body, "div", "amy-movie-intro-list"));
+      for (const slot of elements(times.body, "div", "amy-movie-intro-times")) {
+        const hour = part(slot.body, "span");
+        check(visible(slot.body) === hour);
+        add("multicines-tenerife", film.slug, film.title, date, hour, film.version, film.info);
+        count++;
+      }
+    }
+  }
+  check(count === (table.body.match(/\bamy-movie-intro-times\b/g) ?? []).length);
+}
+
+function mergeTenerife(rows, local, notices, q) {
+  // La misma obra puede usar «y» o «&», pero se exige el título completo
+  // y el minuto exacto para conservar una entrada del proveedor.
+  const slot = (x) => key(x.title.replaceAll(" & ", " y ")) + "|" + x.hour;
+  const source = sites.get(TENERIFE)[4];
+  const groups = new Map(),
+    result = [];
+  for (const ref of local) {
+    const identity = slot(ref);
+    if (!groups.has(identity)) groups.set(identity, { prior: [], official: [] });
+    groups.get(identity).official.push(ref);
+  }
+  for (const row of rows) {
+    const group = row.id === TENERIFE && (!row.date || row.date === q.date) && groups.get(slot(row));
+    if (group) group.prior.push({ ...row, priorMinutes: row.minutes });
+    else result.push(row);
+  }
+  for (const { prior, official } of groups.values()) {
+    const refs =
+      prior.length && new Set(prior.map((x) => key(x.title))).size === 1
+        ? official.map((ref) => ({ ...ref, title: prior[0].title }))
+        : official;
+    mergeSchedule(prior, refs, notices, TENERIFE);
+    for (const { priorMinutes: old, ...item } of prior) {
+      if (item.source === source) {
+        const { minutes } = item;
+        if (old && minutes && old !== minutes) {
+          Object.assign(item, {
+            durations: { "CarteleraCines.es": old, Cine: minutes },
+            minutes: Math.max(old, minutes),
+            cinema_minutes_source: source,
+            cinema_minutes_date: q.cal.today,
+          });
+        } else if (minutes && refs.every((ref) => ref.minutes === minutes)) item.duration_source = source;
+        if (item.cycle === "Charlas de Cine") {
+          // La taquilla de las charlas es independiente de la ordinaria.
+          delete item.ticket;
+          item.after_note =
+            "Charlas de Cine en Multicines Tenerife puede incluir un coloquio. El metraje corresponde a la película.";
+        }
+      }
+      result.push(item);
+    }
+  }
+  rows.splice(0, rows.length, ...result);
+}
+
 function babelTitle(raw) {
   const [left, ...suffix] = raw.split(" – ");
   if (!suffix.length) return raw;
@@ -506,7 +664,7 @@ export async function parseDaily(id, raw, q) {
     check(rows.size <= 500);
   }
   if (id === CRISTAL) cristal(html, q, add, cristalMetadata(raw));
-  else ({ [GOLEM]: golem, [NUMAX]: numax, [BABEL]: babel })[id](html, q, add);
+  else ({ [GOLEM]: golem, [NUMAX]: numax, [BABEL]: babel, [TENERIFE]: tenerife })[id](html, q, add);
   check(rows.size);
   const result = [];
   for (const { identity, ...row } of rows.values()) {
@@ -524,6 +682,11 @@ function applies(cinemas, id) {
   if (candidates.length !== 1) return false;
   const [name, city, address, postcode] = sites.get(id);
   const [site] = candidates;
+  if (
+    id === TENERIFE &&
+    (site.recinto_id !== "cc-" + id || (site.zona ?? "Atlantic/Canary") !== "Atlantic/Canary")
+  )
+    return false;
   return (
     (site.recinto_id === undefined || site.recinto_id === "cc-" + id) &&
     site.codigo_postal === postcode &&
@@ -536,7 +699,7 @@ function applies(cinemas, id) {
 export async function diarias(rows, cinemas, q, cached, notices) {
   let confirmed = false;
   for (const [id, [name]] of sites) {
-    if (!applies(cinemas, id)) continue;
+    if (!applies(cinemas, id) || (id === TENERIFE && q.cal.zone !== "Atlantic/Canary")) continue;
     const url = siteURL(id, q);
     const reference = id === GOLEM ? q.date : q.cal.today;
     try {
@@ -562,6 +725,7 @@ export async function diarias(rows, cinemas, q, cached, notices) {
         if (!notices.includes(notice)) notices.push(notice);
       }
       if (id === BABEL) mergeBabel(rows, current, notices, q.date);
+      else if (id === TENERIFE) mergeTenerife(rows, current, notices, q);
       else
         mergeSchedule(
           rows,

@@ -136,15 +136,45 @@ function compareMinutes(item, other, url) {
   item.guide_url = url;
 }
 
+// Si la guía de Canarias marca el huso peninsular necesitamos corroborar
+// dos películas y dos horas, y descartar una coincidencia igual a ±1 hora.
+function localClock(main, guide, common) {
+  if (common < 2 || common * 2 <= Math.min(main.size, guide.size)) return false;
+  const titles = new Set(),
+    times = new Set();
+  let earlier = 0,
+    later = 0;
+  for (const slot of guide.keys()) {
+    const [title, hour] = slot.split("|");
+    if (main.has(slot)) {
+      titles.add(title);
+      times.add(hour);
+    }
+    const match = (h) => main.has(title + "|" + String(h).padStart(2, "0") + hour.slice(2));
+    const h = Number(hour.slice(0, 2));
+    if (match(h - 1)) earlier++;
+    if (match(h + 1)) later++;
+  }
+  return titles.size >= 2 && times.size >= 2 && common > Math.max(earlier, later);
+}
+
 export function mergeGuide(rows, local, site, day, notices) {
   const { id, nombre: name, fuente_pases: url } = site;
   const selected = (row) => row.id === id && (!row.date || row.date === day);
   const group = rows.filter(selected);
-  if (group.some((r) => r.source)) return;
+  if (group.some((r) => r.source)) return false;
   const main = index(group),
-    guide = index(local.filter(selected), main);
-  if (!guide.size) return;
+    candidates = local.filter(selected),
+    guide = index(candidates, main);
+  if (!guide.size) return false;
   const common = [...main.keys()].filter((k) => guide.has(k)).length;
+  const marked = candidates.filter((r) => r.peninsula_clock).length;
+  if (marked && (marked !== candidates.length || !localClock(main, guide, common))) {
+    notices.push(
+      `No se pudo confirmar la hora local de ${name} en Tu Cine el ${day}. Comprueba los pases en ${site.url_cartelera || url}`,
+    );
+    return false;
+  }
   const prefer =
     priority.has(id) &&
     (id !== 706 || main.size === guide.size) &&
@@ -163,26 +193,30 @@ export function mergeGuide(rows, local, site, day, notices) {
         ref = refs[0];
       const a = language(item.version),
         b = language(ref.version);
+      const sameRoom = !ref.room || !item.room || item.room === ref.room;
       const conflict = a && b && a !== b;
       if (conflict) {
         item.version = "";
         item.unverified = true;
         delete item.ticket;
         notices.push("Las fuentes discrepan sobre la versión en " + name + " a las " + item.hour + ".");
-      } else if (ref.version && !item.version) {
+      } else if (sameRoom && ref.version && !item.version) {
         Object.assign(item, { version: ref.version, source: url, checked: ref.checked });
         compared = true;
       }
       if (
         ref.version_source &&
         !conflict &&
+        sameRoom &&
         (item.version === ref.version || (["vose", "v o s e"].includes(key(item.version)) && b === "vose"))
-      )
+      ) {
         Object.assign(item, {
           version: ref.version,
           version_source: ref.version_source,
           version_checked: ref.version_checked,
         });
+        if (ref.room) item.room = ref.room;
+      }
       if (!conflict && ref.after_note) item.after_note = ref.after_note;
       if (ref.minutes && !item.minutes && !conflict) {
         Object.assign(item, {
@@ -259,6 +293,7 @@ export function mergeGuide(rows, local, site, day, notices) {
         " según Tu Cine. Los pases de una sola guía requieren confirmación del cine. " +
         url,
     );
+  return true;
 }
 
 export async function supplement(rows, cinemas, q, cached, notices) {
@@ -290,8 +325,7 @@ export async function supplement(rows, cinemas, q, cached, notices) {
         return guideBatch(html, await guided(html, site, q), site, q);
       });
       if (local.length) {
-        mergeGuide(rows, local, site, q.date, notices);
-        any = true;
+        any = mergeGuide(rows, local, site, q.date, notices) || any;
       } else notices.push(noShowtimes(site, q, last));
     } catch (e) {
       notices.push("No se pudo contrastar " + site.nombre + " con Tu Cine. " + url);

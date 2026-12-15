@@ -34,6 +34,7 @@ def main():
         "titles": TITLES,
         "filmFacts": FACTS,
         "datedPrices": tarifas_extra.DATED,
+        "priceSources": tarifas_extra._CINEMAS,
         "buildings": cadenas._BUILDINGS,
         "cinemaLengths": json.loads(
             (ROOT / "src/cines/datos/metrajes.json").read_text(encoding="utf-8")

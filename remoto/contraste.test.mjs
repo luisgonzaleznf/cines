@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { identify, guided, mergeGuide, supplement } from "./contraste.mjs";
-import { data, validate, sessions } from "./consulta.mjs";
+import { calendar, data, validate, sessions } from "./consulta.mjs";
 import { cacheFor, normalize, page, boundedCache } from "./fuentes.mjs";
 import { guideFilm } from "./exhibidores.mjs";
 
@@ -22,6 +22,14 @@ const cinema = {
   distancia_km: 1.41,
 };
 const url = "https://tucine.app/cine/1894-megarama-salamanca/";
+const meridiano = {
+  id: 179,
+  nombre: "Cine Yelmo Meridiano",
+  localidad_nombre: "Santa Cruz de Tenerife",
+  codigo_postal: "38005",
+  direccion: "Avda. La Salle",
+  distancia_km: 1,
+};
 const main = (extra = {}) => ({
   id: cinema.id,
   film: 1,
@@ -191,6 +199,79 @@ function markup() {
       <div class="show-times"><button class="time-chip" datetime="${date}T19:00:00+01:00">19:00</button></div>
     </div></article></div>`;
 }
+function islandPage(site, day = date, offset = "+01:00", time = "19:00") {
+  return markup()
+    .replaceAll(url, site.fuente_pases)
+    .replaceAll(cinema.nombre, "Meridiano")
+    .replace(
+      "Centro Comercial Vialia, Plaza de la Estación, 37004 Salamanca",
+      "Centro Comercial Meridiano, Santa Cruz de Tenerife",
+    )
+    .replaceAll("Salamanca", "Santa Cruz de Tenerife")
+    .replaceAll(date, day)
+    .replace("15/12/2026", day.split("-").reverse().join("/"))
+    .replaceAll("19:00", time)
+    .replace("+01:00", offset);
+}
+
+test("Canarias admite el desfase local y marca el peninsular sin desplazar la hora", async () => {
+  const site = await identify(meridiano);
+  const read = (day, offset, time) =>
+    guided(islandPage(site, day, offset, time), site, { date: day, cal: calendar("38", Date.parse(day)) });
+  for (const [day, offset, flag] of [
+    [date, "+01:00", true],
+    [date, "Z", false],
+    [date, "+00:00", false],
+    ["2026-07-14", "+01:00", false],
+    ["2026-07-14", "+02:00", true],
+  ]) {
+    const [item] = await read(day, offset);
+    assert.equal(item.hour, "19:00");
+    assert.equal(!!item.peninsula_clock, flag);
+  }
+  await assert.rejects(read(date, "+02:00"));
+  await assert.rejects(read("2026-07-14", "Z"));
+  await assert.rejects(read("2026-03-29", "+01:00", "01:30"));
+  await assert.rejects(read("2026-10-25", "+00:00", "01:30"));
+  await assert.rejects(guided(islandPage(site), site, q));
+  assert.equal(await identify({ ...meridiano, codigo_postal: "28005" }), null);
+});
+
+test("la hora de las islas requiere dos películas y dos horas de la misma sede y fecha", async () => {
+  const site = await identify(meridiano);
+  const first = main({ id: 179 }),
+    second = main({ id: 179, title: "Sol", hour: "20:15" }),
+    third = main({ id: 179, title: "Mar", hour: "21:45" });
+  const local = [first, second, third].map((r) => ref({ ...r, peninsula_clock: true, version: "VOSE" }));
+  for (const input of [
+    [],
+    [first, { ...second, date: "2026-12-16" }],
+    [first, { ...second, id: 207 }],
+    [first, { ...second, hour: "19:15" }],
+    [first, second, { ...first, hour: "18:00" }, { ...second, hour: "19:15" }],
+  ]) {
+    const notes = [],
+      rows = structuredClone(input);
+    assert.equal(mergeGuide(rows, local, site, date, notes), false);
+    assert.match(notes[0], /hora local/);
+    assert.deepEqual(rows, input);
+  }
+  const rows = [first, second];
+  const mixed = [local[0], local[1], { ...local[2], peninsula_clock: false }];
+  assert.equal(mergeGuide(rows, mixed, site, date, []), false);
+  assert.ok(mergeGuide(rows, local, site, date, []));
+  assert.deepEqual(
+    rows.map((x) => x.hour),
+    ["19:00", "20:15", "21:45"],
+  );
+  assert.equal(rows[2].unverified, true);
+  assert.equal(rows[2].ticket, undefined);
+  const notes = [];
+  const cache = async () => ({ rows: local });
+  assert.equal(await supplement([], [meridiano], q, cache, notes), false);
+  assert.match(notes[0], /hora local/);
+});
+
 test("la guía verifica ambas fichas, el enlace canónico y el instante local", async () => {
   const site = await identify(cinema);
   assert.equal(site.fuente_pases, url);

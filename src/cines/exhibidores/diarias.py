@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
@@ -17,7 +18,15 @@ _GOLEM = 17097802
 _NUMAX = 16746220
 _CRISTAL = 689
 _BABEL = 593
+_TENERIFE = 17226228
 _SITES = {
+    _TENERIFE: (
+        "Multicines Tenerife",
+        "San Cristóbal de La Laguna",
+        "CC Alcampo, Camino de la Hornera s/n",
+        "38208",
+        "https://multicinestenerife.com/cartelera-tenerife",
+    ),
     _BABEL: (
         "Cines Babel",
         "Valencia",
@@ -49,6 +58,7 @@ _SITES = {
 }
 _HOUR = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
 _MADRID = ZoneInfo("Europe/Madrid")
+_CANARY = ZoneInfo("Atlantic/Canary")
 
 
 def _require(ok):
@@ -336,6 +346,149 @@ def _cristal(doc, today, movies, events):
             yield row | timing
 
 
+def _tenerife_movie(card):
+    link = _one(card.select("h3.amy-movie-field-title a"))
+    url = link.get("href", "")
+    slug = re.fullmatch(r"https://multicinestenerife\.com/pelicula/([a-z0-9-]{1,180})", url)
+    poster = _one(card.select(".amy-movie-item-poster a"))
+    raw = text(link)
+    # Algunas fichas usan el título original en la URL y el comercial en el cartel.
+    _require(slug and poster.get("href") == url and _one(poster.select("img")).get("alt") == raw)
+    cycle = "Charlas de Cine" if raw.startswith("Charlas de Cine: ") else ""
+    title = raw.removeprefix("Charlas de Cine: ")
+    vose = title.endswith(" (VOSE)")
+    title = title.removesuffix(" (VOSE)")
+    labels = card.select("div.amy-movie-field-language")
+    lengths = card.select("span.amy-movie-field-duration")
+    _require(len(labels) <= 1 and len(lengths) <= 1)
+    language = text(_one(labels[0].select("div.amy-movie-custom-field-content"))) if labels else ""
+    _require(not vose or language in ("", "VOSE"))
+    version = language if language in ("VOSE", "Castellano", "Catalán (sin subtítulos)") else ""
+    if vose:
+        version = "VOSE"
+    if title.endswith(" 3D"):
+        title = title.removesuffix(" 3D")
+        version = (version + " 3D").strip()
+    _require(key(title))
+    minutes = 0
+    if lengths:
+        length = re.fullmatch(r"([0-9]{1,2}) horas? ([0-5]?[0-9]) minutos?", text(lengths[0]))
+        if length and 0 < (total := int(length[1]) * 60 + int(length[2])) <= 1440:
+            minutes = total
+    return slug[1], title, version, minutes, cycle
+
+
+def _tenerife(doc, today):
+    _require(
+        key(text(_one(doc.select("title"))))
+        == "cartelera tenerife multicines tenerife cartelera tu cine en alcampo la laguna"
+    )
+    # El cine anuncia la URL sin sufijo pero WordPress declara la variante -2.
+    source = _SITES[_TENERIFE][-1]
+    canonical = _one(doc.select('link[rel="canonical"]')).get("href")
+    _require(canonical in (source, source + "-2"))
+    _require(all(meta.get("content") == canonical for meta in doc.select('meta[property="og:url"]')))
+    table = _one(doc.select("div.amy-movie-showtimews-wrapper"))
+    _require(not table.has_attr("hidden") and table.get("aria-hidden") != "true")
+    _require(not table.select("[hidden], [aria-hidden=true], del, s"))
+    _require(
+        not any(
+            re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", x["style"], re.I)
+            for x in [table, *table.select("[style]")]
+            if x.has_attr("style")
+        )
+    )
+    rows = table.select("div.amy-movie-showtimews-row")
+    _require(1 < len(rows) <= 101 and _one(table.select(".amy-movie-showtimews-row.header")) is rows[0])
+    _require(key(text(_one(rows[0].select("h3.showtimes-title")))) == "horario semanal")
+    days = [today + timedelta(days=n) for n in range(7)]
+    dates = [(day, day.strftime("%d/%m/%Y"), DAYS[day.weekday()]) for day in days]
+    header = [x for x in rows[0].select(".amy-movie-showtimews-cell") if x.select_one(".showtimes-day")]
+    _require(len(header) == len(days))
+    for (_, label, weekday), cell in zip(dates, header, strict=True):
+        _require(text(_one(cell.select(".showtimes-day"))) == label)
+        _require(key(text(_one(cell.select("h5")))) == weekday)
+    seen = set()
+    count = 0
+    for row in rows[1:]:
+        columns = row.select(".amy-movie-showtimews-cell")
+        movie = _one(row.select(".amy-movie-showtimews-cell .amy-movie-item"))
+        slug, title, version, minutes, cycle = _tenerife_movie(movie)
+        _require(slug not in seen)
+        seen.add(slug)
+        cells = [x for x in columns if x.select_one(".intro-date-time")]
+        _require(len(cells) == len(days))
+        for (day, label, weekday), cell in zip(dates, cells, strict=True):
+            stamp = _one(cell.select(".intro-date-time"))
+            _require(text(_one(stamp.select(".date"))) == label)
+            _require(key(text(_one(stamp.select(".th")))) == weekday)
+            times = _one(cell.select(".amy-movie-intro-list"))
+            for slot in times.select(".amy-movie-intro-times"):
+                hour = text(_one(slot.select("span")))
+                _require(text(slot) == hour and re.fullmatch(_HOUR, hour))
+                item = listing(
+                    "multicines-tenerife",
+                    slug,
+                    title,
+                    day,
+                    hour,
+                    version=version,
+                    minutes=minutes,
+                    zone=_CANARY,
+                )
+                if cycle:
+                    item["cycle"] = cycle
+                count += 1
+                yield item
+    _require(count == len(table.select(".amy-movie-intro-times")))
+
+
+def _merge_tenerife(rows, local, day, reference):
+    # La misma obra puede publicarse con «y» o «&». Limitar el cruce al título
+    # completo y al minuto exacto, sin emparejar subtítulos o sesiones contiguas.
+    def slot(r):
+        return key(r["title"].replace(" & ", " y ")), r["hour"][:5]
+
+    source = _SITES[_TENERIFE][-1]
+    web = defaultdict(list)
+    for ref in local:
+        web[slot(ref)].append(ref)
+    previous = defaultdict(list)
+    result = []
+    for row in rows:
+        if row["cinema_id"] == _TENERIFE and row["date"] == day and slot(row) in web:
+            previous[slot(row)].append(dict(row, _prior_minutes=row.get("minutes")))
+        else:
+            result.append(row)
+    for identity, refs in web.items():
+        group = previous[identity]
+        if group and len({key(r["title"]) for r in group}) == 1:
+            refs = [dict(ref, title=group[0]["title"]) for ref in refs]
+        programacion.merge(group, refs, _TENERIFE, rows.notices)
+        for item in group:
+            old = item.pop("_prior_minutes", None)
+            if item.get("source_url") == source:
+                minutes = item.get("minutes")
+                if old and minutes and old != minutes:
+                    item.update(
+                        durations={"CarteleraCines.es": old, "Cine": minutes},
+                        minutes=max(old, minutes),
+                        cinema_minutes_source=source,
+                        cinema_minutes_date=reference.isoformat(),
+                    )
+                elif minutes and all(ref["minutes"] == minutes for ref in refs):
+                    item["duration_source"] = source
+                if item.get("cycle") == "Charlas de Cine":
+                    # La taquilla de las charlas es independiente de la ordinaria.
+                    item["url"] = ""
+                    item["after_note"] = (
+                        "Charlas de Cine en Multicines Tenerife puede incluir un coloquio. "
+                        "El metraje corresponde a la película."
+                    )
+            result.append(item)
+    rows[:] = result
+
+
 def _babel_title(title):
     # Las fichas de ciclos incluyen el ciclo separado por una raya del título.
     left, dash, right = title.partition(" – ")
@@ -468,7 +621,9 @@ def parse_schedule(cinema_id, html, reference):
     if cinema_id == _CRISTAL:
         schedule = _cristal(doc, reference, movies, events)
     else:
-        schedule = {_GOLEM: _golem, _NUMAX: _numax, _BABEL: _babel}[cinema_id](doc, reference)
+        schedule = {_GOLEM: _golem, _NUMAX: _numax, _BABEL: _babel, _TENERIFE: _tenerife}[cinema_id](
+            doc, reference
+        )
     result = {}
     for row in schedule:
         result[row["date"], row["hour"], row["film_id"], row["version"]] = row
@@ -482,6 +637,10 @@ def _applies(cinemas, cinema_id):
     if len(candidates) != 1:
         return False
     site = candidates[0]
+    if cinema_id == _TENERIFE and (
+        site.get("recinto_id") != f"cc-{cinema_id}" or site.get("zona", _CANARY.key) != _CANARY.key
+    ):
+        return False
     name, city, address, postcode, _ = _SITES[cinema_id]
     return (
         site.get("recinto_id", f"cc-{cinema_id}") == f"cc-{cinema_id}"
@@ -499,7 +658,8 @@ def reconcile(rows, cinemas, day, film):
         if not _applies(cinemas, cinema_id):
             continue
         by_day = cinema_id == _GOLEM
-        reference = date.fromisoformat(day) if by_day else datetime.now(_MADRID).date()
+        zone = _CANARY if cinema_id == _TENERIFE else _MADRID
+        reference = date.fromisoformat(day) if by_day else datetime.now(zone).date()
         url = base + reference.strftime("%Y%m%d") if by_day else base
         try:
             version = "v3" if cinema_id == _CRISTAL else "v2"
@@ -532,6 +692,8 @@ def reconcile(rows, cinemas, day, film):
                     rows.notices.append(notice)
         if cinema_id == _BABEL:
             _merge_babel(rows, selected, day)
+        elif cinema_id == _TENERIFE:
+            _merge_tenerife(rows, selected, day, reference)
         else:
             programacion.merge(rows, selected, cinema_id, rows.notices)
         if any(

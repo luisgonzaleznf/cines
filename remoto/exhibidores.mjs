@@ -1,5 +1,5 @@
 // Solo hechos de las páginas públicas verificadas. No se siguen enlaces de compra.
-import { data, key, passes } from "./consulta.mjs";
+import { calendar, data, key, passes } from "./consulta.mjs";
 import { check, digest, page } from "./fuentes.mjs";
 
 const symbols = {
@@ -75,6 +75,9 @@ export function parseGuide(html, site, q, venue = graph(html)("MovieTheater")) {
 function guidePanel(panel, site, q) {
   const heading = part(panel, /<h3 class="day-panel__heading">([^<]+)<\/h3>/);
   check(heading.endsWith(q.date.split("-").reverse().join("/")));
+  const island = Boolean(site.huella_guia && /^(35|38)\d{3}$/.test(site.codigo_postal));
+  check(island === (q.cal.zone === "Atlantic/Canary"));
+  const peninsula = island && calendar("28", Date.parse(q.date));
   const rows = [];
   for (const match of panel.matchAll(/<article class="show-block">([\s\S]*?)<\/article>/g)) {
     const entry = match[1];
@@ -92,8 +95,16 @@ function guidePanel(panel, site, q) {
       )) {
         const hour = visible(b[2]),
           ms = q.cal.local(q.date, hour);
-        check(ms !== null && q.cal.stamp(ms) === b[1]);
+        check(ms !== null);
         const item = { title: visible(title[2]), slug: title[1], version, hour };
+        if (q.cal.stamp(ms) !== b[1].replace(/\+00:00$/, "Z")) {
+          // La hora visible es local. Un desfase peninsular en Canarias
+          // obliga a cotejar la jornada antes de usar cualquiera de sus pases.
+          check(island);
+          const other = peninsula.local(q.date, hour);
+          check(other !== null && peninsula.stamp(other) === b[1]);
+          item.peninsula_clock = true;
+        }
         if (data.filmLabels?.[site.id]?.[item.slug]) {
           const event = /\sdata-showtime-id="([1-9]\d{0,15})"/.exec(b[0])?.[1];
           if (event) item.guide_event = event;

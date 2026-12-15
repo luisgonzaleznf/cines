@@ -4,7 +4,7 @@ Este documento describe los enlaces iniciales. La [guía del catálogo](recintos
 
 El 13 de diciembre de 2026 se contrastaron las identidades de un lote de **29 sedes** entre 231 identificadores distintos de CarteleraCines.es recogidos en 19 consultas geográficas. Hay 21 destinos de sede y una portada compartida por ocho cines. Esta cifra mide la incorporación de enlaces. Los horarios de estas fichas siguen dependiendo del proveedor de la cartelera.
 
-El campo `url_cartelera` permite consultar al exhibidor. No acredita que se vendan entradas para un pase, ni tarifas, equipamiento, formatos o apertura en una fecha. CINES no descarga estas páginas al buscar. Los enlaces de venta de una sesión conservan su propia validación.
+El campo `url_cartelera` permite consultar al exhibidor. No acredita que se vendan entradas para un pase, ni tarifas, equipamiento, formatos o apertura en una fecha. CINES solo descarga una cartelera cuando existe un [lector específico](cobertura.md#programación-publicada-por-los-cines). Los enlaces de venta de una sesión conservan su propia validación.
 
 ## Qué se comprobó
 
@@ -17,6 +17,10 @@ El campo `url_cartelera` permite consultar al exhibidor. No acredita que se vend
 | Kinépolis | 3 | Se verificó la identidad en las fichas del exhibidor de [Ciudad de la Imagen](https://empresas.kinepolis.es/cines/kinepolis-ciudad-de-la-imagen/), [Valencia](https://empresas.kinepolis.es/cines/kinepolis-valencia/) y [Barcelona Splau](https://empresas.kinepolis.es/cines/kinepolis-barcelona/). Las direcciones públicas de Kinépolis se contrastaron con las referencias de [Madrid](https://www.filmaffinity.com/es/theater-showtimes.php?id=274), [Valencia](https://www.filmaffinity.com/es/theater-showtimes.php?id=295) y [Barcelona](https://www.filmaffinity.com/es/theater-showtimes.php?id=235). |
 
 **Límite de verificación.** Las tres direcciones de Cinesa remitieron a la cola de acceso de la cadena. Las tres de Kinépolis devolvieron HTTP 403 al lector automático. Para estas seis fichas se pudo verificar la identidad y contrastar el destino publicado, pero queda pendiente comprobar el contenido de la página final en el navegador. El nombre de la localidad en CarteleraCines puede ser comercial, como Madrid para Ciudad de la Imagen. El enlace no corrige ni redefine la ubicación.
+
+## Enlaces de Canarias
+
+El 15 de diciembre de 2026 se verificaron los selectores de [Meridiano](https://cineyelmo.com/es?cinema=meridiano-santa-cruz-tenerife), [Las Arenas](https://cineyelmo.com/es?cinema=cinepolis-las-arenas) y [Premium Alisios](https://cineyelmo.com/es?cinema=premium-alisios-las-palmas) en la nueva web de Yelmo. Comprueba el cine seleccionado, porque la web puede recordar el último que visitaste. También se incorporaron [Las Terrazas](https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas) en Telde y [Multicines Tenerife](https://multicinestenerife.com/cartelera-tenerife) en La Laguna.
 
 ## Cuándo se retira un enlace
 

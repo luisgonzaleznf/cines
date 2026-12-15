@@ -79,7 +79,7 @@ const cases = [
   ],
 ];
 test("Las fuentes dependen del identificador, nombre y localidad", () => {
-  assert.equal(new Set(extraUrls).size, 6);
+  assert.equal(new Set(extraUrls).size, 8);
   assert.equal(source({}), "");
   for (const [cinema] of cases) {
     assert.ok(extraUrls.includes(source(cinema)));

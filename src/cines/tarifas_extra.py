@@ -1,10 +1,11 @@
-"""Lectura sin red de tarifas de adulto publicadas por seis exhibidores."""
+"""Tarifas públicas de adulto y referencias fechadas de los exhibidores."""
 
 import re
 from datetime import date
 
 from bs4 import BeautifulSoup
 
+from . import cadenas
 from .coincidencias import key
 from .exhibidores.util import EUROS, amount, euros, text
 
@@ -14,6 +15,8 @@ _AXION = "https://cordoba.cinesaxion.com/index?pag=promociones"
 _NUMAX = "https://www.numax.org/info/informacion-xeral?locale=es"
 _CRISTAL = "https://www.cristalcines.com/footer/entradas"
 _INFANTES = "https://www.cines7infantes.com/precios"
+_TENERIFE = "https://multicinestenerife.com/precios-cine-en-tenerife"
+_PALMAS = "https://ocinepremium7palmas.es/precios-y-promociones"
 _CINEMAS = {
     4593: ("Neocine Premium Myrtea", "Murcia", _MYRTEA, "NEOCINE"),
     17097802: ("Golem Yamaguchi", "Pamplona", _GOLEM, "Cartelera golem yamaguchi"),
@@ -21,13 +24,43 @@ _CINEMAS = {
     16746220: ("Numax", "Santiago de Compostela", _NUMAX, "Información general - NUMAX"),
     689: ("Cines Cristal", "Lugo", _CRISTAL, "Cristal Cines Lugo"),
     16940461: ("Cines 7 Infantes", "Logroño", _INFANTES, "Precios"),
+    # Sin título HTML. Solo se usan referencias fechadas, con sede y dirección verificadas.
+    17226228: ("Multicines Tenerife", "San Cristóbal de La Laguna", _TENERIFE, None),
+    33228: ("OCINE Premium 7 Palmas", "Las Palmas de Gran Canaria", _PALMAS, None),
 }
-_TITLES = {url: title for _, _, url, title in _CINEMAS.values()}
+_TITLES = {url: title for _, _, url, title in _CINEMAS.values() if title}
 
 
 # Una referencia fechada evita automatizar lecturas cuando el sitio no las admite.
 # Al caducar se mantiene la URL de consulta, sin asumir que siga vigente la tarifa.
 DATED = {
+    _TENERIFE: {
+        "checked": "2026-12-15T10:06:33Z",
+        "until": "2027-01-14",
+        "week": [8.8, 8.8, 6.1, 8.8, 8.8, 8.8, 8.8],
+        "extra": {"suplemento_gafas_3d_euros": 1.5},
+        "note": (
+            "Entrada normal. Miércoles no festivos, día del espectador. La sala anuncia una "
+            "tarifa reducida de 7,50 € antes de las 17:30 y después de las 22:30. "
+            "Gafas 3D aparte, 1,50 €. Confirma festivos, charlas y eventos con el cine."
+        ),
+    },
+    _PALMAS: {
+        "checked": "2026-12-15T10:06:44Z",
+        "until": "2027-01-14",
+        "week": [9.9, 9.9, 6.9, 9.9, 9.9, 9.9, 9.9],
+        "holiday": 9.9,
+        "extra": {
+            "suplemento_dolby_atmos_euros": 1,
+            "suplemento_3d_euros": 2,
+            "suplemento_screen_x_euros": 2.5,
+        },
+        "note": (
+            "Entrada general. Los estrenos del miércoles pueden quedar fuera del descuento. "
+            "Matinales a 8,50 €. Suplementos por sesión de 1 € en Dolby Atmos, 2 € en 3D "
+            "y 2,50 € en Screen X. Confirma la tarifa al elegir el pase."
+        ),
+    },
     _AXION: {
         "checked": "2026-12-14T14:40:57Z",
         "until": "2027-01-13",
@@ -63,7 +96,11 @@ def source(cinema: dict) -> str:
     cid = cinema.get("id")
     if type(cid) is not int or cid not in _CINEMAS:
         return ""
-    name, city, url, _ = _CINEMAS[cid]
+    name, city, url, title = _CINEMAS[cid]
+    if title is None and (
+        cinema.get("recinto_id") != f"cc-{cid}" or cinema.get("url_cartelera") != cadenas._SITES[cid][3]
+    ):
+        return ""
     label, place = cinema.get("nombre"), cinema.get("localidad_nombre")
     if (
         isinstance(label, str)

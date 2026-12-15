@@ -161,6 +161,86 @@
         "11662": {"title": "Ahora los suegros son ellos", "minutes": 106, "source": "https://madrid.cines-verdi.com/ahora-los-suegros-son-ellos"},
         "11672": {"title": "Primavera", "minutes": 110, "source": "https://madrid.cines-verdi.com/primavera"}
       }
+    },
+    "179": {
+      "name": "Cine Yelmo Meridiano",
+      "city": "Santa Cruz de Tenerife",
+      "source": "https://cineyelmo.com/es?cinema=meridiano-santa-cruz-tenerife",
+      "checked": "2026-12-15",
+      "films": {
+        "11637": {"title": "El director", "minutes": 120},
+        "11509": {"title": "Los juegos del hambre: Amanecer en la cosecha", "minutes": 160},
+        "11535": {"title": "Scrooge y los fantasmas de la Navidad", "minutes": 117},
+        "9935": {"title": "La bola negra", "minutes": 159},
+        "11797": {"title": "Charlie, el superperro", "minutes": 98},
+        "11659": {"title": "Hechizo: Bienvenidos a Hexe", "minutes": 100},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 120},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 138},
+        "11755": {"title": "Desposados", "minutes": 120},
+        "11128": {"title": "Dune: Parte Tres", "minutes": 120},
+        "8099655224385423": {"title": "Spider-Man: Brand New Day", "minutes": 153},
+        "11559": {"title": "Club Kid", "minutes": 121},
+        "6588": {"title": "La odisea", "minutes": 173},
+        "11752": {"title": "Sanguine", "minutes": 101}
+      }
+    },
+    "204": {
+      "name": "Cine Yelmo Las Arenas 3D",
+      "city": "Las Palmas de Gran Canaria",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-las-arenas",
+      "checked": "2026-12-15",
+      "films": {
+        "8099655224385423": {"title": "Spider-Man: Brand New Day", "minutes": 153},
+        "11659": {"title": "Hechizo: Bienvenidos a Hexe", "minutes": 100},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 120},
+        "11535": {"title": "Scrooge y los fantasmas de la Navidad", "minutes": 117},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 138},
+        "9935": {"title": "La bola negra", "minutes": 159},
+        "11797": {"title": "Charlie, el superperro", "minutes": 98},
+        "11755": {"title": "Desposados", "minutes": 120},
+        "11509": {"title": "Los juegos del hambre: Amanecer en la cosecha", "minutes": 160},
+        "11128": {"title": "Dune: Parte Tres", "minutes": 120},
+        "11559": {"title": "Club Kid", "minutes": 121},
+        "6588": {"title": "La odisea", "minutes": 173},
+        "11637": {"title": "El director", "minutes": 120},
+        "11285": {"title": "La otra madre", "minutes": 92},
+        "11104": {"title": "Resident Evil", "minutes": 94}
+      }
+    },
+    "207": {
+      "name": "Cine Yelmo Premium Alisios",
+      "city": "Las Palmas de Gran Canaria",
+      "source": "https://cineyelmo.com/es?cinema=premium-alisios-las-palmas",
+      "checked": "2026-12-15",
+      "films": {
+        "11637": {"title": "El director", "minutes": 120},
+        "9935": {"title": "La bola negra", "minutes": 159},
+        "11535": {"title": "Scrooge y los fantasmas de la Navidad", "minutes": 117},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 120},
+        "11797": {"title": "Charlie, el superperro", "minutes": 98},
+        "11659": {"title": "Hechizo: Bienvenidos a Hexe", "minutes": 100},
+        "11509": {"title": "Los juegos del hambre: Amanecer en la cosecha", "minutes": 160},
+        "11755": {"title": "Desposados", "minutes": 120},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 138},
+        "11128": {"title": "Dune: Parte Tres", "minutes": 120},
+        "8099655224385423": {"title": "Spider-Man: Brand New Day", "minutes": 153},
+        "11285": {"title": "La otra madre", "minutes": 92}
+      }
+    },
+    "33228": {
+      "name": "OCINE Premium 7 Palmas",
+      "city": "Las Palmas de Gran Canaria",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15",
+      "films": {
+        "11659": {"title": "Hechizo: Bienvenidos a Hexe", "minutes": 103},
+        "11662": {"title": "Ahora los suegros son ellos", "minutes": 106},
+        "11794": {"title": "The Holiday (Vacaciones)", "minutes": 139},
+        "11128": {"title": "Dune: Parte Tres", "minutes": 150},
+        "6602": {"title": "Spider-Man: Brand New Day", "minutes": 152},
+        "9935": {"title": "La bola negra", "minutes": 155},
+        "11755": {"title": "Desposados", "minutes": 83}
+      }
     }
   }
 }

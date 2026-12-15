@@ -16,6 +16,7 @@ def reconcile(rows, cinemas, day):
         site = NOTES["sites"].get(str(c["id"]))
         if (
             site
+            and day >= site.get("checked", NOTES["checked"])
             and key(c.get("nombre") or "") == key(site["name"])
             and key(c.get("localidad_nombre") or "") == key(site["city"])
         ):
@@ -49,5 +50,5 @@ def reconcile(rows, cinemas, day):
             durations={**values, "Cine": duration},
             minutes=max(duration, *values.values()),
             cinema_minutes_source=film.get("source") or site["source"],
-            cinema_minutes_date=NOTES["checked"],
+            cinema_minutes_date=site.get("checked", NOTES["checked"]),
         )

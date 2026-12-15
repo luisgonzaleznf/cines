@@ -67,6 +67,8 @@ Si un cliente de Python recibe HTTP 403 con el [error 1010 de Cloudflare](https:
 
 CINES combina la [cartelera general](https://www.carteleracines.es/), fichas directas de [exhibidores y agendas locales](recintos.md) y una segunda guía en [recintos verificados](cobertura.md). Si aparece un aviso de cobertura parcial, concreta el cine y la fecha. Una sala sin sesiones publicadas puede abrir ese día.
 
+Conserva la zona de la respuesta al interpretar la hora, incluidos [los pases de Canarias](cobertura.md#horarios-en-canarias). Si tu cliente permite ajustar el tiempo de espera, 30 segundos es un punto de partida para la primera consulta de una cartelera con varias fichas. Si vence el plazo, indica que no se pudo completar la consulta. Respeta `Retry-After` cuando el servidor lo envíe.
+
 Lee `fuente_sesion`, `fuente_version`, `fuente_duracion` y `avisos` cuando estén presentes. Un pase marcado `sin_confirmar` requiere verificación. Si hay `duraciones_publicadas` distintas, CINES usa la mayor para calcular la vuelta. Si el desglose incluye `Cine`, indica los minutos publicados por la sala junto a `fecha_duracion_cine` y `fuente_duracion_cine`. Cuando falta el metraje total de un programa doble, no se puede prometer una hora de llegada.
 
 Con autorización, el agente puede enviar mediante MCP una referencia pública en `coords` en lugar de `ciudad`. La búsqueda de cines transmite ese punto al proveedor. Las franjas ocupadas y las duraciones de viaje se usan en el Worker sin incluirlas en las peticiones a los cines. Estos cinco campos solo se aceptan por POST.

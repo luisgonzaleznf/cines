@@ -111,5 +111,317 @@
         "1165020": ["2026-12-15T20:10", "", "SUB ESP · 2D PREM", "SUB ESP · 2D PREM"]
       }
     }
+  },
+  "179": {
+    "4861-spider-man-brand-new-brand-new-day": {
+      "title": "Spider-Man: Brand New Day",
+      "source": "https://cineyelmo.com/es?cinema=meridiano-santa-cruz-tenerife",
+      "checked": "2026-12-15T09:54:00Z",
+      "labels": {
+        "1164881": ["2026-12-15T19:30", "", "ESPAÑOL · 2D", "ESPAÑOL · 2D"]
+      }
+    },
+    "2026-dune-parte-tres": {
+      "title": "Dune: Parte tres",
+      "source": "https://cineyelmo.com/es?cinema=meridiano-santa-cruz-tenerife",
+      "checked": "2026-12-15T09:54:00Z",
+      "labels": {
+        "1164840": ["2026-12-15T20:30", "", "SUB ESP · 2D", "SUB ESP · 2D"]
+      }
+    }
+  },
+  "204": {
+    "4861-spider-man-brand-new-brand-new-day": {
+      "title": "Spider-Man: Brand New Day",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-las-arenas",
+      "checked": "2026-12-15T09:54:00Z",
+      "labels": {
+        "1175455": ["2026-12-15T16:40", "", "ESPAÑOL · 2D · 4D E-Motion", "ESPAÑOL · 2D 4DE"],
+        "1162781": ["2026-12-15T19:50", "", "ESPAÑOL · 2D", "ESPAÑOL · 2D"]
+      }
+    },
+    "4140-ahora-los-suegros-son-ellos": {
+      "title": "Ahora los suegros son ellos",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-las-arenas",
+      "checked": "2026-12-15T09:54:00Z",
+      "labels": {
+        "1162787": ["2026-12-15T17:00", "", "SUB ESP · 2D · Premium", "SUB ESP · 2D PREM"]
+      }
+    },
+    "4958-the-holiday-vacaciones": {
+      "title": "The Holiday (Vacaciones)",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-las-arenas",
+      "checked": "2026-12-15T09:54:00Z",
+      "labels": {
+        "1201839": ["2026-12-15T17:20", "", "SUB ESP · 2D", "SUB ESP · 2D"]
+      }
+    },
+    "3752-club-kid": {
+      "title": "Club Kid",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-las-arenas",
+      "checked": "2026-12-15T09:54:00Z",
+      "labels": {
+        "1162790": ["2026-12-15T19:20", "", "SUB ESP · 2D", "SUB ESP · 2D"]
+      }
+    },
+    "4-la-odisea": {
+      "title": "La Odisea",
+      "source": "https://cineyelmo.com/es?cinema=cinepolis-las-arenas",
+      "checked": "2026-12-15T09:54:00Z",
+      "labels": {
+        "1162799": ["2026-12-15T20:50", "", "SUB ESP · 2D", "SUB ESP · 2D"]
+      }
+    }
+  },
+  "207": {
+    "4861-spider-man-brand-new-brand-new-day": {
+      "title": "Spider-Man: Brand New Day",
+      "source": "https://cineyelmo.com/es?cinema=premium-alisios-las-palmas",
+      "checked": "2026-12-15T09:54:00Z",
+      "labels": {
+        "1162926": ["2026-12-15T19:35", "", "ESPAÑOL · 2D · Premium", "ESPAÑOL · 2D PREM"]
+      }
+    }
+  },
+  "16940462": {
+    "4-la-odisea": {
+      "title": "La Odisea",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197958": ["2026-12-15T18:30", "4", "Digital", "Digital"]
+      }
+    },
+    "3400-scrooge-y-los-fantasmas-de-la-navidad": {
+      "title": "Scrooge y los fantasmas de la Navidad",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197955": ["2026-12-15T16:50", "9", "Digital", "Digital"],
+        "1197956": ["2026-12-15T19:00", "9", "Digital", "Digital"]
+      }
+    },
+    "3876-los-juegos-del-hambre-amanecer-en-la-cosecha": {
+      "title": "Los Juegos del Hambre: Amanecer en la cosecha",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197951": ["2026-12-15T17:30", "5", "Digital", "Digital"],
+        "1197952": ["2026-12-15T20:30", "5", "Digital", "Digital"]
+      }
+    },
+    "4140-ahora-los-suegros-son-ellos": {
+      "title": "Ahora los suegros son ellos",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197944": ["2026-12-15T17:00", "2", "Digital", "Digital"]
+      }
+    },
+    "3337-hechizo-bienvenidos-a-hexe": {
+      "title": "Hechizo: Bienvenidos a Hexe",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197947": ["2026-12-15T16:50", "1", "Digital", "Digital"]
+      }
+    },
+    "4792-burundanga": {
+      "title": "Burundanga",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197933": ["2026-12-15T21:30", "4", "Digital", "Digital"]
+      }
+    },
+    "4653-desposados": {
+      "title": "Desposados",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197935": ["2026-12-15T21:00", "9", "Digital", "Digital"]
+      }
+    },
+    "4851-fatherland": {
+      "title": "Fatherland",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197937": ["2026-12-15T19:00", "2", "Digital", "Digital"]
+      }
+    },
+    "4814-noche-de-paz-2": {
+      "title": "Noche de paz 2",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197939": ["2026-12-15T21:15", "3", "Digital", "Digital"]
+      }
+    },
+    "72-spider-man-brand-new-day": {
+      "title": "Spider-Man: Brand New Day",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197941": ["2026-12-15T21:00", "2", "Digital", "Digital"]
+      }
+    },
+    "4750-cartas-de-estado-yellow-letters": {
+      "title": "Cartas de Estado (Yellow Letters)",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197925": ["2026-12-15T18:50", "3", "Digital", "Digital"]
+      }
+    },
+    "4753-charlie-el-superperro": {
+      "title": "Charlie el superperro",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197927": ["2026-12-15T16:50", "4", "Digital", "Digital"]
+      }
+    },
+    "5051-guru": {
+      "title": "Gurú",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197929": ["2026-12-15T17:30", "7", "Digital", "Digital"]
+      }
+    },
+    "4800-hansel-gretel-mision-bella-durmiente": {
+      "title": "Hansel y Gretel: Misión Bella Durmiente",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1197931": ["2026-12-15T16:50", "3", "Digital", "Digital"]
+      }
+    },
+    "2026-dune-parte-tres": {
+      "title": "Dune: Parte tres",
+      "source": "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+      "checked": "2026-12-15T09:52:19Z",
+      "labels": {
+        "1167752": ["2026-12-15T19:00", "1", "Atmos", "Atmos"]
+      }
+    }
+  },
+  "33228": {
+    "3337-hechizo-bienvenidos-a-hexe": {
+      "title": "Hechizo: Bienvenidos a Hexe",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:16:59Z",
+      "labels": {
+        "1181001": ["2026-12-15T16:40", "8", "Atmos · 2D"],
+        "1181010": ["2026-12-15T18:00", "9", "2D · Sala KIDS"]
+      }
+    },
+    "4140-ahora-los-suegros-son-ellos": {
+      "title": "Ahora los suegros son ellos",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:16:11Z",
+      "labels": {
+        "1180941": ["2026-12-15T16:50", "4", "2D"],
+        "1180942": ["2026-12-15T20:15", "6", "2D"],
+        "1180943": ["2026-12-15T22:25", "6", "2D"]
+      }
+    },
+    "3876-los-juegos-del-hambre-amanecer-en-la-cosecha": {
+      "title": "Los Juegos del Hambre: Amanecer en la cosecha",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:17:40Z",
+      "labels": {
+        "1181044": ["2026-12-15T17:00", "3", "Atmos · 2D"],
+        "1181045": ["2026-12-15T18:20", "2", "Atmos · 2D"],
+        "1181059": ["2026-12-15T18:50", "1", "Screen X"],
+        "1181046": ["2026-12-15T20:00", "3", "Atmos · 2D"],
+        "1181047": ["2026-12-15T21:30", "2", "Atmos · 2D"]
+      }
+    },
+    "4753-charlie-el-superperro": {
+      "title": "Charlie el superperro",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:16:23Z",
+      "labels": {
+        "1180959": ["2026-12-15T17:10", "7", "2D"],
+        "1180960": ["2026-12-15T18:15", "6", "2D"],
+        "1180970": ["2026-12-15T20:30", "9", "2D · Sala KIDS"]
+      }
+    },
+    "4958-the-holiday-vacaciones": {
+      "title": "The Holiday (Vacaciones)",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:19:28Z",
+      "labels": {
+        "1181115": ["2026-12-15T17:15", "5", "2D"]
+      }
+    },
+    "2026-dune-parte-tres": {
+      "title": "Dune: Parte tres",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T09:54:04Z",
+      "labels": {
+        "1166966": ["2026-12-15T19:00", "8", "Atmos · 2D"],
+        "1166967": ["2026-12-15T19:15", "4", "VOSE · Atmos · 2D"]
+      }
+    },
+    "4-la-odisea": {
+      "title": "La Odisea",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:17:27Z",
+      "labels": {
+        "1181022": ["2026-12-15T19:10", "7", "2D"]
+      }
+    },
+    "2884-ruega-por-nosotras": {
+      "title": "Ruega por nosotras",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:19:06Z",
+      "labels": {
+        "1181082": ["2026-12-15T20:00", "5", "2D"],
+        "1181083": ["2026-12-15T22:35", "5", "2D"]
+      }
+    },
+    "72-spider-man-brand-new-day": {
+      "title": "Spider-Man: Brand New Day",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T09:53:17Z",
+      "labels": {
+        "1181105": ["2026-12-15T22:00", "1", "Screen X"]
+      }
+    },
+    "4814-noche-de-paz-2": {
+      "title": "Noche de paz 2",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:18:57Z",
+      "labels": {
+        "1181070": ["2026-12-15T22:10", "8", "2D"]
+      }
+    },
+    "1442-la-bola-negra": {
+      "title": "La bola negra",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:17:12Z",
+      "labels": {
+        "1181016": ["2026-12-15T22:20", "7", "2D"]
+      }
+    },
+    "1696-en-el-corazon-de-la-bestia": {
+      "title": "En el corazón de la bestia",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:16:48Z",
+      "labels": {
+        "1180991": ["2026-12-15T22:25", "4", "Atmos · 2D"]
+      }
+    },
+    "4653-desposados": {
+      "title": "Desposados",
+      "source": "https://ocinepremium7palmas.es/cartellera",
+      "checked": "2026-12-15T10:16:36Z",
+      "labels": {
+        "1180983": ["2026-12-15T22:40", "9", "2D · Sala KIDS"]
+      }
+    }
   }
 }

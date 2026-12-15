@@ -71,17 +71,16 @@ def validate_place(q: dict) -> dict:
 def zone(q: dict, cinemas: list[dict]) -> ZoneInfo:
     if q.get("coords") and coords(q["coords"])[0] < 31:
         return ZoneInfo("Atlantic/Canary")
-    if not cinemas and q.get("ciudad"):
+    for cinema in cinemas:
+        code = str(cinema.get("codigo_postal") or "").strip()
+        if len(code) == 5 and code.isascii() and code.isdecimal() and "01" <= code[:2] <= "52":
+            return ZoneInfo("Atlantic/Canary" if code.startswith(("35", "38")) else "Europe/Madrid")
+    # Una ficha incompleta tampoco debe cambiar el día civil de la consulta.
+    if q.get("ciudad"):
         from . import geografia
 
         if (town := geografia.resolve(q["ciudad"])) and town["ine"][:2] in {"35", "38"}:
             return ZoneInfo("Atlantic/Canary")
-    for cinema in cinemas:
-        code = cinema.get("codigo_postal", "")
-        if len(code) == 5:
-            if code.startswith(("35", "38")):
-                return ZoneInfo("Atlantic/Canary")
-            break
     return ZoneInfo("Europe/Madrid")
 
 

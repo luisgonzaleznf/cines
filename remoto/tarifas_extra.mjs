@@ -1,44 +1,22 @@
 // Tarifas de adulto. Sin red ni dependencia de los módulos de descarga.
-import { key } from "./consulta.mjs";
+import { data, key } from "./consulta.mjs";
 
-const venues = new Map([
-  [4593, ["Neocine Premium Myrtea", "Murcia", "https://www.neocine.es/cine/5/premium-myrtea", "NEOCINE"]],
-  [
-    17097802,
-    [
-      "Golem Yamaguchi",
-      "Pamplona",
-      "https://www.golem.es/golem/golem-yamaguchi",
-      "Cartelera golem yamaguchi",
-    ],
-  ],
-  [
-    706,
-    [
-      "Cines Axion Córdoba",
-      "Córdoba",
-      "https://cordoba.cinesaxion.com/index?pag=promociones",
-      "Córdoba | Cines Axion",
-    ],
-  ],
-  [
-    16746220,
-    [
-      "Numax",
-      "Santiago de Compostela",
-      "https://www.numax.org/info/informacion-xeral?locale=es",
-      "Información general - NUMAX",
-    ],
-  ],
-  [689, ["Cines Cristal", "Lugo", "https://www.cristalcines.com/footer/entradas", "Cristal Cines Lugo"]],
-  [16940461, ["Cines 7 Infantes", "Logroño", "https://www.cines7infantes.com/precios", "Precios"]],
-]);
+// Las sedes y sus URLs se exportan del mismo catálogo que utiliza la CLI.
+const venues = new Map(Object.entries(data.priceSources).map(([id, site]) => [Number(id), site]));
 export const extraUrls = Object.freeze([...venues.values()].map((row) => row[2]));
-const [myrtea, golem, axion, numax, cristal, infantes] = extraUrls;
+const [myrtea, golem, axion, numax, cristal, infantes] = [4593, 17097802, 706, 16746220, 689, 16940461].map(
+  (id) => venues.get(id)[2],
+);
 
 export function source(cinema) {
   if (typeof cinema?.nombre !== "string" || typeof cinema.localidad_nombre !== "string") return "";
   const row = venues.get(cinema.id);
+  if (
+    row &&
+    !row[3] &&
+    (cinema.recinto_id !== "cc-" + cinema.id || cinema.url_cartelera !== data.links[cinema.id][3])
+  )
+    return "";
   return row && key(cinema.nombre) === key(row[0]) && key(cinema.localidad_nombre) === key(row[1])
     ? row[2]
     : "";
@@ -96,7 +74,7 @@ const euros = (n) => n.toFixed(2).replace(/\.00$/, "").replace(".", ",") + " €
 
 export function parse(url, html, date) {
   const row = [...venues.values()].find((r) => r[2] === url);
-  check(row && typeof html === "string" && html.length > 0 && html.length <= 512 * 1024);
+  check(row?.[3] && typeof html === "string" && html.length > 0 && html.length <= 512 * 1024);
   check(typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && !date.startsWith("0000"));
   const day = new Date(date);
   check(Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === date);

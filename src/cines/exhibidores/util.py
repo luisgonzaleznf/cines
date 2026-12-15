@@ -122,11 +122,12 @@ def listing(
     minutes: int = 0,
     version: str = "",
     release: str = "",
+    zone: ZoneInfo = ZoneInfo("Europe/Madrid"),
 ) -> dict:
     if len(title) > 512:
         raise SchemaError("Título demasiado largo en la cartelera.")
     try:
-        start = planes.parse_local(day.isoformat(), hour, ZoneInfo("Europe/Madrid"))
+        start = planes.parse_local(day.isoformat(), hour, zone)
     except ValueError:
         raise SchemaError("Hora local no válida en la cartelera del cine.") from None
     # Espacio separado de los IDs externos y dentro del rango de enteros exactos de JSON en JS.

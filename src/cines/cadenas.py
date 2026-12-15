@@ -77,13 +77,13 @@ _SITES = {
         "Cine Yelmo Las Arenas 3D",
         "Las Palmas de Gran Canaria",
         "2ae3e2573823c94a",
-        _YELMO + "las-palmas/yelmo-cines-las-arenas",
+        "https://cineyelmo.com/es?cinema=cinepolis-las-arenas",
     ),
     179: (
         "Cine Yelmo Meridiano",
         "Santa Cruz de Tenerife",
         "68a2dc0efd2341ee",
-        _YELMO + "santa-cruz-tenerife/meridiano",
+        "https://cineyelmo.com/es?cinema=meridiano-santa-cruz-tenerife",
     ),
     166: (
         "Cine Yelmo Plaza Mayor",
@@ -95,7 +95,19 @@ _SITES = {
         "Cine Yelmo Premium Alisios",
         "Las Palmas de Gran Canaria",
         "55f647bb8bb1a352",
-        _YELMO + "las-palmas/yelmo-cines-premium-alisios",
+        "https://cineyelmo.com/es?cinema=premium-alisios-las-palmas",
+    ),
+    16940462: (
+        "Multicines Artesiete Las Terrazas",
+        "Telde",
+        "a4f00f99d5a706c0",
+        "https://terrazas.artesiete.es/Cine/1/Artesiete-terrazas",
+    ),
+    17226228: (
+        "Multicines Tenerife",
+        "San Cristóbal de La Laguna",
+        "2fabf882812fb3b2",
+        "https://multicinestenerife.com/cartelera-tenerife",
     ),
     174: ("Cine Yelmo Ocimax", "Gijón", "5a6f264e4dbc4edf", _YELMO + "asturias/ocimax-gijon"),
     217: (
