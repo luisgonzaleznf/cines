@@ -460,3 +460,20 @@ class CrossCheckTests(unittest.TestCase):
         self.assertEqual(len(rows.notices), 2)
         self.assertIn("no muestra pases", rows.notices[0])
         self.assertIn("Contraste parcial", rows.notices[1])
+
+    def test_partial_check_names_each_unchecked_venue_once(self):
+        rows = Rows([])
+        window = contraste.Window()
+        window.left = 1
+        a, b, c, d = (dict(SITE, id=41 + i, nombre=f"Cine {n}") for i, n in enumerate("ABCD"))
+        with (
+            patch.object(contraste, "identify", side_effect=lambda cinema: cinema),
+            patch.object(registro, "cached", return_value=([], 1)),
+        ):
+            window.reconcile(rows, [a, b, c], DAY)
+            window.reconcile(rows, [c, d], DAY)
+        partial = [n for n in rows.notices if n.startswith("Contraste parcial")]
+        self.assertEqual(len(partial), 2)
+        self.assertIn("Sin comprobar: Cine B, Cine C.", partial[0])
+        self.assertNotIn("Cine A", partial[0])
+        self.assertIn("Sin comprobar: Cine D.", partial[1])
