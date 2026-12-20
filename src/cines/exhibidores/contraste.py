@@ -289,8 +289,8 @@ def merge(rows, local, site, day):
 class Window:
     """Presupuesto compartido solo por los municipios de esta consulta."""
 
-    def __init__(self):
-        self.left = MAX_GUIDES
+    def __init__(self, limit=None):
+        self.left = MAX_GUIDES if limit is None else limit
         self.next_read = 0.0
         # Un recinto sin contrastar se nombra una sola vez, aunque vuelva a
         # aparecer en otro municipio de la misma consulta.

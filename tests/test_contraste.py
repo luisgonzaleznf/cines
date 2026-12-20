@@ -477,3 +477,15 @@ class CrossCheckTests(unittest.TestCase):
         self.assertIn("Sin comprobar: Cine B, Cine C.", partial[0])
         self.assertNotIn("Cine A", partial[0])
         self.assertIn("Sin comprobar: Cine D.", partial[1])
+
+    def test_guide_budget_defaults_to_five_and_zero_names_every_venue(self):
+        self.assertEqual(contraste.Window().left, contraste.MAX_GUIDES)
+        self.assertEqual(contraste.Window(12).left, 12)
+        rows = Rows([])
+        with (
+            patch.object(contraste, "identify", side_effect=lambda cinema: cinema),
+            patch.object(registro, "cached") as cache,
+        ):
+            contraste.Window(0).reconcile(rows, [SITE], DAY)
+        cache.assert_not_called()
+        self.assertIn(f"Sin comprobar: {SITE['nombre']}.", rows.notices[0])
